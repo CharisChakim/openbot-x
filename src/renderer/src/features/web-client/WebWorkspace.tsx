@@ -3226,7 +3226,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       approvals: workspace.state.approvals,
       prompts: workspace.state.prompts,
       takeovers: workspace.state.takeovers,
-      newThreadTitle: t("conversation.threads.new"),
+      newThreadTitle: t("composer.newChat.action"),
       onRespondApproval: (item, decision, options) =>
         reportedFailure(() => workspace.approve({ requestId: item.requestId, decision }), options),
       contextStates: () => workspace.state.threadContextStates,

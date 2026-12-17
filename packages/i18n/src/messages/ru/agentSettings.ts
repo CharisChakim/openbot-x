@@ -215,15 +215,13 @@ export const messages = {
   "agentSettings.notificationLevel.server": "{level} (по умолчанию на сервере)",
   "agentSettings.notificationLevel.note":
     "Этот выбор действует только для вас и на всех ваших устройствах. Если уведомления сервера выключены или выбрано «Ничего», этот агент тоже молчит.",
-  "agentSettings.newChat.title": "Новый чат",
+  "agentSettings.newChat.title": "Сбросить контекст чата",
 
   "agentSettings.newChat.description":
     "Агент начнёт заново, но при необходимости найдёт сообщения этого чата. Настройки сохранятся.",
   "agentSettings.newChat.button": "Запустить",
-  "agentSettings.newChat.confirmTitle": "Начать новый чат с агентом {name}?",
   "agentSettings.newChat.confirmDescription":
     "Агент начнёт с чистого листа, но при необходимости сможет посмотреть этот чат. Сообщения останутся видны над разделителем. Инструкции, модель, инструменты, память, рабочее пространство и браузер не изменятся.",
-  "agentSettings.newChat.confirm": "Запустить новый чат",
   "agentSettings.newChat.failed": "Новый чат не удалось начать.",
   "agentSettings.newChat.busy": "Агент работает. Чтобы начать новый чат, дождитесь окончания или остановите агента.",
   "agentSettings.deleteHistory.title": "Удалить историю",

@@ -134,9 +134,10 @@ try {
     .first();
   await agentButton.waitFor({ timeout: UI_WAIT_MS * 2 });
   await agentButton.click();
-  await web.getByRole("button", { name: english("conversation.threads.all"), exact: true }).click();
+  await web.getByRole("button", { name: english("conversation.threads.history"), exact: true }).click();
   await web
-    .getByRole("menuitem", { name: new RegExp(literal(title)) })
+    .getByRole("dialog", { name: english("conversation.threads.history"), exact: true })
+    .getByRole("button", { name: new RegExp(literal(title)) })
     .first()
     .click();
   const tab = web

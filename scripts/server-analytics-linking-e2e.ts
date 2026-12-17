@@ -149,7 +149,12 @@ try {
     return state.user;
   };
 
-  const computer = (manager: CentralAuthManager, name: string, isServer: boolean, regionRetryMs?: number) => {
+  const computer = (
+    manager: CentralAuthManager,
+    name: string,
+    isServer: boolean,
+    options: { regionRetryMs?: number; disabled?: boolean } = {},
+  ) => {
     const path = join(root, `${name}.analytics.json`);
     const followed: boolean[] = [];
     const tracking: boolean[] = [];
@@ -165,7 +170,7 @@ try {
       path,
       account,
       server: isServer,
-      ...(regionRetryMs === undefined ? {} : { regionRetryMs }),
+      ...options,
       setTrackingEnabled: (enabled) => tracking.push(enabled),
       followed: (enabled) => {
         followed.push(enabled);
@@ -195,6 +200,23 @@ try {
   const usOwner = "owner-us@example.com";
   const us = await signIn(usOwner);
   await setEdgeCountry("US");
+  const privateDesktop = computer(us, "private-desktop", false, { disabled: true });
+  const privatePath = join(root, "private-desktop.analytics.json");
+  await runCauseEffect(writeAnalyticsPreference(privatePath, true, false, Date.now()));
+  const privateBefore = await privateDesktop.saved();
+  const privateRequests = (await analyticsRequests()).length;
+  privateDesktop.service.followAccount(userOf(us));
+  const privateChoice = await runCauseEffect(privateDesktop.service.set(true, true));
+  check(
+    "a desktop with telemetry disabled keeps analytics off and leaves its saved preference and account alone",
+    !privateChoice.enabled &&
+      !(await privateDesktop.enabled()) &&
+      privateDesktop.service.accountAnswer() === false &&
+      privateDesktop.tracking.length === 0 &&
+      regionColumn(usOwner) === null &&
+      (await analyticsRequests()).length === privateRequests &&
+      JSON.stringify(await privateDesktop.saved()) === JSON.stringify(privateBefore),
+  );
   const usDesktop = computer(us, "us-desktop", false);
   const recorded = usDesktop.nextSetting();
   usDesktop.service.followAccount(userOf(us));
@@ -315,7 +337,7 @@ try {
   const lateOwner = "owner-late@example.com";
   const late = await signIn(lateOwner);
   await setEdgeCountry("US");
-  const lateServer = computer(late, "late-server", true, FAST_REGION_RETRY_MS);
+  const lateServer = computer(late, "late-server", true, { regionRetryMs: FAST_REGION_RETRY_MS });
   await runCauseEffect(lateServer.service.saveDefault(false));
   const lateFirstRead = lateServer.nextSetting();
   lateServer.service.followAccount(userOf(late));
@@ -339,7 +361,6 @@ try {
   for (const manager of managers) await runCauseEffect(manager.dispose()).catch(() => undefined);
   server?.kill("SIGTERM");
   database.close();
-  await rm(root, { recursive: true, force: true });
 }
 
 const passed = !error && checks.length > 0 && checks.every((entry) => entry.passed);
@@ -347,4 +368,5 @@ await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ passed, error, checks }, null, 2)}\n`);
 for (const entry of checks) process.stdout.write(`${entry.passed ? "ok" : "FAIL"} ${entry.name}\n`);
 if (error) process.stdout.write(`${error}\n`);
+await rm(root, { recursive: true, force: true, maxRetries: 5 });
 if (!passed) process.exit(1);

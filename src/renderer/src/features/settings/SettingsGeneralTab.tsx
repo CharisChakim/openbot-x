@@ -44,6 +44,7 @@ import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
+import { usePlatform } from "../../platform";
 import { idleRestartTarget, updatesPort } from "../updates/updates-port";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
@@ -72,6 +73,7 @@ interface SettingsGeneralTabProps {
 export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
   const i18n = useI18n();
   const layout = useLayout();
+  const platform = usePlatform();
   const backgroundRow = () =>
     props.platform === "darwin"
       ? ({ title: "settings.menuBar.title", description: "settings.menuBar.description" } as const)
@@ -143,17 +145,19 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
           </ItemGroup>
         </SettingsSection>
 
-        <SettingsSection title={i18n.t("settings.permissions.title")}>
-          <ItemGroup class="settings-modal-card">
-            <SwitchField
-              data-settings-row="settings.analytics.title"
-              checked={props.value.productAnalytics}
-              onChange={(checked) => props.onUpdateSetting("productAnalytics", checked)}
-              label={i18n.t("settings.analytics.title")}
-              description={i18n.t("settings.analytics.description")}
-            />
-          </ItemGroup>
-        </SettingsSection>
+        <Show when={!platform.appInfo()?.telemetryDisabled}>
+          <SettingsSection title={i18n.t("settings.permissions.title")}>
+            <ItemGroup class="settings-modal-card">
+              <SwitchField
+                data-settings-row="settings.analytics.title"
+                checked={props.value.productAnalytics}
+                onChange={(checked) => props.onUpdateSetting("productAnalytics", checked)}
+                label={i18n.t("settings.analytics.title")}
+                description={i18n.t("settings.analytics.description")}
+              />
+            </ItemGroup>
+          </SettingsSection>
+        </Show>
       </Show>
 
       <Show when={props.part === "app-behavior"}>

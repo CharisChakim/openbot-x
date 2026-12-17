@@ -181,6 +181,7 @@ export function ConversationComposer() {
     providerOffline,
     agentProviderName,
     sideThreadOpen,
+    startNewThread,
     canTeachBrowserTask,
     openBrowserTeach,
     settingsProvider,
@@ -292,12 +293,7 @@ export function ConversationComposer() {
     props.contextState?.agentId === props.agent?.id && props.contextState?.threadId === props.agent?.threadId
       ? props.contextState
       : undefined;
-  const newChat = () =>
-    props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
-  const newChatMenuItem = () => {
-    const action = newChat();
-    return action && { ...action, disabled: context()?.compaction?.status === "running" };
-  };
+  const newChat = () => (props.threads?.header.canStartNew ? startNewThread : undefined);
   const compaction = () => {
     const value = context()?.compaction;
     return value && value.id !== dismissedCompactions()[currentChatConversationKey() ?? ""] ? value : null;
@@ -1084,12 +1080,12 @@ export function ConversationComposer() {
               onPickSkill={pickSkill()}
               onTeach={teachTask()}
               onSideQuestion={askSideQuestion()}
-              newChat={newChatMenuItem()}
+              onNewChat={newChat()}
             />
             <div class="composer-primary-actions">
               <Show when={contextUsageView(context())}>
                 {(usage) => (
-                  <ContextUsageMeter newChat={newChat()} compact={props.onCompactAgentContext} usage={usage()} />
+                  <ContextUsageMeter onNewChat={newChat()} compact={props.onCompactAgentContext} usage={usage()} />
                 )}
               </Show>
               <Show when={attachmentBusy() && props.runtime?.cancelImportFiles} keyed>

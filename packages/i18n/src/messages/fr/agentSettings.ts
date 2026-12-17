@@ -195,14 +195,12 @@ export const messages = {
   "agentSettings.notificationLevel.note":
     "Ce choix ne concerne que vous, sur tous vos appareils. Si le serveur est en sourdine ou réglé sur « Rien », cet agent reste aussi silencieux.",
 
-  "agentSettings.newChat.title": "Nouvelle discussion",
+  "agentSettings.newChat.title": "Réinitialiser le contexte de discussion",
   "agentSettings.newChat.description":
     "L’agent repart de zéro et peut encore consulter cette discussion au besoin. Sa configuration reste.",
   "agentSettings.newChat.button": "Commencer",
-  "agentSettings.newChat.confirmTitle": "Commencer une nouvelle discussion avec {name} ?",
   "agentSettings.newChat.confirmDescription":
     "L’agent repart de zéro et peut encore consulter cette discussion au besoin. Les messages restent visibles au-dessus d’un séparateur. Les instructions, le modèle, les outils, les souvenirs, l’espace de travail et le navigateur ne changent pas.",
-  "agentSettings.newChat.confirm": "Nouvelle discussion",
   "agentSettings.newChat.failed": "Impossible de commencer une nouvelle discussion.",
   "agentSettings.newChat.busy":
     "L’agent travaille. Pour commencer une nouvelle discussion, attendez qu’il termine ou arrêtez-le.",

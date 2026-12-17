@@ -118,6 +118,7 @@ function ThreadHeaderStory(props: HeaderFixture) {
         }}
         threads={
           <ThreadHeader
+            mainChat={{ topic: "Review the launch priorities" }}
             threads={state.threads}
             tabs={tabs()}
             archived={state.archived}

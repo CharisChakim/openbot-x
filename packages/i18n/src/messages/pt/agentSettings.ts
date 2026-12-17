@@ -188,14 +188,12 @@ export const messages = {
   "agentSettings.notificationLevel.server": "Padrão do servidor ({level})",
   "agentSettings.notificationLevel.note":
     "Esta escolha vale só para você, em todos os seus dispositivos. Se o servidor estiver silenciado ou em “Nada”, este agente também fica em silêncio.",
-  "agentSettings.newChat.title": "Chat novo",
+  "agentSettings.newChat.title": "Redefinir o contexto do chat",
   "agentSettings.newChat.description":
     "O agente começa do zero e ainda pode consultar este chat quando precisar. Sua configuração é mantida.",
   "agentSettings.newChat.button": "Começar",
-  "agentSettings.newChat.confirmTitle": "Começar um novo chat com {name}?",
   "agentSettings.newChat.confirmDescription":
     "O agente começa do zero e ainda pode consultar este chat quando precisar. As mensagens continuam visíveis acima de um divisor. As instruções, o modelo, as ferramentas, as memórias, o espaço de trabalho e o navegador não mudam.",
-  "agentSettings.newChat.confirm": "Começar novo chat",
   "agentSettings.newChat.failed": "Falha ao começar um novo chat.",
   "agentSettings.newChat.busy":
     "O agente está trabalhando. Para iniciar um novo chat, espere ele terminar ou pare o agente.",

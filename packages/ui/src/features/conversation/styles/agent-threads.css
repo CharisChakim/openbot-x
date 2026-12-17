@@ -12,6 +12,38 @@
   margin-inline-start: 4px;
 }
 
+.conversation-panel > .agent-thread-scroll[data-draft] {
+  display: none;
+}
+
+.conversation-panel > .composer-wrap[data-thread-draft] {
+  align-self: center;
+  width: min(100%, 46rem);
+  margin-block: auto;
+  padding-block-end: clamp(var(--openbot-space-6), 16vh, 8rem);
+  padding-inline: var(--openbot-space-4);
+}
+
+.agent-thread-draft-greeting {
+  display: grid;
+  justify-items: center;
+  gap: var(--openbot-space-3);
+  margin-block-end: var(--openbot-space-8);
+  text-align: center;
+}
+
+.agent-thread-draft-avatar.agent-avatar {
+  width: calc(var(--openbot-control-xl) * 1.6);
+  height: calc(var(--openbot-control-xl) * 1.6);
+}
+
+.agent-thread-draft-title {
+  margin: 0;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-3xl);
+  font-weight: var(--openbot-weight-semibold);
+}
+
 .conversation-title.ui-button[data-tab] {
   height: var(--openbot-control-sm);
   gap: var(--openbot-space-1-5);
@@ -333,13 +365,46 @@
 }
 
 .agent-threads-menu {
-  width: 320px;
+  width: min(360px, calc(100vw - 24px));
+}
+
+.agent-threads-history-title {
+  margin: var(--openbot-space-1-5) var(--openbot-space-2);
+  font-size: var(--openbot-text-md);
+  font-weight: var(--openbot-weight-semibold);
+}
+
+.agent-threads-history-search {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--openbot-space-2);
+  margin: var(--openbot-space-2);
+  color: var(--openbot-text-muted);
+}
+
+.agent-threads-history-search > svg {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.agent-threads-history-section {
+  margin: var(--openbot-space-2);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
+.agent-threads-history-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .agent-threads-menu-list {
   --agent-threads-fade-top: 0px;
   --agent-threads-fade-bottom: 0px;
-  max-height: 320px;
+  max-height: min(320px, 48vh);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -362,12 +427,15 @@
   --agent-threads-fade-bottom: 24px;
 }
 
-.agent-threads-menu-item {
-  gap: 8px;
+.agent-threads-menu-item.ui-button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--openbot-space-2);
+  text-align: start;
 }
 
 .agent-threads-menu .agent-threads-menu-list .agent-threads-menu-item[aria-current] {
-  background: var(--ui-menu-item-hover);
+  background: var(--openbot-bg-control-active);
 }
 
 .agent-threads-menu-stem {

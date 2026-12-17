@@ -31,6 +31,7 @@ import {
   ANALYTICS_SCHEMA_VERSION,
   configureDesktopReports,
   configureErrorReports,
+  shouldEnableDesktopAnalytics,
   webAnalyticsInstallId,
 } from "./error-reports";
 import { marketplacePlugins } from "./features/settings/marketplace-plugin-source";
@@ -779,10 +780,6 @@ const UPDATE_PHASES = new Set([
   "error",
   "unsupported",
 ]);
-
-function shouldEnableDesktopAnalytics(appInfo: AppInfo, productionBuild: boolean): boolean {
-  return appInfo.analyticsCaptureUrl !== undefined || (productionBuild && appInfo.variant === "production");
-}
 
 function sanitizeDesktopAnalyticsEvent(
   name: AnalyticsEventName,

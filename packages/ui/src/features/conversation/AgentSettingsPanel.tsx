@@ -1618,7 +1618,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   <Button
                     variant="outline"
                     type="button"
-                    aria-label={t("agentSettings.newChat.confirm")}
+                    aria-label={t("agentSettings.newChat.title")}
                     aria-haspopup="dialog"
                     onClick={() => {
                       if (props.working) {

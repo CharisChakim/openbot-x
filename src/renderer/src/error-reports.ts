@@ -29,13 +29,26 @@ const WEB_ACCOUNT_PENDING = "openbot:web:analytics-account-pending";
 const WEB_KEEP_OFF = "openbot:web:analytics-keep-off";
 const WEB_INSTALL_ID = "openbot:web:analytics-install-id";
 
+export function shouldEnableDesktopAnalytics(info: AppInfo, productionBuild: boolean): boolean {
+  return (
+    !info.telemetryDisabled &&
+    (info.analyticsCaptureUrl !== undefined || (productionBuild && info.variant === "production"))
+  );
+}
+
 export function configureDesktopReports(
   info: AppInfo,
   tracking: boolean,
   user: Pick<CentralAuthUser, "id" | "email"> | null,
 ): void {
   const capture = info.analyticsCaptureUrl;
-  if (capture === undefined && (!import.meta.env.PROD || info.variant !== "production")) return;
+  if (!shouldEnableDesktopAnalytics(info, import.meta.env.PROD)) {
+    if (info.telemetryDisabled) {
+      configured = true;
+      startup.length = 0;
+    }
+    return;
+  }
   queue ??= new ReportQueue(
     indexedReportStorage("openbot-desktop-error-reports-v1"),
     openPanelTransport({

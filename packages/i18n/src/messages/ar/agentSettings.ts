@@ -222,13 +222,11 @@ export const messages = {
   "agentSettings.notificationLevel.note":
     "هذا الاختيار لك وحدك ويُطبَّق على كل أجهزتك. عندما يكون الخادم مكتومًا أو مضبوطًا على «لا شيء»، يبقى هذا الوكيل صامتًا أيضًا.",
 
-  "agentSettings.newChat.title": "دردشة جديدة",
+  "agentSettings.newChat.title": "إعادة ضبط سياق الدردشة",
   "agentSettings.newChat.description": "يبدأ الوكيل من جديد، ويمكنه البحث في هذه الدردشة عند الحاجة. ويبقى إعداده.",
   "agentSettings.newChat.button": "بدء",
-  "agentSettings.newChat.confirmTitle": "هل تريد بدء دردشة جديدة مع {name}؟",
   "agentSettings.newChat.confirmDescription":
     "يبدأ الوكيل من جديد، ويمكنه البحث في هذه الدردشة عند الحاجة. تبقى الرسائل ظاهرة فوق فاصل. ولا تتغير التعليمات والنموذج والأدوات والذكريات ومساحة العمل والمتصفح.",
-  "agentSettings.newChat.confirm": "بدء دردشة جديدة",
   "agentSettings.newChat.failed": "تعذّر بدء دردشة جديدة.",
   "agentSettings.newChat.busy": "الوكيل يعمل الآن. لبدء دردشة جديدة، انتظر حتى ينتهي أو أوقفه.",
   "agentSettings.deleteHistory.title": "حذف السجل",

@@ -710,6 +710,16 @@ list of documents, text, data, and source files.
 
 ## Local data and network boundaries
 
+On Windows, build this fork as OpenBot X with `bun run build`, then run
+`bunx electron-builder --config electron-builder.x.yml --dir --win --x64 --publish never`.
+Open `OpenBot X.exe` from `.openbot-build/openbot-x-windows/win-unpacked/`. This build keeps its own
+data in `%APPDATA%\OpenBot X`, disables OpenBot telemetry, and shows official releases as notices.
+
+Set `OPENBOT_DISABLE_TELEMETRY=1` before you launch the desktop app to stop OpenBot analytics and
+automatic error reports from that process. For local chat, select a model served on this computer
+in Settings → Providers. OpenBot Credits requires an OpenBot account and the cloud services that
+process its requests.
+
 - `~/OpenBot/Agents/<agent-id>` — one working directory per agent. A profile written before the
   bot-to-agent rename holds them under `~/OpenBot/Bots`; the app moves them on first launch, and a
   workspace whose move could not run stays readable where it is.

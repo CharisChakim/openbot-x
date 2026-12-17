@@ -803,6 +803,7 @@ export interface ApplicationServiceContext {
   appIconPath: string;
   appVariant: AppVariant;
   analyticsCaptureUrl: string | null;
+  telemetryDisabled: boolean;
   developmentRemoteRole: DevelopmentRemoteRole | null;
   developmentTestClientEnabled: boolean;
   hostedServer: HostedServerEnvironment | null;
@@ -871,6 +872,7 @@ export interface ApplicationServices {
   describeRestartReadiness: () => RestartReadiness;
   describeStuckSetupRestartWork: () => string[];
   hostUpdateCoordinator: HostUpdateCoordinator;
+  hostRelease: HostReleaseService;
   requestedUpdate: RequestedUpdate;
   idleRestart: IdleRestart;
   requiredUpdate: RequiredUpdate | null;
@@ -1230,6 +1232,7 @@ export async function createApplicationServices({
   appIconPath,
   appVariant,
   analyticsCaptureUrl,
+  telemetryDisabled,
   developmentRemoteRole,
   developmentTestClientEnabled,
   hostedServer,
@@ -2092,9 +2095,9 @@ export async function createApplicationServices({
     hasAgents: store.agentCount() > 0,
     server: Boolean(hostedServer || serverModeEnvironment || localServerChild),
   });
-  const analyticsPreference = await Effect.runPromise(
-    readAnalyticsPreference(analyticsPreferenceFile, setupState.completed),
-  );
+  const analyticsPreference = telemetryDisabled
+    ? { enabled: false }
+    : await Effect.runPromise(readAnalyticsPreference(analyticsPreferenceFile, setupState.completed));
   teardown.push(TEARDOWN_ORDER.themePalettes, "the theme palette watch", palettesWatch);
   if (!rolesLoaded)
     logger.warn("The roles file did not load. Members get no access to agents until an admin saves the roles.");
@@ -4099,23 +4102,24 @@ export async function createApplicationServices({
         (value) => value,
       ),
   });
-  const serverUsage = runsAsServer
-    ? new ServerUsageReporter({
-        path: join(app.getPath("userData"), "server-usage.json"),
-        analyticsOn: analyticsPreference.enabled,
-        canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
-        send: (report) =>
-          centralAuth.requestAuthorized(
-            SERVER_USAGE_PATH,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
-            },
-            (value) => value,
-          ),
-      })
-    : null;
+  const serverUsage =
+    runsAsServer && !telemetryDisabled
+      ? new ServerUsageReporter({
+          path: join(app.getPath("userData"), "server-usage.json"),
+          analyticsOn: analyticsPreference.enabled,
+          canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
+          send: (report) =>
+            centralAuth.requestAuthorized(
+              SERVER_USAGE_PATH,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
+              },
+              (value) => value,
+            ),
+        })
+      : null;
   if (serverUsage) {
     Effect.runFork(
       serverUsage
@@ -4642,7 +4646,8 @@ export async function createApplicationServices({
     throw new Error(`Unsupported analytics platform: ${analyticsPlatform}`);
   }
   performance.mark("openbot:services.remote-desktop");
-  const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
+  const analyticsEnabled =
+    !telemetryDisabled && ((app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null);
   const analyticsInstallId = analyticsEnabled
     ? await Effect.runPromise(
         readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),
@@ -4751,6 +4756,7 @@ export async function createApplicationServices({
     path: analyticsPreferenceFile,
     account: centralAuth,
     server: runsAsServer,
+    disabled: telemetryDisabled,
     setTrackingEnabled: (enabled) => {
       accountActivity.setAnalyticsOn(enabled);
       serverUsage?.setAnalyticsOn(enabled);
@@ -5267,6 +5273,7 @@ export async function createApplicationServices({
   const updatesEnabled =
     !localServerChild &&
     app.isPackaged &&
+    app.getName() !== "OpenBot X" &&
     !isNixStoreInstall() &&
     (hostedInstaller || (supportsInstalledUpdates(process.platform) && updateMetadataAvailable)) &&
     isValidSemver(currentVersion);
@@ -5683,6 +5690,7 @@ export async function createApplicationServices({
     appBehavior,
     agentInitialization,
     hostUpdateCoordinator,
+    hostRelease,
     requestedUpdate: remoteUpdate,
     idleRestart,
     requiredUpdate,

@@ -1,0 +1,10 @@
+extends: ./electron-builder.yml
+appId: app.openbot.desktop.x
+productName: OpenBot X
+extraMetadata:
+  name: openbot-x
+  productName: OpenBot X
+protocols: []
+publish: null
+directories:
+  output: .openbot-build/openbot-x-windows

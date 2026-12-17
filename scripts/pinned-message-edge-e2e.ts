@@ -82,7 +82,7 @@ async function openAgent(): Promise<void> {
     .first()
     .click({ timeout: UI_WAIT_MS * 2 });
   await page
-    .getByRole("button", { name: english("conversation.threads.new"), exact: true })
+    .getByRole("button", { name: english("composer.newChat.action"), exact: true })
     .waitFor({ timeout: UI_WAIT_MS });
 }
 

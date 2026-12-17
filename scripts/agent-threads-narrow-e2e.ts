@@ -106,9 +106,10 @@ try {
   report.taskId = task.id;
   const idle = await waitFor(page, "the side thread's turn ends", readTask, (current) => current?.state === "idle");
   assert.ok(idle);
-  await button(english("conversation.threads.all")).click();
+  await button(english("conversation.threads.history")).click();
   await page
-    .getByRole("menuitem", { name: new RegExp(literal(idle.title)) })
+    .getByRole("dialog", { name: english("conversation.threads.history"), exact: true })
+    .getByRole("button", { name: new RegExp(literal(idle.title)) })
     .first()
     .click();
   const tabs = page.getByRole("tablist", { name: english("conversation.threads.open") });
@@ -126,16 +127,16 @@ try {
     else await tabs.waitFor({ state: "detached", timeout: UI_WAIT_MS });
     if (size.mode === "compact") await switcher.waitFor({ timeout: UI_WAIT_MS });
     else await switcher.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-    const list = size.mode === "compact" ? switcher : button(english("conversation.threads.all"));
+    const list = size.mode === "compact" ? switcher : button(english("conversation.threads.history"));
     const takesClick = (target: typeof list) =>
       target
         .first()
         .click({ trial: true, timeout: UI_WAIT_MS })
         .then(() => true)
         .catch(() => false);
-    const newThreadTakesClick = await takesClick(button(english("conversation.threads.new")));
+    const newThreadTakesClick = await takesClick(button(english("composer.newChat.action")));
     const listTakesClick = await takesClick(list);
-    const { gap, lines } = await measure(english("conversation.threads.new"));
+    const { gap, lines } = await measure(english("composer.newChat.action"));
     const screenshot = resolve(OUT, `${size.mode}-${size.width}x${size.height}.png`);
     await page.screenshot({ path: screenshot });
     report.sizes.push({

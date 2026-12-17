@@ -135,7 +135,7 @@ async function measure(): Promise<void> {
     await page.reload();
     await openAgent();
     await page
-      .getByRole("button", { name: english("conversation.threads.new"), exact: true })
+      .getByRole("button", { name: english("composer.newChat.action"), exact: true })
       .waitFor({ timeout: UI_WAIT_MS });
 
     for (const item of CASES) {

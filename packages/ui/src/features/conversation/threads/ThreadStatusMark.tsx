@@ -1,5 +1,5 @@
 import type { AppTextKey } from "@openbot/i18n";
-import { Clock3, Hourglass, Split, X } from "@openbot/ui";
+import { Clock3, Hourglass, MessageCircle, X } from "@openbot/ui";
 import { TypingDots } from "@openbot/ui/components/TypingDots";
 import { SidebarWaitIcon } from "@openbot/ui/features/sidebar/SidebarAgentIndicator";
 import type { SidebarWaitReason } from "@openbot/ui/features/sidebar/sidebar-types";
@@ -104,7 +104,7 @@ export function ThreadTabIcon(props: {
 }) {
   const mark = () => threadMark(props.status, props.unread);
   return (
-    <Show when={mark().kind !== "idle"} fallback={props.idle?.() ?? <Split aria-hidden="true" />}>
+    <Show when={mark().kind !== "idle"} fallback={props.idle?.() ?? <MessageCircle aria-hidden="true" />}>
       <StatusBadge status={mark()} />
     </Show>
   );

@@ -1,4 +1,5 @@
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { HostReleaseService } from "../host-release-service";
 import type { IdleRestart } from "../idle-restart";
 import type { RequestedUpdate } from "../requested-update";
 import { readUpdatePreference } from "../update-preference-store";
@@ -10,6 +11,7 @@ import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-gro
 export interface UpdateIpcDependencies {
   updater: UpdateService;
   updatePreferenceFile: string;
+  officialRelease: Pick<HostReleaseService, "check"> | undefined;
   requestedUpdate: Pick<RequestedUpdate, "cancel" | "setPreference">;
   idleRestart: Pick<IdleRestart, "request" | "cancel" | "restartNow">;
   describeReadiness: () => RestartReadiness;
@@ -22,6 +24,7 @@ function restartWouldStopWork({ reasons }: RestartReadiness): boolean {
 export function updateIpcHandlers({
   updater,
   updatePreferenceFile,
+  officialRelease,
   requestedUpdate,
   idleRestart,
   describeReadiness,
@@ -30,6 +33,11 @@ export function updateIpcHandlers({
     update: {
       getStatus: handler(() => updater.getStatus()),
       check: handler(() => runCauseEffect(updater.checkForUpdates())),
+      checkOfficialRelease: handler(async () => {
+        if (!officialRelease) return null;
+        const release = await runCauseEffect(officialRelease.check());
+        return release.phase === "available" ? release.latestVersion : null;
+      }),
       download: handler(() => runCauseEffect(updater.downloadUpdate())),
       install: handler(async () => {
         if (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())) return updater.getStatus();

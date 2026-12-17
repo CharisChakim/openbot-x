@@ -191,14 +191,12 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.notificationLevel.note":
     "This choice is only for you and applies on all your devices. When the server is muted or set to Nothing, this agent stays silent too.",
 
-  "agentSettings.newChat.title": "New chat",
+  "agentSettings.newChat.title": "Reset chat context",
   "agentSettings.newChat.description":
     "The agent starts fresh and can still look up this chat when it needs to. Its setup stays.",
   "agentSettings.newChat.button": "Start",
-  "agentSettings.newChat.confirmTitle": "Start a new chat with {name}?",
   "agentSettings.newChat.confirmDescription":
     "The agent starts fresh and can still look up this chat when it needs to. The messages stay visible above a divider. The instructions, model, tools, memories, workspace, and browser do not change.",
-  "agentSettings.newChat.confirm": "Start new chat",
   "agentSettings.newChat.failed": "Could not start a new chat.",
   "agentSettings.newChat.busy": "The agent is working. To start a new chat, wait until it finishes or stop it.",
   "agentSettings.deleteHistory.title": "Delete history",

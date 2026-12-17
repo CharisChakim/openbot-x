@@ -59,7 +59,7 @@ const ACP_NO_SUMMARY: ContextUsageView = {
 
 function ComposerToolbar(props: {
   usage: ContextUsageView | undefined;
-  onStartNewChat?: (() => Promise<void>) | undefined;
+  onNewChat?: (() => void) | undefined;
   onCompact?: (() => Promise<void>) | undefined;
 }) {
   return (
@@ -69,13 +69,7 @@ function ComposerToolbar(props: {
       </Button>
       <div class="composer-primary-actions">
         <Show when={props.usage}>
-          {(usage) => (
-            <ContextUsageMeter
-              usage={usage()}
-              newChat={props.onStartNewChat ? { agent: STORY_AGENT, start: props.onStartNewChat } : undefined}
-              compact={props.onCompact}
-            />
-          )}
+          {(usage) => <ContextUsageMeter usage={usage()} onNewChat={props.onNewChat} compact={props.onCompact} />}
         </Show>
         <Button type="button" variant="ghost" class="dictation-button" aria-label="Dictate">
           <Mic aria-hidden="true" />
@@ -92,7 +86,7 @@ function Composer(props: {
   usage: ContextUsageView | undefined;
   notice?: JSX.Element;
   width?: string;
-  onStartNewChat?: (() => Promise<void>) | undefined;
+  onNewChat?: (() => void) | undefined;
   onCompact?: (() => Promise<void>) | undefined;
 }) {
   const [draft, setDraft] = createSignal("");
@@ -112,7 +106,7 @@ function Composer(props: {
             onValueChange={setDraft}
           />
         </div>
-        <ComposerToolbar usage={props.usage} onStartNewChat={props.onStartNewChat} onCompact={props.onCompact} />
+        <ComposerToolbar usage={props.usage} onNewChat={props.onNewChat} onCompact={props.onCompact} />
       </form>
     </div>
   );
@@ -175,16 +169,7 @@ export const CodexTotal: Story = {
 
 export const NewChat: Story = {
   args: { usage: { ...CODEX, usedTokens: 206_700 } },
-  render: (args) => (
-    <div style={{ display: "grid", gap: "20px" }}>
-      <Row label="Starts after a short wait">
-        <Composer usage={args.usage} onStartNewChat={() => new Promise((resolve) => setTimeout(resolve, 1500))} />
-      </Row>
-      <Row label="The agent is busy">
-        <Composer usage={args.usage} onStartNewChat={() => Promise.reject(new Error("The agent is busy."))} />
-      </Row>
-    </div>
-  ),
+  render: (args) => <Composer usage={args.usage} onNewChat={fn()} />,
 };
 
 export const CompactNow: Story = {
@@ -192,16 +177,11 @@ export const CompactNow: Story = {
   render: (args) => (
     <div style={{ display: "grid", gap: "20px" }}>
       <Row label="Compacts after a short wait">
-        <Composer
-          usage={args.usage}
-          onStartNewChat={() => Promise.resolve()}
-          onCompact={() => new Promise((resolve) => setTimeout(resolve, 1500))}
-        />
+        <Composer usage={args.usage} onCompact={() => new Promise((resolve) => setTimeout(resolve, 1500))} />
       </Row>
       <Row label="The agent is busy">
         <Composer
           usage={args.usage}
-          onStartNewChat={() => Promise.resolve()}
           onCompact={() => Promise.reject(new Error("Wait for the active turn and queue to finish."))}
         />
       </Row>

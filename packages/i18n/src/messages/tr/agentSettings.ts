@@ -189,14 +189,12 @@ export const messages = {
   "agentSettings.notificationLevel.server": "Sunucu varsayılanı ({level})",
   "agentSettings.notificationLevel.note":
     "Bu seçim yalnızca sizin için geçerlidir ve tüm cihazlarınızda uygulanır. Sunucu sessize alınmışsa veya “Hiçbir şey” seçiliyse bu ajan da sessiz kalır.",
-  "agentSettings.newChat.title": "Yeni sohbet",
+  "agentSettings.newChat.title": "Sohbet bağlamını sıfırla",
   "agentSettings.newChat.description":
     "Ajan sıfırdan başlar ve gerektiğinde bu sohbette arama yapabilir. Yapılandırması kalır.",
   "agentSettings.newChat.button": "Başla",
-  "agentSettings.newChat.confirmTitle": "{name} ile yeni sohbet başlatılsın mı?",
   "agentSettings.newChat.confirmDescription":
     "Ajan sıfırdan başlar ve gerektiğinde bu sohbete yine bakabilir. Mesajlar bir ayırıcının üstünde görünmeye devam eder. Talimatlar, model, araçlar, anılar, çalışma alanı ve tarayıcı değişmez.",
-  "agentSettings.newChat.confirm": "Yeni sohbete başla",
   "agentSettings.newChat.failed": "Yeni sohbet başlatılamadı.",
   "agentSettings.newChat.busy":
     "Ajan çalışıyor. Yeni bir sohbet başlatmak için bitmesini bekleyin veya ajanı durdurun.",

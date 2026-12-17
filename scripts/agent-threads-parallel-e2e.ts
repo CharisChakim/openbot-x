@@ -123,7 +123,7 @@ try {
     .first()
     .click();
   await page
-    .getByRole("button", { name: english("conversation.threads.new"), exact: true })
+    .getByRole("button", { name: english("composer.newChat.action"), exact: true })
     .first()
     .waitFor({ timeout: UI_WAIT_MS });
 
@@ -161,9 +161,10 @@ try {
   await waitFor(page, "the agent shows in Needs you", agentInNeedsYou, Boolean, UI_WAIT_MS);
   const current = await readTask();
   assert.ok(current);
-  await page.getByRole("button", { name: english("conversation.threads.all"), exact: true }).click();
+  await page.getByRole("button", { name: english("conversation.threads.history"), exact: true }).click();
   await page
-    .getByRole("menuitem", { name: new RegExp(literal(current.title.slice(0, 40))) })
+    .getByRole("dialog", { name: english("conversation.threads.history"), exact: true })
+    .getByRole("button", { name: new RegExp(literal(current.title.slice(0, 40))) })
     .first()
     .click();
   await tab(current.title).waitFor({ timeout: UI_WAIT_MS });

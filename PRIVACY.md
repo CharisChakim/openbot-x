@@ -298,6 +298,10 @@ is not available.
 Costs are API-equivalent estimates in USD, not subscription charges. Missing usage, unknown prices,
 and incomplete billing inputs remain marked as unavailable or partial.
 
+## OpenBot X release notices
+
+OpenBot X reads the public Windows release manifest from the official OpenBot repository on GitHub at startup and every six hours while the main window is open. The request sends no OpenBot account or installation identifier. GitHub receives the usual connection information, such as the IP address. The skipped version stays in the local OpenBot X profile. The notice check does not download or install app updates.
+
 ## Product analytics
 
 The production website records anonymous page views using only fixed paths: `/`, `/join`, the
@@ -428,6 +432,10 @@ on by default. The check runs on the device and sends nothing. Desktop users can
 under **Settings → General → Permissions → Link analytics to my account**. The preference is stored
 locally and applies to UI analytics and to lifecycle analytics emitted by the local host: when it is
 off, both send only the anonymous events that "Install ID" describes. Website analytics does not use the desktop preference.
+When the desktop app starts with `OPENBOT_DISABLE_TELEMETRY=1`, its renderer and local host send no
+OpenBot product analytics, automatic error reports, account activity counts, or server usage counts.
+The app also skips the analytics preference sync for that launch. Cloud features and configured
+providers can still send their own service requests.
 Mobile has its own phone-wide **Settings → Privacy → Link analytics to my account** preference,
 independent of desktop and host collection. With no saved choice, it uses the region default above. It is
 read before collection starts, and remains disabled if the stored preference cannot be read.

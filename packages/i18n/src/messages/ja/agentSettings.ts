@@ -189,14 +189,12 @@ export const messages = {
   "agentSettings.notificationLevel.note":
     "この設定はあなただけに適用され、すべてのデバイスで有効です。サーバーがミュート中か「なし」の場合、このエージェントも通知しません。",
 
-  "agentSettings.newChat.title": "新しいチャット",
+  "agentSettings.newChat.title": "チャットのコンテキストをリセット",
   "agentSettings.newChat.description":
     "エージェントは新しく始めますが、必要なときはこのチャットを検索できます。設定はそのままです。",
   "agentSettings.newChat.button": "開始",
-  "agentSettings.newChat.confirmTitle": "{name} と新しいチャットを始めますか？",
   "agentSettings.newChat.confirmDescription":
     "エージェントは新しく始めますが、必要なときはこのチャットを検索できます。メッセージは区切り線の上に表示されたままです。指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
-  "agentSettings.newChat.confirm": "新しいチャットを開始",
   "agentSettings.newChat.failed": "新しいチャットを始められませんでした。",
   "agentSettings.newChat.busy":
     "エージェントが作業中です。新しいチャットを始めるには、終わるまで待つか、停止してください。",

@@ -3883,6 +3883,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     browser: mockBrowser.browser,
     update: {
       getStatus: async () => clone(updateStatus),
+      checkOfficialRelease: async () => null,
       check: async () => {
         updateStatus = { ...updateStatus, phase: "up-to-date", availableVersion: null };
         emit(updateListeners, updateStatus);

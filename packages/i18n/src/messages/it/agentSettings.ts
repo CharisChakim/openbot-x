@@ -193,15 +193,13 @@ export const messages = {
   "agentSettings.notificationLevel.server": "Predefinita del server ({level})",
   "agentSettings.notificationLevel.note":
     "Questa scelta vale solo per te e si applica a tutti i tuoi dispositivi. Quando il server è silenziato o impostato su Nessuna, anche questo agente resta in silenzio.",
-  "agentSettings.newChat.title": "Nuova chat",
+  "agentSettings.newChat.title": "Reimposta il contesto della chat",
 
   "agentSettings.newChat.description":
     "L'agente riparte da zero e può ancora consultare questa chat quando serve. La sua configurazione resta.",
   "agentSettings.newChat.button": "Avvia",
-  "agentSettings.newChat.confirmTitle": "Vuoi iniziare una nuova chat con {name}?",
   "agentSettings.newChat.confirmDescription":
     "L’agente riparte da zero e può comunque consultare questa chat quando serve. I messaggi restano visibili sopra un divisore. Istruzioni, modello, strumenti, memorie, workspace e browser non cambiano.",
-  "agentSettings.newChat.confirm": "Inizia nuova chat",
   "agentSettings.newChat.failed": "La nuova chat non è partita.",
   "agentSettings.newChat.busy": "L'agente sta lavorando. Per iniziare una nuova chat, attendi che finisca o fermalo.",
   "agentSettings.deleteHistory.title": "Elimina cronologia",

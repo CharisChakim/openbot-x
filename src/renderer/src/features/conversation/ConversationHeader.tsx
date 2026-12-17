@@ -11,9 +11,10 @@ import {
 import { reasoningLabel } from "@openbot/ui/components/ProviderModelPicker";
 import { findModelOption, providerAccountName } from "@openbot/ui/components/provider-accounts";
 import { ConversationHeader as SharedConversationHeader } from "@openbot/ui/features/conversation/ConversationHeader";
+import { markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { ThreadHeader } from "@openbot/ui/features/conversation/threads/ThreadHeader";
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { useConversationViewScope } from "./conversation-scope";
 
@@ -50,6 +51,16 @@ export function ConversationHeader() {
     moveThreadToPanel,
     startNewThread,
   } = useConversationViewScope();
+  const mainChat = createMemo(() => {
+    if (!props.threads) return undefined;
+    const preview = props.agent?.preview.trim() ?? "";
+    if (props.messages.length === 0 && !props.hasOlder && !preview) return undefined;
+    const body = props.messages.find((message) => message.author === "you" && message.body.trim())?.body;
+    const topic = markdownPlainText((body ?? preview).slice(0, 300))
+      .replace(/\s+/g, " ")
+      .trim();
+    return { topic };
+  });
   const runningThreads = () => props.threads?.running ?? 0;
   const openMainChat = () => {
     const header = props.threads?.header;
@@ -174,7 +185,14 @@ export function ConversationHeader() {
       }
       threads={
         <Show when={props.threads}>
-          {(threads) => <ThreadHeader {...threads().header} onNew={startNewThread} onMoveToSide={moveThreadToPanel} />}
+          {(threads) => (
+            <ThreadHeader
+              {...threads().header}
+              mainChat={mainChat()}
+              onNew={startNewThread}
+              onMoveToSide={moveThreadToPanel}
+            />
+          )}
         </Show>
       }
       pinnedMessages={pinnedMessages()}

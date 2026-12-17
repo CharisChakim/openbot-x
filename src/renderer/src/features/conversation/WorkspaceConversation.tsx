@@ -452,7 +452,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
       approvals: approvals(),
       prompts: Object.values(pendingPrompts()).filter((event) => event?.type === "prompt"),
       takeovers: pendingTakeovers(),
-      newThreadTitle: t("conversation.threads.new"),
+      newThreadTitle: t("composer.newChat.action"),
       onRespondApproval: (approval, decision, options) =>
         respondToApprovalRequest(approval.agentId, approval.requestId, decision, options),
       contextStates: threadContextStates,

@@ -12,6 +12,10 @@ export const messages = {
   "update.managedByHost": "Géré par l’hôte",
   "update.upToDate": "À jour",
 
+  "update.official.available": "OpenBot {version} est disponible",
+  "update.official.skip": "Ignorer cette version",
+  "update.official.viewChangelog": "Voir les changements",
+
   "update.provider.update": "Mettre à jour",
   "update.provider.upToDate": "{name} est à jour",
   "update.provider.checking": "Recherche de mises à jour pour {name}",

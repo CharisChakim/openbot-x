@@ -52,8 +52,8 @@ function NewThreadButton(props: { disabled: boolean; onNew: () => void }) {
       variant="ghost"
       size="icon-sm"
       class="agent-threads-icon-button no-drag"
-      aria-label={t("conversation.threads.new")}
-      title={t("conversation.threads.new")}
+      aria-label={t("composer.newChat.action")}
+      title={t("composer.newChat.action")}
       disabled={props.disabled}
       onClick={() => props.onNew()}
     >
@@ -62,7 +62,7 @@ function NewThreadButton(props: { disabled: boolean; onNew: () => void }) {
   );
 }
 
-function ThreadRow(props: ThreadHeaderProps) {
+export function ThreadHeader(props: ThreadHeaderProps) {
   let row: HTMLDivElement | undefined;
   const [measured, setMode] = createSignal<ThreadRowMode>("tabs");
   const [fold, setFold] = createSignal<RowFold | undefined>();
@@ -121,19 +121,10 @@ function ThreadRow(props: ThreadHeaderProps) {
         </Show>
         <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
       </Show>
-      <ThreadMenu {...props} mode={mode()} />
+      <ThreadMenu {...props} mode={mode()} showNewAction={foldMark() === "new"} />
       <Show when={mode() !== "tabs" && (foldMark() === undefined || foldMark() === "name")}>
         <NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />
       </Show>
     </div>
-  );
-}
-
-export function ThreadHeader(props: ThreadHeaderProps) {
-  const single = () => props.tabs.length === 0 && props.threads.length === 0 && props.archived.length === 0;
-  return (
-    <Show when={!single()} fallback={<NewThreadButton disabled={!props.canStartNew} onNew={props.onNew} />}>
-      <ThreadRow {...props} />
-    </Show>
   );
 }

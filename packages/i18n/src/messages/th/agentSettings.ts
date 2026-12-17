@@ -178,13 +178,11 @@ export const messages = {
   "agentSettings.notificationLevel.server": "ค่าเริ่มต้นของเซิร์ฟเวอร์ ({level})",
   "agentSettings.notificationLevel.note":
     "ตัวเลือกนี้ใช้กับคุณเท่านั้นและมีผลกับทุกอุปกรณ์ของคุณ เมื่อเซิร์ฟเวอร์ปิดเสียงหรือตั้งเป็น ไม่แจ้งเตือน เอเจนต์นี้ก็จะเงียบด้วย",
-  "agentSettings.newChat.title": "แชทใหม่",
+  "agentSettings.newChat.title": "รีเซ็ตบริบทแชท",
   "agentSettings.newChat.description": "เอเจนต์จะเริ่มต้นใหม่และยังค้นดูแชทนี้ได้เมื่อจำเป็น การตั้งค่าของเอเจนต์ยังคงเดิม",
   "agentSettings.newChat.button": "เริ่ม",
-  "agentSettings.newChat.confirmTitle": "เริ่มแชทใหม่กับ {name} ไหม",
   "agentSettings.newChat.confirmDescription":
     "เอเจนต์จะเริ่มต้นใหม่และยังค้นดูแชทนี้ได้เมื่อจำเป็น ข้อความเดิมยังแสดงอยู่เหนือเส้นแบ่ง คำสั่ง โมเดล เครื่องมือ ความจำ เวิร์กสเปซ และเบราว์เซอร์จะไม่เปลี่ยนแปลง",
-  "agentSettings.newChat.confirm": "เริ่มแชทใหม่",
   "agentSettings.newChat.failed": "เริ่มแชทใหม่ไม่สำเร็จ",
   "agentSettings.newChat.busy": "เอเจนต์กำลังทำงาน หากต้องการเริ่มแชทใหม่ ให้รอจนกว่าจะเสร็จหรือหยุดเอเจนต์",
   "agentSettings.deleteHistory.title": "ลบประวัติ",

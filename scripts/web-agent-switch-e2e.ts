@@ -210,7 +210,7 @@ try {
     },
   );
 
-  await page.getByRole("button", { name: english("conversation.threads.new") }).click({ timeout: 10_000 });
+  await page.getByRole("button", { name: english("composer.newChat.action") }).click({ timeout: 10_000 });
   await openAgent(page, "Builder");
   await page
     .getByRole("navigation", { name: "Chat list" })
@@ -219,13 +219,13 @@ try {
     .click();
   const sideThreadTab = page
     .getByRole("tablist", { name: english("conversation.threads.open") })
-    .getByRole("tab", { name: new RegExp(`^${literal(english("conversation.threads.new"))}`) })
+    .getByRole("tab", { name: new RegExp(`^${literal(english("composer.newChat.action"))}`) })
     .first();
   await sideThreadTab.waitFor({ state: "visible", timeout: 10_000 });
   const sideThreadSelected = (await sideThreadTab.getAttribute("aria-selected")) === "true";
-  const sideThreadComposer = page.getByRole("textbox", {
-    name: english("conversation.threads.view.newPlaceholder", { name: "Chief" }),
-  });
+  const sideThreadComposer = page
+    .getByRole("region", { name: english("composer.newChat.action"), exact: true })
+    .getByRole("textbox", { name: english("composer.placeholder.message", { name: "Chief" }) });
   await sideThreadComposer.waitFor({ state: "visible", timeout: 10_000 });
   const sideThreadComposerVisible = await sideThreadComposer.isVisible();
   check("side thread stays selected across agent switch", sideThreadSelected && sideThreadComposerVisible, {

@@ -64,6 +64,7 @@ export function ConversationThread() {
     threadQueue,
     threadFocusRequest,
     requestThreadFocus,
+    startNewThread,
     messagePins,
     threadVoice,
     sideQuestionAvailable,
@@ -303,6 +304,7 @@ export function ConversationThread() {
               threadSearchOpen() && chatSearchOpensMessage(message.body, threadSearchQuery())
             }
             task={current().threads.open ?? null}
+            draftChat={current().threads.open === null}
             limit={current().threads.limit}
             agent={current().agent}
             agents={props.agents}
@@ -332,6 +334,7 @@ export function ConversationThread() {
             onAttachFiles={current().threads.acceptsFiles ? openPicker : undefined}
             onTeach={teachTask(current().threads)}
             onSideQuestion={askSideQuestion()}
+            onNewChat={current().threads.open && current().threads.header.canStartNew ? startNewThread : undefined}
             voice={threadVoice(threadComposer.openDraftKey())}
             focusRequest={focusRequest()}
             onSend={(text) => {

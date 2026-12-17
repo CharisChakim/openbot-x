@@ -257,6 +257,7 @@ import {
   decodeNotificationOpenedEvent,
   decodeNotificationPreference,
   decodeNullablePath,
+  decodeOfficialReleaseVersion,
   decodeOnePasswordConnectorStatus,
   decodeOwnerTransferList,
   decodeOwnerTransferOrNull,
@@ -1871,6 +1872,7 @@ const openbotApi: OpenBotDesktopApi = {
   update: bridgeGroup(IPC_ENDPOINTS.update, {
     getStatus: decodeUpdateStatus,
     check: decodeUpdateStatus,
+    checkOfficialRelease: decodeOfficialReleaseVersion,
     download: decodeUpdateStatus,
     install: decodeUpdateStatus,
     getPreference: decodeUpdatePreference,

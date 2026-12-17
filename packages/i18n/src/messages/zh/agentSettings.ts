@@ -181,14 +181,12 @@ export const messages = {
   "agentSettings.notificationLevel.server": "服务器默认（{level}）",
   "agentSettings.notificationLevel.note":
     "此选项仅对你生效，并适用于你的所有设备。当服务器已静音或设为“无”时，此助手也保持静默。",
-  "agentSettings.newChat.title": "新聊天",
+  "agentSettings.newChat.title": "重置聊天上下文",
 
   "agentSettings.newChat.description": "助手会重新开始，需要时仍可查找当前对话，已有设置保持不变。",
   "agentSettings.newChat.button": "启动",
-  "agentSettings.newChat.confirmTitle": "与{name}开始新聊天？",
   "agentSettings.newChat.confirmDescription":
     "助手会重新开始，需要时仍可查阅这段对话。消息会保留在分隔线上方。指令、模型、工具、记忆、工作区和浏览器均不变。",
-  "agentSettings.newChat.confirm": "开始新聊天",
   "agentSettings.newChat.failed": "无法开始新聊天。",
   "agentSettings.newChat.busy": "助手正在工作。要开始新对话，请等待它完成或停止它。",
   "agentSettings.deleteHistory.title": "删除历史记录",

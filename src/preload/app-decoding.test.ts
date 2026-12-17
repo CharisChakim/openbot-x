@@ -167,6 +167,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev" } satisfies AppInfo,
   ],
   [
+    "app info with telemetry disabled",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "win32", variant: "production", telemetryDisabled: true },
+  ],
+  [
     "app info with an install ID",
     decodeAppInfo,
     {
@@ -495,6 +500,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     },
   ],
   ["sent message stats with a negative count", decodeSentMessageStats, { firstSentAt: null, sentCount: -1 }],
+  [
+    "app info with a telemetry flag that is not a boolean",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "win32", variant: "production", telemetryDisabled: "yes" },
+  ],
   [
     "app info with an install ID that is not text",
     decodeAppInfo,

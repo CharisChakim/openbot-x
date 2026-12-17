@@ -21,6 +21,7 @@ import type {
   ComposerMcpServer,
   ComposerThread,
 } from "@openbot/ui/data";
+import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import {
   AgentActivityIndicator,
   type AgentActivityLabel,
@@ -209,6 +210,7 @@ export interface AgentThreadQueue {
 
 export interface AgentThreadViewProps {
   task: AgentTask | null;
+  draftChat?: boolean;
   limit: number;
   agent: AgentProfile;
   agents: AgentProfile[];
@@ -239,6 +241,7 @@ export interface AgentThreadViewProps {
   onAttachFiles?: (() => void) | undefined;
   onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
+  onNewChat?: (() => void) | undefined;
   voice?: AgentThreadVoice | undefined;
   focusRequest?: number | undefined;
   onSend: (text: string) => Promise<boolean>;
@@ -631,12 +634,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     return () => setDeleteTargetId(message.id);
   };
   const deleteMessage = (messageId: string) => props.onDeleteMessage?.(messageId) ?? Promise.resolve();
-  const title = () => props.task?.title ?? t("conversation.threads.new");
+  const title = () => props.task?.title ?? t(props.draftChat ? "composer.newChat.action" : "conversation.threads.new");
   const placeholder = () =>
     props.task
       ? // The tab already names the thread, and a title can be a whole message.
         t("conversation.threads.view.placeholder", { name: props.agent.name })
-      : t("conversation.threads.view.newPlaceholder", { name: props.agent.name });
+      : t(props.draftChat ? "composer.placeholder.message" : "conversation.threads.view.newPlaceholder", {
+          name: props.agent.name,
+        });
   const voicePhase = () => props.voice?.phase ?? "idle";
   const recording = () => voicePhase() === "recording";
   const voiceBusy = () => voicePhase() !== "idle" && !recording();
@@ -960,6 +965,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           props.scrollRef?.(element);
         }}
         class={["conversation-scroll agent-thread-scroll", fades.classes()]}
+        data-draft={props.draftChat ? "" : undefined}
         data-selection-scope=""
         aria-label={t("conversation.threads.view.label", { title: title() })}
         onScroll={fades.measure}
@@ -1221,7 +1227,17 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           </Show>
         </div>
       </section>
-      <div class="composer-wrap">
+      <section
+        class="composer-wrap"
+        data-thread-draft={props.draftChat ? "" : undefined}
+        aria-label={props.draftChat ? title() : undefined}
+      >
+        <Show when={props.draftChat}>
+          <div class="agent-thread-draft-greeting">
+            <AgentAvatar agent={props.agent} mood="responded" motion="always" class="agent-thread-draft-avatar" />
+            <h2 class="agent-thread-draft-title">{t("conversation.threads.view.greeting")}</h2>
+          </div>
+        </Show>
         <div class="composer-stack">
           <ComposerStackCard when={failed()}>
             {(task) => {
@@ -1369,12 +1385,15 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               onPickSkill={() => setSkillPickerRequest((current) => current + 1)}
               onTeach={props.onTeach}
               onSideQuestion={props.onSideQuestion}
+              onNewChat={props.onNewChat}
             />
             <div class="composer-primary-actions">
               <Show when={props.task?.id} keyed>
                 {(_taskId) => (
                   <Show when={props.context}>
-                    {(usage) => <ContextUsageMeter usage={usage()} compact={props.onCompactContext} />}
+                    {(usage) => (
+                      <ContextUsageMeter usage={usage()} compact={props.onCompactContext} onNewChat={props.onNewChat} />
+                    )}
                   </Show>
                 )}
               </Show>
@@ -1397,7 +1416,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
             </div>
           </div>
         </form>
-      </div>
+      </section>
       <DeleteMessageDialog
         messageId={deleteTargetId()}
         onDelete={deleteMessage}

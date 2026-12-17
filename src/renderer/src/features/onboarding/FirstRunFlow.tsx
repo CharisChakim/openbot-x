@@ -21,6 +21,7 @@ import { createSetupNext } from "./setup-next";
 export interface FirstRunFlowProps extends SetupProviderProps {
   state: AppSetupState;
   platform: DesktopPlatform;
+  telemetryDisabled?: boolean | undefined;
   onSave: (provider: AgentProviderId, model: AgentModelId | null, journey: OnboardingJourney) => Promise<void>;
   onAnalyticsChoice: (enabled: boolean, chosen: boolean) => void;
   onProviderStepShown?: () => void;
@@ -391,7 +392,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
                         onStartFree={startFree}
                         onUsePlan={usePlan}
                         analytics={state.analytics}
-                        analyticsAsked={state.analyticsAsked}
+                        analyticsAsked={!props.telemetryDisabled && state.analyticsAsked}
                         onAnalyticsChange={(enabled) =>
                           setState((current) => {
                             current.analytics = enabled;

@@ -296,6 +296,7 @@ try {
 }
 
 const commandLineUserDataDirectory = app.commandLine.getSwitchValue("user-data-dir").trim();
+const openBotX = process.platform === "win32" && app.isPackaged && app.getName() === "OpenBot X";
 const developmentProfile = !app.isPackaged ? readDevelopmentProfile(process.env.OPENBOT_DEV_PROFILE) : null;
 const developmentRemoteRole =
   !app.isPackaged &&
@@ -333,7 +334,9 @@ const inviteLinkOptions = {
 const developmentRemoteDebuggingPort = !app.isPackaged
   ? readDevelopmentRemoteDebuggingPort(process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT)
   : null;
-const analyticsCaptureUrl = !app.isPackaged ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
+const telemetryDisabled = openBotX || process.env.OPENBOT_DISABLE_TELEMETRY === "1";
+const analyticsCaptureUrl =
+  !app.isPackaged && !telemetryDisabled ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
 app.commandLine.appendSwitch("disable-features", "FedCm");
 if (developmentRemoteDebuggingPort) {
   app.commandLine.appendSwitch("remote-debugging-port", developmentRemoteDebuggingPort);
@@ -343,6 +346,8 @@ if (configureLinuxPasswordStore())
   logger.info(`No Chromium keyring for "${process.env.XDG_CURRENT_DESKTOP ?? ""}"; using gnome-libsecret.`);
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
+} else if (openBotX) {
+  app.setPath("userData", join(app.getPath("appData"), "OpenBot X"));
 } else if (!app.isPackaged) {
   app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
@@ -356,13 +361,17 @@ if (commandLineUserDataDirectory) {
     ),
   );
 }
-app.setName("OpenBot");
+app.setName(openBotX ? "OpenBot X" : "OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
     : localTimezone;
 app.enableSandbox();
-const WINDOWS_APP_USER_MODEL_ID = app.isPackaged ? "app.openbot.desktop" : "app.openbot.desktop.dev";
+const WINDOWS_APP_USER_MODEL_ID = openBotX
+  ? "app.openbot.desktop.x"
+  : app.isPackaged
+    ? "app.openbot.desktop"
+    : "app.openbot.desktop.dev";
 if (process.platform === "win32") app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
 if (
   app.isPackaged &&
@@ -840,6 +849,7 @@ function registerIpcHandlers({
   analyticsPreferences,
   analyticsInstallId,
   updatePreferenceFile,
+  hostRelease,
   requestedUpdate,
   idleRestart,
   describeRestartReadiness,
@@ -984,6 +994,7 @@ function registerIpcHandlers({
       interfaceSize,
       initializeAgent: () => runCauseEffect(agentInitialization.start()),
       appVariant,
+      telemetryDisabled,
       analyticsCaptureUrl,
       analyticsInstallId,
       dynamicIslandAvailable: dynamicIsland.available,
@@ -1136,6 +1147,7 @@ function registerIpcHandlers({
     ...updateIpcHandlers({
       updater,
       updatePreferenceFile,
+      officialRelease: openBotX ? hostRelease : undefined,
       requestedUpdate,
       idleRestart,
       describeReadiness: describeRestartReadiness,
@@ -1405,7 +1417,7 @@ async function presentApplication(): Promise<void> {
       executablePath: process.execPath,
     }),
   );
-  if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged) {
+  if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged && !openBotX) {
     if (!app.setAsDefaultProtocolClient("openbot")) {
       logger.warn("Unable to register the openbot:// scheme. Invitation links will not open OpenBot.");
     }
@@ -1723,6 +1735,7 @@ if (!hasSingleInstanceLock) {
         windows,
         appIconPath,
         appVariant,
+        telemetryDisabled,
         analyticsCaptureUrl,
         developmentRemoteRole,
         developmentTestClientEnabled,

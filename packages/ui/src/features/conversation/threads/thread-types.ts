@@ -42,6 +42,7 @@ export function threadBusy(status: ThreadStatus): boolean {
 }
 
 export interface ThreadHeaderProps {
+  mainChat?: { topic: string } | undefined;
   threads: readonly ThreadItem[];
   tabs: readonly ThreadItem[];
   archived: readonly ThreadItem[];

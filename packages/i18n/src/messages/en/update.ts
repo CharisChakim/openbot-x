@@ -11,6 +11,10 @@ export const messages = defineMessages("update", {
   "update.managedByHost": "Managed by host",
   "update.upToDate": "Up to date",
 
+  "update.official.available": "OpenBot {version} is available",
+  "update.official.skip": "Skip this version",
+  "update.official.viewChangelog": "View changelog",
+
   "update.provider.update": "Update",
   "update.provider.upToDate": "{name} is up to date",
   "update.provider.checking": "Checking for {name} updates",

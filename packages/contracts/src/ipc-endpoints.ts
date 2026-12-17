@@ -1780,6 +1780,7 @@ export const IPC_ENDPOINTS = {
   update: {
     getStatus: request<undefined, UpdateStatus>()("update:get-status"),
     check: request<undefined, UpdateStatus>()("update:check"),
+    checkOfficialRelease: request<undefined, string | null>()("update:check-official-release"),
     download: request<undefined, UpdateStatus>()("update:download"),
     install: request<undefined, UpdateStatus>()("update:install"),
     getPreference: request<undefined, UpdatePreference>()("update:get-preference"),

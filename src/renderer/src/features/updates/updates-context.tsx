@@ -5,6 +5,7 @@ import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
 import { createSimpleContext } from "../../simple-context";
 import { useSettings } from "../settings/settings-context";
 import { createIdleRestartToast } from "./idle-restart-toast";
+import { createOfficialReleaseToast } from "./official-release-toast";
 import { createScheduledUpdateToast } from "./scheduled-update-toast";
 import { idleRestartTarget, updatesPort } from "./updates-port";
 
@@ -76,6 +77,7 @@ const Updates = createSimpleContext({
     }
 
     createScheduledUpdateToast({ status, cancel: cancelScheduledRestart });
+    createOfficialReleaseToast();
 
     async function restartWhenIdle(): Promise<void> {
       setStatus(await updatesPort().update.restartWhenIdle(idleRestartTarget(status())));

@@ -11,6 +11,10 @@ export const messages = {
   "update.action.retryDownload": "다운로드 다시 시도",
   "update.managedByHost": "호스트에서 관리",
   "update.upToDate": "최신 상태",
+
+  "update.official.available": "OpenBot {version}을 사용할 수 있습니다",
+  "update.official.skip": "이 버전 건너뛰기",
+  "update.official.viewChangelog": "변경 내역 보기",
   "update.provider.update": "업데이트",
   "update.provider.upToDate": "{name}은(는) 최신 상태예요",
   "update.provider.checking": "{name} 업데이트 확인 중",
