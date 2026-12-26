@@ -168,6 +168,8 @@ import {
   keepWindowsHidden,
   openWindowsInBackground,
   showMainWindow,
+  showStartupBar,
+  startWindowsShow,
   windowsOpenInBackground,
 } from "./main-window";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
@@ -645,6 +647,7 @@ const windows = createMainWindowController({
   holder: windowHolder,
   statePath: join(app.getPath("userData"), MAIN_WINDOW_STATE_FILE),
   appIconPath,
+  titleOverride: openBotX ? app.getName() : undefined,
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
@@ -1655,6 +1658,7 @@ if (!hasSingleInstanceLock) {
   logger.warn(singleInstanceExitMessage(singleInstanceOwnerPid(app.getPath("userData"))));
   process.exit(0);
 } else {
+  let closeStartupBar: (() => void) | undefined;
   app.on("second-instance", (_event, argv) => {
     const deepLink = findDeepLink(argv, inviteLinkOptions);
     if (deepLink) acceptDeepLink(deepLink);
@@ -1728,6 +1732,17 @@ if (!hasSingleInstanceLock) {
           await runCauseEffect(readSavedAppearance(join(app.getPath("userData"), APPEARANCE_PREFERENCE_FILE))),
         );
       const mainWindow = windows.openMainWindow();
+      if (
+        !localServerChild &&
+        !serverMode &&
+        !hostedServer &&
+        startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)
+      ) {
+        closeStartupBar = showStartupBar(
+          mainWindow,
+          translateFor(resolveLocale("system", app.getLocale()))("common.loading"),
+        );
+      }
       recovery?.close();
 
       const built = await createApplicationServices({
@@ -2294,6 +2309,7 @@ if (!hasSingleInstanceLock) {
       });
     })
     .catch((error) => {
+      closeStartupBar?.();
       if (shutdownStarted) {
         logger.warn("The quit stopped the start:", toLogValue(error));
         return;
