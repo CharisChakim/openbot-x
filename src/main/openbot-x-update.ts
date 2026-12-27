@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { lstatSync } from "node:fs";
 import { lstat, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { UpdateStatus } from "@openbot/contracts/ipc";
@@ -19,6 +20,16 @@ const manifest = Schema.Struct({
   files: Schema.Array(Schema.Struct({ path: Schema.String, sha256: hash })),
 });
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(manifest));
+
+function regularPackageFile(path: string): boolean {
+  const previous = process.noAsar;
+  process.noAsar = true;
+  try {
+    return lstatSync(path).isFile();
+  } finally {
+    process.noAsar = previous;
+  }
+}
 
 export function windowsUpdateDirectory(): string | undefined {
   const { LOCALAPPDATA, APPDATA } = process.env;
@@ -67,8 +78,7 @@ export function windowsUpdates(directory: string, translate: AppTranslate, idle:
       const folder = join(directory, "package");
       if (!(await lstat(folder)).isDirectory()) return null;
       for (const file of ["OpenBot X.exe", "resources/app.asar", "resources/openbot-x/install-update.ps1"]) {
-        if (!plan.files.some((entry) => entry.path === file) || !(await lstat(join(folder, file))).isFile())
-          return null;
+        if (!plan.files.some((entry) => entry.path === file) || !regularPackageFile(join(folder, file))) return null;
       }
       const notes = { en: parseOfficialReleaseNotes(plan.notes.en), id: parseOfficialReleaseNotes(plan.notes.id) };
       if (notes.en.version !== plan.version.split("-x.")[0] || notes.id.version !== notes.en.version) return null;
