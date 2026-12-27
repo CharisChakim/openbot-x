@@ -58,6 +58,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "เว็บไซต์นี้ขอชื่อผู้ใช้และรหัสผ่านของตัวเอง OpenBot ส่งการลงชื่อเข้าใช้แบบนี้จากคอมพิวเตอร์เครื่องนี้ไม่ได้",
   "error.backend.browserStopUnsupported": "โฮสต์ระยะไกลนี้หยุดการโหลดหน้าไม่ได้",
+  "error.backend.browserSiteLoginDenied":
+    "เปิดเว็บไซต์ในแท็บใหม่ของตัวแทนที่ได้รับอนุญาตโดยไม่ใช้พร็อกซีของโปรไฟล์ ตรวจสอบการเข้าสู่ระบบเว็บไซต์ในโปรไฟล์เบราว์เซอร์",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot ไม่สามารถอ่านหรือบันทึกกฎการเข้าสู่ระบบเว็บไซต์ได้ หากอ่านกฎไม่ได้ ระบบจะบล็อกการเข้าถึงเบราว์เซอร์",
   "error.backend.browserSiteDataUnsupported": "โฮสต์ระยะไกลนี้ล้างข้อมูลเว็บไซต์ไม่ได้",
   "error.backend.browserSiteDataUnavailable": "แท็บนี้ไม่ได้แสดงเว็บไซต์ จึงไม่มีข้อมูลเว็บไซต์ให้ล้าง",
   "error.backend.browserSiteDataMoved": "แท็บนี้แสดงเว็บไซต์อื่นแล้ว จึงไม่มีการล้างข้อมูล เปิดเมนูของแท็บอีกครั้ง",

@@ -153,6 +153,7 @@ export interface AppIpcDependencies {
   interfaceSize: InterfaceSizeService;
   initializeAgent: () => Promise<void>;
   appVariant: AppVariant;
+  telemetryDisabled: boolean;
   analyticsCaptureUrl: string | null;
   telemetry: TelemetrySwitch;
   dynamicIslandAvailable: boolean;
@@ -192,6 +193,7 @@ export function appIpcHandlers({
   interfaceSize,
   initializeAgent,
   appVariant,
+  telemetryDisabled,
   analyticsCaptureUrl,
   telemetry,
   dynamicIslandAvailable,
@@ -222,6 +224,7 @@ export function appIpcHandlers({
           version,
           platform,
           variant: appVariant,
+          ...(telemetryDisabled ? { telemetryDisabled } : {}),
           ...(analyticsCaptureUrl ? { analyticsCaptureUrl } : {}),
           ...(analyticsInstallId ? { analyticsInstallId } : {}),
           ...(telemetryOff ? { telemetryOff } : {}),

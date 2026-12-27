@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD, openBotXLanguage } from "@openbot/contracts/app-language";
 import { type AppLanguagePreference, DEFAULT_APP_LANGUAGE } from "@openbot/contracts/ipc";
 import { type AppTranslate, resolveLocale, type TranslatedLocale, translateFor } from "@openbot/i18n";
 import { Effect, Semaphore } from "effect";
@@ -21,7 +22,7 @@ export class LanguageService {
   readonly translate: AppTranslate = (key, ...params) => this.#translate(key, ...params);
 
   get preference(): AppLanguagePreference {
-    return { ...this.#preference };
+    return OPENBOT_X_BUILD ? { language: openBotXLanguage(this.#preference.language) } : { ...this.#preference };
   }
 
   get locale(): TranslatedLocale {
@@ -41,7 +42,10 @@ export class LanguageService {
 
   #write(preference: AppLanguagePreference): Effect.Effect<AppLanguagePreference, PreferenceFileFailure> {
     return Effect.gen({ self: this }, function* () {
-      const saved = yield* writeLanguagePreference(this.#path, preference);
+      const saved = yield* writeLanguagePreference(
+        this.#path,
+        OPENBOT_X_BUILD ? { language: openBotXLanguage(preference.language) } : preference,
+      );
       this.#apply(saved);
       for (const listener of this.#listeners) listener(this.preference);
       return this.preference;

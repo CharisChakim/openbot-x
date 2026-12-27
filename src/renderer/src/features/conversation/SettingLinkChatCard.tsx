@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { SettingLinkId } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import type { AgentMessage } from "@openbot/ui/data";
@@ -66,8 +67,16 @@ function CreditsExplainerChatCard() {
 }
 
 export function SettingLinkChatCard(props: SettingLinkChatCardProps) {
+  const { props: conversation } = useConversationViewScope();
   return (
-    <Show when={props.settingId !== "credits.explainer"} fallback={<CreditsExplainerChatCard />}>
+    <Show
+      when={props.settingId !== "credits.explainer"}
+      fallback={
+        <Show when={!OPENBOT_X_BUILD || conversation.server?.hosted === true}>
+          <CreditsExplainerChatCard />
+        </Show>
+      }
+    >
       <SettingRowChatCard {...props} />
     </Show>
   );

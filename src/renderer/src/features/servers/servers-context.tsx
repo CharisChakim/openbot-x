@@ -59,6 +59,7 @@ const Servers = createSimpleContext({
     }
     const [hostStatus, setHostStatus] = createSignal<HostStatus>(FALLBACK_HOST_STATUS);
     const [joinServerOpen, setJoinServerOpen] = createSignal(false);
+    const [serverAddChoicesOpen, setServerAddChoicesOpen] = createSignal(false);
     const [recoveryAvailable, setRecoveryAvailable] = createSignal(false);
     let recoveryRequest = 0;
     function refreshRecovery(): void {
@@ -485,6 +486,8 @@ const Servers = createSimpleContext({
       setHostStatus,
       joinServerOpen,
       setJoinServerOpen,
+      serverAddChoicesOpen,
+      setServerAddChoicesOpen,
       recoveryAvailable,
       refreshRecovery,
       createLocalServerOpen,

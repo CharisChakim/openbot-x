@@ -70,6 +70,10 @@ export const messages = {
     "Este site pede o próprio nome de usuário e senha. O OpenBot não pode enviar esse tipo de login a partir deste computador.",
   "error.backend.browserStopUnsupported":
     "Este computador anfitrião remoto não consegue parar o carregamento de uma página.",
+  "error.backend.browserSiteLoginDenied":
+    "Abra o site em uma nova guia de um agente autorizado sem proxy de perfil. Confira Logins em sites em Perfis do navegador.",
+  "error.backend.browserSiteLoginUnavailable":
+    "O OpenBot não consegue ler ou salvar as regras de login. Se a leitura falhar, o acesso ao navegador será bloqueado.",
   "error.backend.browserSiteDataUnsupported": "Este host remoto não pode limpar os dados do site.",
   "error.backend.browserSiteDataUnavailable": "Esta aba não mostra um site, então não há dados do site para limpar.",
   "error.backend.browserSiteDataMoved":

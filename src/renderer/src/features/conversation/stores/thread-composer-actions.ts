@@ -45,6 +45,7 @@ export interface ThreadComposerActionsDeps {
   keepsAttachment?: ((id: string) => boolean) | undefined;
   uploadFailed?: ((key: string) => boolean) | undefined;
   refuseUpload: AttachmentUploadStore["refuse"];
+  finishReattach: (key: string) => void;
 }
 
 export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
@@ -205,6 +206,7 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
       text: result.value,
       attachments: [...current.attachments, ...accepted],
     }));
+    deps.finishReattach(key);
     return result;
   }
 

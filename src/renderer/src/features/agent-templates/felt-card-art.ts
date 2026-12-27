@@ -1,6 +1,8 @@
 import { tintRamp } from "@norbert_bodziony/bloub/plush";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { BloubAvatarProfile } from "@openbot/ui/bloub-avatar";
 import openBotMark from "../../assets/felt-card/openbot-mark.svg?url";
+import openBotXMark from "../../assets/felt-card/openbot-x-mark.svg?url";
 import { CARD_PLACEMENTS, type CardArt, cardShadowColor, loadCardImage } from "./card-art";
 
 const WORLDS = import.meta.glob<string>("../../assets/felt-card/world/*.webp", {
@@ -27,11 +29,11 @@ export async function loadFeltCardArt(profile: BloubAvatarProfile): Promise<Card
     loadCardImage(worldUrl),
     loadCardImage(bodyUrl),
     loadEyesUrl().then(loadCardImage),
-    loadCardImage(openBotMark),
+    loadCardImage(OPENBOT_X_BUILD ? openBotXMark : openBotMark),
   ]);
   return {
     world,
-    layers: [tinted(grey, profile.color), eyes],
+    layers: [tinted(grey, profile.color), OPENBOT_X_BUILD ? crossStitchShareEyes(eyes) : eyes],
     mark,
     placement: CARD_PLACEMENTS[profile.shape],
     shadowColor: cardShadowColor(profile.color),
@@ -55,5 +57,78 @@ function tinted(grey: HTMLImageElement, color: string): HTMLCanvasElement {
     data[index + 2] = ramp[level + 2] ?? 0;
   }
   context.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
+function crossStitchShareEyes(original: HTMLImageElement): HTMLCanvasElement | HTMLImageElement {
+  const canvas = document.createElement("canvas");
+  const width = original.naturalWidth;
+  const height = original.naturalHeight;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return original;
+  ctx.drawImage(original, 0, 0);
+  const alpha = ctx.getImageData(0, 0, width, height).data;
+  const columns = new Uint16Array(width);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if ((alpha[(y * width + x) * 4 + 3] ?? 0) > 100) columns[x] = (columns[x] ?? 0) + 1;
+    }
+  const spans: { left: number; right: number }[] = [];
+  for (let left = 0, right = 0; left < width; left = right + 1) {
+    if ((columns[left] ?? 0) < 2) {
+      right = left;
+      continue;
+    }
+    right = left + 1;
+    while (right < width && (columns[right] ?? 0) >= 2) right++;
+    if (right - left > 7) spans.push({ left, right });
+  }
+  if (spans.length !== 2) return original;
+  for (const { left, right } of spans) {
+    let top = height,
+      bottom = 0,
+      count = 0,
+      sumX = 0,
+      sumY = 0,
+      sumXY = 0,
+      sumY2 = 0;
+    for (let y = 0; y < height; y++)
+      for (let x = left; x < right; x++) {
+        if ((alpha[(y * width + x) * 4 + 3] ?? 0) <= 100) continue;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+        count++;
+        sumX += x;
+        sumY += y;
+        sumXY += x * y;
+        sumY2 += y * y;
+      }
+    if (!count || bottom - top < (right - left) * 0.34) continue;
+    const x = sumX / count,
+      y = sumY / count;
+    const slope = (sumXY / count - x * y) / Math.max(1, sumY2 / count - y * y);
+    const angle = Math.atan(Math.max(-0.36, Math.min(0.36, slope)));
+    const dx = Math.min((right - left) * 0.37, (bottom - top) * 0.45);
+    const dy = Math.min((bottom - top) * 0.39, (right - left) * 0.54);
+    ctx.clearRect(Math.max(0, left - 3), 0, right - left + 6, height);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-angle);
+    ctx.beginPath();
+    ctx.moveTo(-dx, -dy);
+    ctx.quadraticCurveTo(0, 0, dx, dy);
+    ctx.moveTo(dx, -dy);
+    ctx.quadraticCurveTo(0, 0, -dx, dy);
+    ctx.lineWidth = Math.max(3, dx * 0.53);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#634721";
+    ctx.stroke();
+    ctx.lineWidth *= 0.74;
+    ctx.strokeStyle = "#f6e2ad";
+    ctx.stroke();
+    ctx.restore();
+  }
   return canvas;
 }

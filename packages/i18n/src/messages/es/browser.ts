@@ -208,6 +208,14 @@ export const messages = {
   "browser.httpSignIn.username": "Nombre de usuario",
   "browser.httpSignIn.password": "Contraseña",
   "browser.httpSignIn.submit": "Iniciar sesión",
+  "browser.siteLogins.title": "Sesiones de sitios",
+  "browser.siteLogins.description":
+    "Autoriza a un agente, abre el sitio en una pestaña nueva para él e inicia sesión una vez. Solo los agentes autorizados comparten la sesión. El primer permiso cierra las pestañas anteriores del sitio y bloquea su dominio en otros perfiles. Revocar el permiso cierra las pestañas de ese agente. El sitio sigue protegido.",
+  "browser.siteLogins.address": "Dirección del sitio",
+  "browser.siteLogins.invalid": "Escribe una dirección HTTPS sin ruta, como https://example.com.",
+  "browser.siteLogins.manage": "Gestionar",
+  "browser.siteLogins.allow": "Permitir",
+  "browser.siteLogins.blocked": "Ningún agente tiene acceso",
   "browser.profiles.title": "Perfiles del navegador",
   "browser.profiles.subtitle":
     "Cada perfil guarda sus propios inicios de sesión, cookies y datos de sitios en el equipo que ejecuta OpenBot.",

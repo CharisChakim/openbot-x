@@ -66,6 +66,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "このサイトは独自のユーザー名とパスワードを求めています。OpenBot はこの種類のサインインをこのコンピューターから送信できません。",
   "error.backend.browserStopUnsupported": "このリモートホストはページの読み込みを停止できません。",
+  "error.backend.browserSiteLoginDenied":
+    "許可したエージェントの新しいタブで、プロファイルのプロキシを使わずにサイトを開いてください。ブラウザープロファイルのサイトへのログインを確認してください。",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot がログイン規則を読み込めないか保存できません。読み込めない場合はブラウザーへのアクセスがブロックされます。",
   "error.backend.browserSiteDataUnsupported": "このリモートホストはサイトデータを消去できません。",
   "error.backend.browserSiteDataUnavailable":
     "このタブはウェブサイトを表示していないため、消去するサイトデータがありません。",

@@ -17,6 +17,8 @@ import type { AgentProfile } from "../../data";
 import { documentFocused } from "../../document-focus";
 import { documentStillFaces } from "../../document-rendering";
 import { observeOnScreen } from "../../on-screen";
+import { XFeltAvatarArt } from "./XFeltAvatarArt";
+import { X_FELT_ENABLED, xFeltSelection } from "./x-felt-style";
 
 const AVATAR_FPS = 80;
 const BACKGROUND_AVATAR_FPS = 30;
@@ -69,6 +71,7 @@ const ACTIVITY_HOLD_MS = 1_400;
 
 const PHOTO_BREATHE = "0.03";
 
+const SKY_FELT_COLOR = "#53baf0";
 const PLUSH_BODY_STYLE = { transform: "scale(1.15)" } as const;
 
 const avatarSizeListeners = new WeakMap<Element, (size: number) => void>();
@@ -223,6 +226,7 @@ function GeneratedAvatar(props: {
   class: string;
   style?: Record<string, string> | undefined;
 }) {
+  const xFelt = createMemo(() => (X_FELT_ENABLED ? xFeltSelection(props.seed) : { base: props.seed, style: null }));
   let element: HTMLSpanElement | undefined;
   const [size, setSize] = createSignal<number>();
   const [interacting, setInteracting] = createSignal(false);
@@ -243,7 +247,7 @@ function GeneratedAvatar(props: {
     if (cyclesFaces()) return { state: "idle", expression: reducedMotion() ? "attentif" : workingFace(), busy: true };
     return activityMood() ?? PLUSH_MOODS[props.mood];
   });
-  const profile = createMemo(() => bloubAvatarProfile(props.seed, props.hue, props.color));
+  const profile = createMemo(() => bloubAvatarProfile(xFelt().base, props.hue, props.color));
   const restingExpression = () => props.expression ?? profile().expression;
   const hovered = () =>
     interacting() &&
@@ -259,15 +263,20 @@ function GeneratedAvatar(props: {
     () => {
       const hover = hovered() ? hoverFace() : null;
       return {
-        shape: props.shape ?? profile().shape,
-        color: profile().color,
+        shape: xFelt().style === "sky" ? "galet" : (props.shape ?? profile().shape),
+        color: xFelt().style === "sky" && props.hue === null && props.color === null ? SKY_FELT_COLOR : profile().color,
         expression: plushMood().expression ?? hover?.expression ?? restingExpression(),
         state: hover?.state ?? plushMood().state,
       };
     },
     { equals: sameAppearance },
   );
-  const flat = createMemo(() => avatarStyleForSeed(props.seed) === "flat");
+  const feltColor = () => (props.hue !== null || props.color !== null ? profile().color : undefined);
+  const staticMaterial = () => {
+    const style = xFelt().style;
+    return style === "moss" || style === "ember" ? style : null;
+  };
+  const flat = createMemo(() => !xFelt().style && avatarStyleForSeed(props.seed) === "flat");
   const flatAppearance = createMemo(
     () => {
       const presentation = avatarMoodPresentation(props.mood);
@@ -437,10 +446,28 @@ function GeneratedAvatar(props: {
       class={`${props.class} agent-avatar-bloub`}
       style={spanStyle()}
       data-avatar="generated"
+      data-x-felt-style={xFelt().style === "sky" ? "sky" : undefined}
       data-mood={props.mood}
       data-breathe={flatBreathe()}
       aria-hidden="true"
     >
+      <Show when={staticMaterial()} keyed fallback={legacyAvatar()}>
+        {(style) => (
+          <XFeltAvatarArt
+            styleName={style}
+            color={feltColor()}
+            mood={props.mood}
+            expression={appearance().expression}
+            wink={appearance().state === "wink"}
+            still={reducedMotion() || props.paused}
+          />
+        )}
+      </Show>
+    </span>
+  );
+
+  function legacyAvatar() {
+    return (
       <Show when={flat()} fallback={<Show when={plushReady()}>{plushAvatar()}</Show>}>
         <Show
           when={!reducedMotion()}
@@ -464,8 +491,8 @@ function GeneratedAvatar(props: {
           {flatAvatar()}
         </Show>
       </Show>
-    </span>
-  );
+    );
+  }
 }
 
 function randomHoverFace(previous: HoverFace | null, resting: ExpressionId): HoverFace {

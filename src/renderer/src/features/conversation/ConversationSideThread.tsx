@@ -374,7 +374,7 @@ export function ConversationSideThread(props: {
             uploads={composerUploadFiles(threadUploads(draftKey()))}
             uploadFailed={threadUploadFailed(draftKey())}
             onRemoveUpload={removeUpload}
-            onRetryUpload={retryUpload}
+            onRetryUpload={(requestId) => retryUpload(requestId, openPicker)}
             onRemoveAttachment={(attachment) => threadComposer.removeAttachment(draftKey(), attachment.id)}
             onPasteFiles={(files, selection, text) => threadComposer.pasteFiles(files, selection, draftKey(), text)}
             onDraftChange={(text) => threadComposer.setText(draftKey(), text)}

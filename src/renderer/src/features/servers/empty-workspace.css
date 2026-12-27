@@ -52,6 +52,10 @@
   background: var(--openbot-bg-grouped);
 }
 
+.create-local-server-header + .workspace-server-choices {
+  margin-top: var(--openbot-space-4);
+}
+
 .workspace-server-choice {
   position: relative;
   display: grid;

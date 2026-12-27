@@ -29,9 +29,9 @@ export function AgentNewChatDialog(props: {
       tone="default"
       initialFocus="cancel"
       media={<AgentAvatar agent={props.agent} style={{ width: "44px", height: "44px" }} />}
-      title={t("agentSettings.newChat.confirmTitle", { name: props.agent.name })}
+      title={t("agentSettings.newChat.title")}
       description={t("agentSettings.newChat.confirmDescription")}
-      confirmLabel={t("agentSettings.newChat.confirm")}
+      confirmLabel={t("agentSettings.newChat.title")}
       error={
         failure() ? (
           <>

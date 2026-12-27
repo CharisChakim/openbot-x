@@ -39,6 +39,7 @@ export interface TelemetryState {
 }
 
 export interface TelemetrySwitchOptions {
+  disabled?: boolean;
   path: string;
   off: boolean;
   analyticsWanted: boolean;
@@ -56,15 +57,17 @@ export class TelemetrySwitch {
   readonly #removeInstallId: TelemetrySwitchOptions["removeInstallId"];
   readonly #recordOff: TelemetrySwitchOptions["recordOff"];
   readonly #changed: TelemetrySwitchOptions["changed"];
+  readonly #disabled: boolean;
   #off: boolean;
   #analyticsWanted: boolean;
   #installId: string | null;
 
   constructor(options: TelemetrySwitchOptions) {
     this.#path = options.path;
-    this.#off = options.off;
+    this.#disabled = options.disabled === true;
+    this.#off = this.#disabled || options.off;
     this.#analyticsWanted = options.analyticsWanted;
-    this.#installId = options.off ? null : options.installId;
+    this.#installId = this.#off ? null : options.installId;
     this.#readInstallId = options.readInstallId;
     this.#removeInstallId = options.removeInstallId;
     this.#recordOff = options.recordOff;
@@ -81,6 +84,7 @@ export class TelemetrySwitch {
   }
 
   readonly set = Effect.fn("TelemetrySwitch.set")(function* (this: TelemetrySwitch, off: boolean) {
+    if (this.#disabled) return { off: true };
     return yield* this.#writes.withPermit(
       Effect.gen({ self: this }, function* () {
         if (this.#off && !off) yield* this.#removeInstallId();

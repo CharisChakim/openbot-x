@@ -214,6 +214,14 @@ export const messages = {
   "browser.httpSignIn.username": "Nazwa użytkownika",
   "browser.httpSignIn.password": "Hasło",
   "browser.httpSignIn.submit": "Zaloguj się",
+  "browser.siteLogins.title": "Logowanie do witryn",
+  "browser.siteLogins.description":
+    "Zezwól agentowi na dostęp, otwórz witrynę na nowej karcie tego agenta i zaloguj się raz. Tylko uprawnieni agenci korzystają z tej sesji. Pierwsza zgoda zamyka stare karty witryny i blokuje jej domenę w innych profilach. Cofnięcie zgody zamyka karty agenta. Witryna pozostaje chroniona.",
+  "browser.siteLogins.address": "Adres witryny",
+  "browser.siteLogins.invalid": "Wpisz adres HTTPS bez ścieżki, np. https://example.com.",
+  "browser.siteLogins.manage": "Zarządzaj",
+  "browser.siteLogins.allow": "Zezwól",
+  "browser.siteLogins.blocked": "Żaden agent nie ma dostępu",
   "browser.profiles.title": "Profile przeglądarki",
   "browser.profiles.subtitle":
     "Każdy profil przechowuje na komputerze, na którym działa OpenBot, własne logowania, pliki cookie i dane witryn.",

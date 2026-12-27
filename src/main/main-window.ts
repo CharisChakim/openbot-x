@@ -63,6 +63,7 @@ import {
   windowMinimumSize,
 } from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
+import { escapeHtml, lockedDataPagePreferences } from "./locked-data-page";
 import { isMacDockHidden, keepDockWhileWindowShows, showMacDock } from "./mac-dock";
 import {
   hidePanelFromWindowSwitchers,
@@ -149,6 +150,7 @@ export interface MainWindowContext {
   holder: MainWindowHolder;
   statePath: string;
   appIconPath: string;
+  titleOverride: string | undefined;
   developmentProfile: string | null;
   developmentRemoteRole: "host" | "client" | null;
   developmentTestClientEnabled: boolean;
@@ -209,6 +211,7 @@ export function createMainWindowController({
   holder,
   statePath,
   appIconPath,
+  titleOverride,
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
@@ -375,9 +378,10 @@ export function createMainWindowController({
       show: false,
       ...glassWindowOptions(MAIN_WINDOW_DARK_BACKGROUND),
       title:
-        developmentProfile === "test-client"
+        titleOverride ??
+        (developmentProfile === "test-client"
           ? getTranslate()("window.localClientTitle")
-          : getTranslate()("window.localHostTitle"),
+          : getTranslate()("window.localHostTitle")),
       icon: appIconPath,
       ...(process.platform === "darwin"
         ? { titleBarStyle: "hidden" as const, trafficLightPosition: WINDOW_BUTTON_INSET }
@@ -392,6 +396,7 @@ export function createMainWindowController({
         backgroundThrottling: !backgroundWindows,
       },
     });
+    if (titleOverride) window.on("page-title-updated", (event) => event.preventDefault());
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
 
@@ -1378,6 +1383,39 @@ export function openWindowsInBackground(): void {
 
 export function windowsOpenInBackground(): boolean {
   return backgroundWindows;
+}
+
+export function showStartupBar(mainWindow: BrowserWindow, title: string): () => void {
+  const window = new BrowserWindow({
+    width: 280,
+    height: 36,
+    frame: false,
+    resizable: false,
+    show: false,
+    center: true,
+    skipTaskbar: true,
+    backgroundColor: "#1c1c1e",
+    webPreferences: lockedDataPagePreferences("openbot-startup-bar"),
+  });
+  const close = () => {
+    if (!window.isDestroyed()) window.destroy();
+  };
+  mainWindow.once("show", close);
+  mainWindow.once("closed", close);
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-attach-webview", (event) => event.preventDefault());
+  window.webContents.on("will-redirect", (event) => event.preventDefault());
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  window.once("ready-to-show", () => {
+    if (!window.isDestroyed() && !windowsKeptHidden) {
+      if (backgroundWindows) window.showInactive();
+      else window.show();
+    }
+  });
+  const label = escapeHtml(title);
+  const page = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><title>${label}</title><style>html,body{margin:0;height:100%;background:#1c1c1e}body{display:flex;align-items:center;padding:0 16px;box-sizing:border-box}.track{width:100%;height:4px;overflow:hidden;border-radius:4px;background:#49494c}.bar{width:35%;height:100%;background:#fff;animation:loading 1.2s ease-in-out infinite alternate}@keyframes loading{from{transform:translateX(0)}to{transform:translateX(185%)}}@media(prefers-reduced-motion:reduce){.bar{animation:none;width:100%}}</style></head><body><div class="track" role="progressbar" aria-label="${label}"><div class="bar"></div></div></body></html>`;
+  void window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`).catch(close);
+  return close;
 }
 
 export function startWindowsShow(

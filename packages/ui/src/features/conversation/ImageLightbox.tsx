@@ -1,7 +1,7 @@
 import { knownImageSize } from "@openbot/contracts/image-size";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { ATTACHMENT_PREVIEW_EDGE } from "@openbot/contracts/team-protocol/attachment-preview-v1";
-import { Button, ChevronLeft, ChevronRight, Dialog, Spinner, toast, X } from "@openbot/ui";
+import { Button, ChevronLeft, ChevronRight, Dialog, Maximize2, Spinner, toast, X } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import {
   createEffect,
@@ -35,7 +35,7 @@ import {
 } from "./lightbox-motion";
 import { fittedImageWheel } from "./lightbox-wheel";
 import { rememberedMediaSize, rememberMediaSize } from "./media-size-memory";
-import { type LoadOriginalImage, PictureMenu } from "./PictureMenu";
+import { canOpenPicture, type LoadOriginalImage, PictureMenu } from "./PictureMenu";
 import { createSteadyImageUrl } from "./steady-image-url";
 import { type Camera, ZoomControls } from "./ZoomControls";
 
@@ -101,6 +101,7 @@ function rememberedImageRatio(attachment: AttachmentSummary): number | undefined
 export function ImageGallery(props: {
   images: AttachmentSummary[];
   onOpen: (attachment: AttachmentSummary, origin: HTMLElement) => void;
+  onOpenFile?: ((attachment: AttachmentSummary) => void) | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
   copies?: ImageCopies | undefined;
 }) {
@@ -160,6 +161,7 @@ export function ImageGallery(props: {
           const retry = createImageLoadRetry(url);
           const key = () => url() ?? image().id;
           const isMissing = () => missing[key()] === true;
+          const opensFile = () => props.onOpenFile && !isMissing() && canOpenPicture(image());
           const markMissing = (address: string) => {
             setMissing((state) => {
               state[address] = true;
@@ -221,13 +223,14 @@ export function ImageGallery(props: {
                   data-cuelume-tap={isMissing() ? undefined : "open"}
                   aria-label={
                     !isMissing()
-                      ? t("chat.image.preview", { name: image().name })
+                      ? t(opensFile() ? "chat.file.openAttached" : "chat.image.preview", { name: image().name })
                       : props.onDownload
                         ? t("chat.image.download", { name: image().name })
                         : t("chat.image.unavailable")
                   }
                   onClick={(event) => {
-                    if (!isMissing()) props.onOpen(image(), event.currentTarget);
+                    if (opensFile()) props.onOpenFile?.(image());
+                    else if (!isMissing()) props.onOpen(image(), event.currentTarget);
                     else props.onDownload?.(image());
                   }}
                 >
@@ -253,6 +256,19 @@ export function ImageGallery(props: {
                   </Show>
                 </Button>
               </PictureMenu>
+              <Show when={opensFile()}>
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  type="button"
+                  class="image-gallery-preview"
+                  aria-label={t("chat.image.preview", { name: image().name })}
+                  title={t("chat.image.preview", { name: image().name })}
+                  onClick={(event) => props.onOpen(image(), event.currentTarget)}
+                >
+                  <Maximize2 aria-hidden="true" />
+                </Button>
+              </Show>
             </li>
           );
         }}

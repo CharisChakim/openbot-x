@@ -100,6 +100,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "Tambahkan detail atau langsung kirim",
   "dashboard.doc.ask.send": "Kirim",
   "dashboard.doc.ask.open": "Tanya {agent}",
+  "dashboard.doc.artifact.askChanges": "Minta perubahan",
+  "dashboard.doc.artifact.selectElement": "Pilih elemen yang akan diedit.",
   "dashboard.doc.comment.placeholder": "Tambah komentar",
   "dashboard.doc.comment.label": "Komentari {part}",
   "dashboard.doc.comment.save": "Simpan komentar",

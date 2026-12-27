@@ -100,6 +100,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "詳細を追加するか、そのまま送信",
   "dashboard.doc.ask.send": "送信",
   "dashboard.doc.ask.open": "{agent}に質問",
+  "dashboard.doc.artifact.askChanges": "変更を依頼",
+  "dashboard.doc.artifact.selectElement": "編集する要素を選択してください。",
   "dashboard.doc.comment.placeholder": "コメントを追加",
   "dashboard.doc.comment.label": "{part}へのコメント",
   "dashboard.doc.comment.save": "コメントを保存",

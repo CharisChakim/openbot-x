@@ -65,6 +65,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Questo sito chiede il proprio nome utente e la propria password. OpenBot non può inviare questo tipo di accesso da questo computer.",
   "error.backend.browserStopUnsupported": "Questo host remoto non può interrompere il caricamento di una pagina.",
+  "error.backend.browserSiteLoginDenied":
+    "Apri il sito per un agente autorizzato in una nuova scheda senza proxy del profilo. Controlla Accessi ai siti in Profili del browser.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot non può leggere o salvare le regole di accesso ai siti. Se la lettura non riesce, l’accesso al browser viene bloccato.",
   "error.backend.browserSiteDataUnsupported": "Questo host remoto non può cancellare i dati del sito.",
   "error.backend.browserSiteDataUnavailable":
     "Questa scheda non mostra un sito web, quindi non ha dati del sito da cancellare.",

@@ -281,4 +281,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Powłoka zakończyła działanie z kodem {code}.",
   "conversation.terminal.restart": "Uruchom ponownie",
+  "conversation.threads.history": "Historia czatów",
+  "conversation.threads.historySearch": "Szukaj tematów czatów",
+  "conversation.threads.historyEmpty": "Brak czatów",
+  "conversation.threads.view.greeting": "O czym teraz porozmawiamy?",
 } as const satisfies PartialTranslation<typeof source>;

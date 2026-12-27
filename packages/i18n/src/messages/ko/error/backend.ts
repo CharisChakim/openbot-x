@@ -64,6 +64,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "이 사이트는 자체 사용자 이름과 비밀번호를 요청합니다. OpenBot은 이 컴퓨터에서 이런 종류의 로그인을 보낼 수 없습니다.",
   "error.backend.browserStopUnsupported": "이 원격 호스트는 페이지 로딩을 중지할 수 없어요.",
+  "error.backend.browserSiteLoginDenied":
+    "프로필 프록시를 사용하지 않고 허용된 에이전트의 새 탭에서 사이트를 여세요. 브라우저 프로필에서 사이트 로그인을 확인하세요.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot에서 로그인 규칙을 읽거나 저장할 수 없습니다. 규칙을 읽지 못하면 브라우저 접근이 차단됩니다.",
   "error.backend.browserSiteDataUnsupported": "이 원격 호스트는 사이트 데이터를 지울 수 없어요.",
   "error.backend.browserSiteDataUnavailable": "이 탭은 웹사이트를 표시하지 않아서 지울 사이트 데이터가 없어요.",
   "error.backend.browserSiteDataMoved":

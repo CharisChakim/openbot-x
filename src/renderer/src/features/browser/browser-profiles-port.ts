@@ -5,12 +5,14 @@ import {
   type BrowserProfileSummary,
   type BrowserProxyList,
   type BrowserProxySummary,
+  type BrowserSiteLogins,
   type BrowserTabProfile,
   type ClearBrowserDataInput,
   type DeleteBrowserProxyInput,
   LOCAL_SERVER_ID,
   type SaveBrowserProxyInput,
   type SetBrowserProfileProxyInput,
+  type SetBrowserSiteLoginInput,
   type UpdateAgentBrowserProfileInput,
   type UpdateBrowserProfileInput,
 } from "@openbot/contracts/ipc";
@@ -29,6 +31,8 @@ interface BrowserComputerSharingCalls {
 }
 
 export interface BrowserProfileCalls {
+  listSiteLogins(): Promise<BrowserSiteLogins | null>;
+  setSiteLogin(input: SetBrowserSiteLoginInput): Promise<void>;
   list(): Promise<BrowserProfileList>;
   create(name: string): Promise<BrowserProfileSummary>;
   update(input: UpdateBrowserProfileInput): Promise<BrowserProfileSummary>;
@@ -45,6 +49,8 @@ export function desktopBrowserProfileCalls(serverId?: string): BrowserProfileCal
   const agent = () => window.openbot.agent;
   const eventServerId = serverId ?? LOCAL_SERVER_ID;
   return {
+    listSiteLogins: () => agent().listBrowserSiteLogins(serverId),
+    setSiteLogin: (input) => agent().setBrowserSiteLogin(input, serverId),
     list: () => agent().listBrowserProfiles(serverId),
     create: (name) => agent().createBrowserProfile(name, serverId),
     update: (input) => agent().updateBrowserProfile(input, serverId),

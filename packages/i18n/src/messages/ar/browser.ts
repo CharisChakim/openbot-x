@@ -221,6 +221,14 @@ export const messages = {
   "browser.httpSignIn.username": "اسم المستخدم",
   "browser.httpSignIn.password": "كلمة المرور",
   "browser.httpSignIn.submit": "تسجيل الدخول",
+  "browser.siteLogins.title": "تسجيل الدخول إلى المواقع",
+  "browser.siteLogins.description":
+    "اسمح لوكيل ثم افتح الموقع في علامة تبويب جديدة له وسجّل الدخول مرة واحدة. يشترك في الجلسة الوكلاء المصرّح لهم فقط. يغلق الإذن الأول علامات التبويب القديمة للموقع ويحظر نطاقه في الملفات الشخصية الأخرى. يؤدي سحب الإذن إلى إغلاق علامات تبويب الوكيل. يبقى الموقع محميًا.",
+  "browser.siteLogins.address": "عنوان الموقع",
+  "browser.siteLogins.invalid": "أدخل عنوان HTTPS بلا مسار مثل https://example.com.",
+  "browser.siteLogins.manage": "إدارة",
+  "browser.siteLogins.allow": "سماح",
+  "browser.siteLogins.blocked": "لا يملك أي وكيل إذن الوصول",
   "browser.profiles.title": "ملفات تعريف المتصفح",
   "browser.profiles.subtitle":
     "يحتفظ كل ملف تعريف بتسجيلات الدخول وملفات تعريف الارتباط وبيانات المواقع الخاصة به على الحاسوب الذي يشغّل OpenBot.",

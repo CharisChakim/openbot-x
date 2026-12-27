@@ -26,6 +26,7 @@ import type {
   BrowserTeachStep,
   BrowserViewTarget,
   BrowserVisibilityInput,
+  SetBrowserSiteLoginInput,
 } from "@openbot/contracts/ipc";
 import { isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { BrowserSignInStorage } from "@openbot/contracts/team-protocol/browser-sign-in-storage-v1";
@@ -166,6 +167,7 @@ import {
   isGlobalSearchShortcut,
   isToggleDevToolsShortcut,
 } from "./browser-shortcuts";
+import { BrowserSiteLoginPolicy, siteLoginDenied } from "./browser-site-logins";
 import { type DeliveredSnapshotPayload, deliverSnapshot, fullSnapshotPayload } from "./browser-snapshot-delivery";
 import {
   agentBrowserSessionKey,
@@ -769,6 +771,7 @@ export class BrowserHost {
   readonly #userBrowsing: BrowserUserBrowsing | null;
   readonly #hideFromWindowSwitchers: (window: BaseWindow) => void;
   readonly #downloadsRoot: string;
+  readonly #siteLogins: BrowserSiteLoginPolicy;
   readonly #statePath: string;
   #stateWritePath: string;
   readonly #tabs = new Map<string, BrowserHostTab>();
@@ -939,6 +942,7 @@ export class BrowserHost {
     this.#serviceWorkerPreload = options.serviceWorkerPreload;
     this.#downloadsRoot = downloadsRoot;
     this.#downloadStallMs = options.downloadStallMs ?? DOWNLOAD_STALL_MS;
+    this.#siteLogins = new BrowserSiteLoginPolicy(`${statePath}.site-logins.json`);
     this.#statePath = statePath;
     this.#stateWritePath = statePath;
     this.#session = session.fromPartition("persist:openbot-browser", { cache: true });
@@ -987,6 +991,9 @@ export class BrowserHost {
     for (const saved of state.tabs) {
       const stored = reownStoredBrowserTab(saved, agents);
       const tabSession = storedTabSession(stored);
+      if (!this.#siteLogins.allows(tabSession, stored.ownerAgentId, stored.url)) continue;
+      if (tabSession?.kind === "site" && (!stored.ownerAgentId || this.#usesProfileProxy(stored.ownerAgentId)))
+        continue;
       if (tabSession?.kind === "profile" && !this.#profileExists(tabSession.profileId)) continue;
       if (Exit.isFailure(yield* Effect.exit(this.#applyProfileProxy(tabSession)))) {
         logger.warn("Unable to apply the proxy of a restored browser tab");
@@ -1677,13 +1684,21 @@ export class BrowserHost {
       if (this.#memoryCritical()) return yield* browserFailure(new Error(sourceText("error.backend.browserNoMemory")));
     }
     const normalizedUrl = yield* browserSync(() => normalizeBrowserUrl(url));
-    const tabSession = privateSession || !ownerAgentId ? undefined : yield* this.#agentTabSession(ownerAgentId);
+    const siteLogin = privateSession
+      ? undefined
+      : yield* browserSync(() => this.#siteLogins.sessionFor(ownerAgentId, normalizedUrl));
+    if (siteLogin && ownerAgentId && this.#usesProfileProxy(ownerAgentId))
+      return yield* browserFailure(siteLoginDenied());
+    const tabSession =
+      siteLogin ?? (privateSession || !ownerAgentId ? undefined : yield* this.#agentTabSession(ownerAgentId));
     yield* this.#applyProfileProxy(tabSession);
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId))
       yield* this.#makeRoom(ownerThreadId, ownerAgentId, openedBy);
     if (!this.#hasTabCapacity(ownerThreadId, ownerAgentId)) {
       return yield* browserFailure(new Error(sourceText("error.backend.browserTabLimit", { limit: this.#tabLimit() })));
     }
+    if (!privateSession && !this.#siteLogins.allows(tabSession, ownerAgentId, normalizedUrl))
+      return yield* browserFailure(siteLoginDenied());
     const previouslyFocused = focus ? null : this.#focusedContentsOutsideTabs();
     const tab = this.#createTab(
       randomUUID(),
@@ -1829,6 +1844,7 @@ export class BrowserHost {
       tabId,
       (tab) =>
         Effect.gen({ self: this }, function* () {
+          if (!this.#allowsSite(tab, normalizedUrl)) return yield* browserFailure(siteLoginDenied());
           tab.loadGeneration += 1;
           tab.focusOnCommit = true;
           yield* untilStopped(
@@ -4278,6 +4294,7 @@ export class BrowserHost {
             );
           if (url) {
             const normalizedUrl = yield* browserSync(() => normalizeBrowserUrl(url));
+            if (!this.#allowsSite(tab, normalizedUrl)) return yield* browserFailure(siteLoginDenied());
             const previousUrl = tab.requestedUrl;
             tab.requestedUrl = normalizedUrl;
             yield* loadKeepingCommittedPage(() => tab.contents.loadURL(normalizedUrl, browserLoadOptions())).pipe(
@@ -4585,6 +4602,7 @@ export class BrowserHost {
     this: BrowserHost,
     agentId: string,
   ): Effect.fn.Return<void, BrowserOperationError> {
+    yield* this.#siteLogins.forgetAgent(agentId);
     yield* this.clearTabSession({ kind: "agent", key: agentBrowserSessionKey(agentId) });
   }).bind(this);
 
@@ -4620,6 +4638,40 @@ export class BrowserHost {
       tab.tabSession && !tab.closing ? [{ tabId: tab.id, tabSession: tab.tabSession }] : [],
     );
   }
+
+  listSiteLogins() {
+    return this.#siteLogins.list();
+  }
+
+  #usesProfileProxy(agentId: string): boolean {
+    const profile = this.#browserProfile(agentId);
+    return profile.kind === "profile" && this.#profileProxy(profile.profileId) !== null;
+  }
+
+  #allowsSite(tab: BrowserHostTab, url: string, frame = true): boolean {
+    return !!tab.privateSession || this.#siteLogins.allows(tab.tabSession, tab.ownerAgentId, url, frame);
+  }
+
+  readonly setSiteLogin = Effect.fn("BrowserHost.setSiteLogin")(function* (
+    this: BrowserHost,
+    input: SetBrowserSiteLoginInput,
+  ) {
+    if (input.allowed && this.#usesProfileProxy(input.agentId)) return yield* browserFailure(siteLoginDenied());
+    yield* this.#siteLogins.set(input);
+    const blocked = [...this.#tabs.values()].filter(
+      (tab) =>
+        !tab.closing &&
+        !tab.privateSession &&
+        !tab.contents.isDestroyed() &&
+        [
+          tab.requestedUrl,
+          currentTabUrl(tab),
+          ...frameOrigins(tab.contents),
+          ...tab.contents.navigationHistory.getAllEntries().map((entry) => entry.url),
+        ].some((url) => !this.#allowsSite(tab, url)),
+    );
+    yield* Effect.forEach(blocked, (tab) => this.close(tab.id), { concurrency: "unbounded", discard: true });
+  }, Effect.uninterruptible).bind(this);
 
   readonly #agentTabSession = Effect.fn("BrowserHost.agentTabSession")(function* (
     this: BrowserHost,
@@ -4963,6 +5015,17 @@ export class BrowserHost {
     app.userAgentFallback = sessionBrowserUserAgent(app.userAgentFallback);
     target.setUserAgent(sessionBrowserUserAgent(target.getUserAgent()), preferredBrowserLanguageCodes());
     const hintRequests = new BrowserHintRequests();
+    if (keepSessionCookies)
+      target.webRequest.onBeforeRequest((details, callback) => {
+        const tab = [...this.#tabs.values()].find(
+          (candidate) => candidate.contents.id === details.webContentsId && !candidate.closing,
+        );
+        const frame = details.resourceType === "mainFrame" || details.resourceType === "subFrame";
+        const allowed = tab
+          ? this.#allowsSite(tab, details.url, frame)
+          : this.#siteLogins.allows(undefined, null, details.url, frame);
+        callback({ cancel: !allowed });
+      });
     target.webRequest.onBeforeSendHeaders((details, callback) => {
       this.#pageRequests.started(details);
       const contents = details.webContents;
@@ -5488,17 +5551,19 @@ export class BrowserHost {
       if (isMainFrame) this.#schedulePersist();
     });
     contents.on("will-navigate", (event, url) => {
-      if (!isAllowedMainUrl(url)) event.preventDefault();
+      if (!isAllowedMainUrl(url) || !this.#allowsSite(tab, url)) event.preventDefault();
     });
     contents.on("will-frame-navigate", (event) => {
+      if (!this.#allowsSite(tab, event.url)) event.preventDefault();
       this.#blockKeptSecretNavigation(tab, event);
     });
     contents.on("will-redirect", (event) => {
+      if (!this.#allowsSite(tab, event.url)) event.preventDefault();
       if (this.#blockKeptSecretNavigation(tab, event) || !event.isMainFrame) return;
       if (!isAllowedMainUrl(event.url)) event.preventDefault();
     });
     contents.setWindowOpenHandler(({ url, referrer, postBody, disposition }) => {
-      if (this.#destroying || this.#tabs.get(tab.id) !== tab) return { action: "deny" };
+      if (this.#destroying || this.#tabs.get(tab.id) !== tab || !this.#allowsSite(tab, url)) return { action: "deny" };
       const unsupported = !["foreground-tab", "background-tab", "new-window"].includes(disposition);
       const failure =
         tab.secret || keptSecretIn(tab, url)
@@ -6132,6 +6197,14 @@ export class BrowserHost {
     chatOf: (threadId: string) => BrowserAgentChat | null = this.#agentChat,
   ): boolean {
     const ownerAgentId = params.ownerAgentId ?? null;
+    const current = this.#tabs.get(tab.id);
+    if (
+      current &&
+      (!this.#allowsSite(current, currentTabUrl(current)) ||
+        (current.tabSession?.kind === "site" &&
+          (!ownerAgentId || ownerAgentId !== current.ownerAgentId || this.#usesProfileProxy(ownerAgentId))))
+    )
+      return false;
     if (tab.ownerThreadId === params.threadId) return tab.ownerAgentId === null || tab.ownerAgentId === ownerAgentId;
     if (tab.ownerAgentId === null || tab.ownerAgentId !== ownerAgentId) return false;
     if ((tab.sharedThreadIds ?? this.#tabs.get(tab.id)?.sharedThreadIds)?.has(params.threadId)) return true;
@@ -6189,6 +6262,7 @@ export class BrowserHost {
   agentTab(tabId: string, agentId: string): { title: string; url: string } | null {
     const tab = this.#tabs.get(tabId);
     if (!tab || tab.closing || tab.contents.isDestroyed() || tab.ownerAgentId !== agentId) return null;
+    if (!this.#allowsSite(tab, currentTabUrl(tab))) return null;
     const { title, url } = toPublicTab(tab);
     return { title: tab.engine.scrubText(title), url: tab.engine.scrubText(url) };
   }
@@ -6488,6 +6562,7 @@ export class BrowserHost {
   );
 
   readonly #persistState = Effect.fn("BrowserHost.persistState")(function* (this: BrowserHost) {
+    if (!this.#siteLogins.available) return;
     const saved = [...this.#tabs.values()].filter(
       (tab) => !tab.closing && !tab.contents.isDestroyed() && !tab.privateSession,
     );

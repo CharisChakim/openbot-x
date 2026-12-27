@@ -62,6 +62,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "يطلب هذا الموقع اسم المستخدم وكلمة المرور الخاصين به. لا يستطيع OpenBot إرسال هذا النوع من تسجيل الدخول من هذا الكمبيوتر.",
   "error.backend.browserStopUnsupported": "لا يمكن لهذا المضيف البعيد إيقاف تحميل الصفحة.",
+  "error.backend.browserSiteLoginDenied":
+    "افتح الموقع في علامة تبويب جديدة لوكيل مصرح له دون وكيل شبكة للملف الشخصي. تحقق من تسجيل الدخول إلى المواقع في ملفات المتصفح.",
+  "error.backend.browserSiteLoginUnavailable":
+    "يتعذر على OpenBot قراءة قواعد تسجيل الدخول أو حفظها. يُحظر الوصول إلى المتصفح عند تعذر قراءة القواعد.",
   "error.backend.browserSiteDataUnsupported": "لا يمكن لهذا المضيف البعيد مسح بيانات الموقع.",
   "error.backend.browserSiteDataUnavailable":
     "لا تعرض علامة التبويب هذه موقعًا إلكترونيًا، لذا لا توجد بيانات موقع لمسحها.",

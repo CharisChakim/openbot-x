@@ -57,6 +57,10 @@ const tab = (title: string) => tabs().getByRole("tab", { name: new RegExp(`^${li
 const tabMenu = () => page.getByRole("menu", { name: english("conversation.threads.actions") });
 const menuItem = (menu: Locator, name: string) => menu.getByRole("menuitem", { name, exact: true });
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+const historyPanel = () => page.getByRole("dialog", { name: english("conversation.threads.history"), exact: true });
+const historySearch = () =>
+  historyPanel().getByRole("searchbox", { name: english("conversation.threads.historySearch"), exact: true });
+const draftRegion = () => page.getByRole("region", { name: english("composer.newChat.action"), exact: true });
 
 function listTasks(): Promise<AgentTasksSnapshot> {
   return page.evaluate((id) => window.openbot.agent.listTasks(id), agentId);
@@ -105,7 +109,7 @@ async function openAgent(name: string): Promise<void> {
     .getByRole("button", { name: new RegExp(`^${literal(name)}[,.]`) })
     .first()
     .click();
-  await button(english("conversation.threads.new")).first().waitFor({ timeout: UI_WAIT_MS });
+  await button(english("composer.newChat.action")).first().waitFor({ timeout: UI_WAIT_MS });
 }
 
 const agent = await page.evaluate(async (id) => {
@@ -127,11 +131,13 @@ try {
   await openAgent(agent.name);
   const before = new Set((await listTasks()).tasks.map((task) => task.id));
 
-  await button(english("conversation.threads.new")).first().click();
-  const draftComposer = page.getByRole("textbox", {
-    name: english("conversation.threads.view.newPlaceholder", { name: agent.name }),
+  await button(english("composer.add.label")).click();
+  await page.getByRole("menuitem", { name: english("composer.newChat.action"), exact: true }).click();
+  const draftComposer = draftRegion().getByRole("textbox", {
+    name: english("composer.placeholder.message", { name: agent.name }),
   });
   await draftComposer.waitFor({ timeout: UI_WAIT_MS });
+  assert.deepEqual(new Set((await listTasks()).tasks.map((task) => task.id)), before);
   await draftComposer.fill(SHORT_PROMPT);
   await draftComposer.press("Enter");
   const started = await waitFor(page, "the thread starts", listTasks, (snapshot) =>
@@ -139,11 +145,20 @@ try {
   );
   const task = started.tasks.find((candidate) => !before.has(candidate.id));
   assert.ok(task);
+  assert.equal(task.branch ?? null, null);
   threadId = task.id;
   await tab(task.title).waitFor({ timeout: UI_WAIT_MS });
   report.created = { taskId: task.id, tabSelected: await selected(task.title), title: task.title };
   assert.ok(report.created.tabSelected, "The new thread's tab is the open tab.");
   await waitForTask("the first turn ends", (current) => current?.state === "idle");
+  const firstChat = await page.evaluate((input) => window.openbot.agent.readTask(input), {
+    agentId,
+    taskId: task.id,
+  });
+  assert.deepEqual(
+    firstChat.messages.filter((message) => message.author === "user").map((message) => message.text),
+    [SHORT_PROMPT],
+  );
   await shot("1-created");
 
   await tab(task.title).dblclick();
@@ -158,7 +173,13 @@ try {
   await menuItem(await openTabMenu(title), english("conversation.threads.closeTab")).click();
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   await threadMenuButton(page).click();
-  const listed = page.getByRole("menuitem", { name: new RegExp(literal(title)) }).first();
+  const listed = historyPanel()
+    .getByRole("button", { name: new RegExp(literal(title)) })
+    .first();
+  await historySearch().fill("Missing topic 9c132");
+  await historyPanel().getByText(english("conversation.globalSearch.empty"), { exact: true }).waitFor();
+  assert.equal(await listed.count(), 0);
+  await historySearch().fill(title.toUpperCase());
   await listed.waitFor({ timeout: UI_WAIT_MS });
   const afterClose = await readTask();
   await listed.click();
@@ -170,10 +191,11 @@ try {
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
   const archived = await waitForTask("the archive", (current) => current?.state === "closed");
   await threadMenuButton(page).click();
-  await page.getByRole("menuitem", { name: english("conversation.threads.archived") }).click();
-  const archivedItem = page
-    .getByRole("menu", { name: english("conversation.threads.archived"), exact: true })
-    .getByRole("menuitem", { name: new RegExp(literal(title)) });
+  assert.equal(await historySearch().inputValue(), "");
+  await historySearch().fill(title);
+  const archivedItem = historyPanel()
+    .getByRole("group", { name: english("conversation.threads.archived"), exact: true })
+    .getByRole("button", { name: new RegExp(literal(title)) });
   await archivedItem.waitFor({ timeout: UI_WAIT_MS });
   report.archived = { state: archived?.state ?? "missing", inArchivedList: true };
   await shot("4-archived-list");
@@ -209,11 +231,11 @@ try {
     task: task.id,
   });
   await tab(title).waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  await button(english("conversation.threads.new")).first().click();
-  const draftTab = tab(english("conversation.threads.new"));
+  await button(english("composer.newChat.action")).first().click();
+  const draftTab = tab(english("composer.newChat.action"));
   await draftTab.waitFor({ timeout: UI_WAIT_MS });
   await menuItem(
-    await openTabMenu(english("conversation.threads.new")),
+    await openTabMenu(english("composer.newChat.action")),
     english("conversation.threads.closeTab"),
   ).click();
   await draftTab.waitFor({ state: "detached", timeout: UI_WAIT_MS });
@@ -282,10 +304,8 @@ try {
     agentId,
     text: LONG_PROMPT,
   });
-  await button(english("conversation.threads.new")).first().click();
-  const unsentComposer = page.getByRole("textbox", {
-    name: english("conversation.threads.view.newPlaceholder", { name: agent.name }),
-  });
+  await button(english("composer.newChat.action")).first().click();
+  const unsentComposer = draftComposer;
   await unsentComposer.waitFor({ timeout: UI_WAIT_MS });
   await unsentComposer.fill(unsent);
   const typedDuringTurn = ownChatRuns(await listQueue());
@@ -293,14 +313,16 @@ try {
   await waitFor(page, "the own chat's turn ends", listQueue, (snapshot) => !ownChatRuns(snapshot));
   const afterTurn = (await unsentComposer.innerText()).trim();
   await shot("11-unsent-after-turn");
-  await button(english("conversation.header.mainChat")).click();
+  await threadMenuButton(page).click();
+  await historySearch().fill(english("chat.pins.mainChat"));
+  await historyPanel()
+    .getByRole("button", { name: new RegExp(literal(english("chat.pins.mainChat"))) })
+    .click();
   await unsentComposer.waitFor({ state: "detached", timeout: UI_WAIT_MS });
-  await tab(english("conversation.threads.new")).click();
+  await tab(english("composer.newChat.action")).click();
   const afterSwitch = (await unsentComposer.innerText()).trim();
   await page.reload();
-  await button(english("conversation.threads.new"))
-    .first()
-    .click({ timeout: UI_WAIT_MS * 2 });
+  await unsentComposer.waitFor({ timeout: UI_WAIT_MS * 2 });
   const afterReload = (await unsentComposer.innerText()).trim();
   report.unsentDraft = { typedDuringTurn, afterTurn, afterSwitch, afterReload };
   await unsentComposer.fill("");
@@ -316,8 +338,8 @@ try {
   deleted = false;
   await waitForTask("the second thread's turn ends", (current) => current?.state === "idle");
   await threadMenuButton(page).click();
-  await page
-    .getByRole("menuitem", { name: new RegExp(literal(second.title)) })
+  await historyPanel()
+    .getByRole("button", { name: new RegExp(literal(second.title)) })
     .first()
     .click();
   await tab(second.title).waitFor({ timeout: UI_WAIT_MS });

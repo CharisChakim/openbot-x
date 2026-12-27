@@ -43,6 +43,8 @@ import {
   decodeNavigationSwipe,
   decodeNotificationOpenedEvent,
   decodeNotificationPreference,
+  decodeOfficialReleaseNotes,
+  decodeOfficialReleaseVersion,
   decodePendingChatLink,
   decodePendingEmailLink,
   decodePendingMarketplaceListing,
@@ -176,6 +178,18 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     "app info",
     decodeAppInfo,
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev" } satisfies AppInfo,
+  ],
+  [
+    "app info with telemetry disabled",
+    decodeAppInfo,
+    {
+      name: "OpenBot X",
+      version: "1.0.0",
+      platform: "win32",
+      variant: "production",
+      telemetryDisabled: true,
+      telemetryOff: true,
+    } satisfies AppInfo,
   ],
   [
     "app info with Meet enabled",
@@ -465,6 +479,14 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeAccountDeletionStatus,
     { scheduledAt: 1_800_000_000_000, blockers: { paidPlans: 0, sharedServers: 0 } } satisfies AccountDeletionStatus,
   ],
+  ["a newer official release", decodeOfficialReleaseVersion, "0.96.6"],
+  ["no official release notes", decodeOfficialReleaseNotes, null],
+  [
+    "a version with release notes",
+    decodeOfficialReleaseNotes,
+    { version: "0.96.7", date: "2026-12-26", notices: [], groups: [{ type: "fixed", items: ["A fix."] }] },
+  ],
+  ["no newer official release", decodeOfficialReleaseVersion, null],
   ["update status", decodeUpdateStatus, updateStatus],
   ["host-managed update status", decodeUpdateStatus, { ...updateStatus, managedByHost: true } satisfies UpdateStatus],
   [
@@ -583,6 +605,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   ],
   ["sent message stats with a negative count", decodeSentMessageStats, { firstSentAt: null, sentCount: -1 }],
   ["a license reminder claim with a text answer", decodeLicenseReminderClaim, "false"],
+  [
+    "app info with a telemetry flag that is not a boolean",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "win32", variant: "production", telemetryDisabled: "yes" },
+  ],
   [
     "app info with an install ID that is not text",
     decodeAppInfo,
@@ -770,6 +797,18 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     decodeAccountSessions,
     [{ sessionId: "s", name: "n", kind: "desktop", current: false, connectedAt: 1, lastActiveAt: 2, revocable: "no" }],
   ],
+  ["an invalid official release", decodeOfficialReleaseVersion, "latest"],
+  [
+    "an unrecognized release note group",
+    decodeOfficialReleaseNotes,
+    { version: "0.96.7", date: "2026-12-26", notices: [], groups: [{ type: "script", items: [] }] },
+  ],
+  [
+    "an oversized release note",
+    decodeOfficialReleaseNotes,
+    { version: "0.96.7", date: "2026-12-26", notices: ["x".repeat(2_001)], groups: [] },
+  ],
+  ["an oversized official release", decodeOfficialReleaseVersion, `0.96.6+${"x".repeat(58)}`],
   ["update status in an unknown phase", decodeUpdateStatus, { ...updateStatus, phase: "done" }],
   ["update status with an unknown failure", decodeUpdateStatus, { ...updateStatus, errorCode: "boom" }],
   ["update status with a staged release that is not text", decodeUpdateStatus, { ...updateStatus, stagedVersion: 68 }],

@@ -273,4 +273,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Die Shell wurde mit Code {code} beendet.",
   "conversation.terminal.restart": "Neu starten",
+  "conversation.threads.history": "Chatverlauf",
+  "conversation.threads.historySearch": "Chat-Themen suchen",
+  "conversation.threads.historyEmpty": "Noch keine Chats",
+  "conversation.threads.view.greeting": "Worüber sprechen wir als Nächstes?",
 } as const satisfies PartialTranslation<typeof source>;

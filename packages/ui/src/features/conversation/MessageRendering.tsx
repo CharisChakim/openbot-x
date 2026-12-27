@@ -1,4 +1,5 @@
 import { fileReferenceName } from "@openbot/brand/file-reference";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import { removeAttachmentReferences } from "@openbot/contracts/attachment-references";
 import type { AttachmentSummary, InstalledSkill, MessageReaction } from "@openbot/contracts/ipc";
@@ -583,6 +584,10 @@ export function MessageBody(props: {
     (ImageLightboxOpening & { markdown?: boolean; copies?: boolean }) | null
   >(null);
   const lightboxImages = createMemo(() => shownAttachments().filter(isLightboxImage));
+  const openImageFile = () =>
+    OPENBOT_X_BUILD && props.message.author === "agent"
+      ? (image: AttachmentSummary) => props.onAttachmentAction(image, "open")
+      : undefined;
   const openAttachment = (attachment: AttachmentSummary, origin?: HTMLElement, fromGallery = false) => {
     if (isLightboxImage(attachment)) {
       const named = fileImages().some((image) => image.id === attachment.id);
@@ -637,6 +642,7 @@ export function MessageBody(props: {
         <ImageGallery
           images={standaloneImageAttachments()}
           onOpen={(attachment, origin) => openAttachment(attachment, origin, true)}
+          onOpenFile={openImageFile()}
           onDownload={props.onDownload}
           copies={props.imageCopies}
         />
@@ -655,6 +661,7 @@ export function MessageBody(props: {
                 loadOriginal={props.imageCopies?.loadOriginal}
                 loading={!attachment().previewUrl}
                 onPreview={openAttachment}
+                onOpenFile={openImageFile()}
                 onDownload={props.onDownload}
               />
             )}
@@ -804,6 +811,7 @@ export function MessageBody(props: {
                 attachment={mediaAttachment(step(), props.message.attachments)}
                 error={mediaError(step(), imageGeneration().error)}
                 onPreview={openAttachment}
+                onOpenFile={openImageFile()}
                 onDownload={props.onDownload}
               />
             )}

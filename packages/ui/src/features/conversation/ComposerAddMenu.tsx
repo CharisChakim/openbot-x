@@ -25,6 +25,7 @@ export interface ComposerAddMenuProps {
   onPickSkill?: (() => void) | undefined;
   onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
+  onNewChat?: (() => void) | undefined;
   newChat?:
     | {
         agent: Pick<AgentProfile, "name" | "avatarSeed" | "avatarHue" | "avatarUrl">;
@@ -40,7 +41,7 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
   const [confirmingNewChat, setConfirmingNewChat] = createSignal(false);
   let skillPickerChosen = false;
   const hasPromptTools = () => Boolean(props.onAskScreen || props.onPickSkill || props.onTeach);
-  const hasChatTools = () => Boolean(props.onSideQuestion || props.newChat);
+  const hasChatTools = () => Boolean(props.onSideQuestion || props.onNewChat || props.newChat);
   const hasMenu = () => hasPromptTools() || hasChatTools();
   return (
     <>
@@ -127,6 +128,12 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
                       <span>{t("conversation.sidePanel.pane.question")}</span>
                     </DropdownMenu.Item>
                   )}
+                </Show>
+                <Show when={props.onNewChat}>
+                  <DropdownMenu.Item onSelectAfterClose={props.onNewChat}>
+                    <MessageCirclePlus aria-hidden="true" />
+                    <span>{t("composer.newChat.action")}</span>
+                  </DropdownMenu.Item>
                 </Show>
                 <Show when={props.newChat}>
                   {(newChat) => (

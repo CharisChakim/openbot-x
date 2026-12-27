@@ -94,9 +94,9 @@ export function clearStoredQueueEdit(): void {
     window.localStorage.removeItem(QUEUE_EDIT_STORAGE_KEY);
   } catch {}
 }
-export function readStoredQueueEdit(): StoredQueueEdit | null {
+export function readStoredQueueEdit(scope: string): StoredQueueEdit | null {
   try {
-    return decodeStoredQueueEdit(JSON.parse(window.localStorage.getItem(QUEUE_EDIT_STORAGE_KEY) ?? "null"));
+    return decodeStoredQueueEdit(JSON.parse(window.localStorage.getItem(QUEUE_EDIT_STORAGE_KEY + scope) ?? "null"));
   } catch {
     return null;
   }
@@ -181,10 +181,10 @@ export interface StoredThreadQueueEdit extends StoredQueueEdit {
   draftKey: string;
 }
 
-export function readStoredThreadQueueEdit(): StoredThreadQueueEdit | null {
+export function readStoredThreadQueueEdit(scope: string): StoredThreadQueueEdit | null {
   try {
     return decodeStoredThreadQueueEdit(
-      JSON.parse(window.localStorage.getItem(THREAD_QUEUE_EDIT_STORAGE_KEY) ?? "null"),
+      JSON.parse(window.localStorage.getItem(THREAD_QUEUE_EDIT_STORAGE_KEY + scope) ?? "null"),
     );
   } catch {
     return null;
@@ -197,13 +197,13 @@ function decodeStoredThreadQueueEdit(value: unknown): StoredThreadQueueEdit | nu
   return { ...edit, taskId: value.taskId, draftKey: value.draftKey };
 }
 
-export function storeThreadQueueEdit(edit: StoredThreadQueueEdit): void {
-  window.localStorage.setItem(THREAD_QUEUE_EDIT_STORAGE_KEY, JSON.stringify(edit));
+export function storeThreadQueueEdit(edit: StoredThreadQueueEdit, scope: string): void {
+  window.localStorage.setItem(THREAD_QUEUE_EDIT_STORAGE_KEY + scope, JSON.stringify(edit));
 }
 
-export function clearStoredThreadQueueEdit(): void {
+export function clearStoredThreadQueueEdit(scope = ""): void {
   try {
-    window.localStorage.removeItem(THREAD_QUEUE_EDIT_STORAGE_KEY);
+    window.localStorage.removeItem(THREAD_QUEUE_EDIT_STORAGE_KEY + scope);
   } catch {}
 }
 

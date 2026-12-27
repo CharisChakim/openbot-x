@@ -2,11 +2,13 @@ import {
   CHAT_VISUAL_FRAME_SANDBOX,
   CHAT_VISUAL_STANDALONE_FRAME,
   CHAT_VISUAL_STATIC_SANDBOX,
+  type ChatVisualElement,
   type ChatVisualRect,
   type ChatVisualReplyResult,
   type ChatVisualTheme,
   chatVisualDisplayModeMessage,
   chatVisualDocument,
+  chatVisualElementPickerMessage,
   chatVisualFrameHeight,
   chatVisualFrameUrl,
   chatVisualReplyMessage,
@@ -17,7 +19,7 @@ import {
 } from "@openbot/contracts/chat-visual";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { Button, buttonVariants, DropdownMenu, Ellipsis, Maximize2, PanelRight, toast, Wallpaper } from "@openbot/ui";
-import { Portal } from "@solidjs/web";
+import { type JSX, Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
@@ -93,6 +95,14 @@ interface ChatVisualProps {
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
   remoteContent?: boolean | undefined;
+  elementPicker?:
+    | {
+        session: string | null;
+        onPick: (element: ChatVisualElement) => void;
+        onCancel: () => void;
+        renderControls: (available: () => boolean) => JSX.Element;
+      }
+    | undefined;
 }
 
 export function ChatVisual(props: ChatVisualProps) {
@@ -126,6 +136,11 @@ function VisualFrame(props: ChatVisualProps) {
   let box: HTMLDivElement | undefined;
   let fullscreenOpener: Element | null = null;
   const staticPage = createMemo(() => props.remoteContent !== true && !running());
+  const pickerAvailable = () => !staticPage();
+  const pickerSession = () => (pickerAvailable() ? props.elementPicker?.session : undefined);
+  const sendPickerSession = (session: string | null | undefined) => {
+    if (session !== undefined) frame?.contentWindow?.postMessage(chatVisualElementPickerMessage(session), "*");
+  };
   const url = () => {
     const current = theme();
     if (!current || props.html !== undefined || props.src === undefined) return undefined;
@@ -159,6 +174,7 @@ function VisualFrame(props: ChatVisualProps) {
       onLoad={() => {
         if (frame && untrack(theme)) {
           sendTheme();
+          sendPickerSession(untrack(pickerSession));
           if (props.focusOnLoad?.()) frame.focus({ preventScroll: true });
         }
       }}
@@ -191,6 +207,10 @@ function VisualFrame(props: ChatVisualProps) {
     if (selected) quoted = selected.text;
     setSelection(null);
   };
+  createEffect(pickerSession, (session) => {
+    if (session) dismiss();
+    sendPickerSession(session);
+  });
   const quote = () => {
     const selected = selection();
     if (!selected || !props.onQuote) return;
@@ -207,6 +227,11 @@ function VisualFrame(props: ChatVisualProps) {
     const reply = (result: ChatVisualReplyResult | null) => {
       if ("id" in message) page.postMessage(chatVisualReplyMessage(message.id, result), "*");
     };
+    const picking = pickerSession();
+    if (picking && message.type !== "element-picked" && message.type !== "key" && message.type !== "size") {
+      reply(null);
+      return;
+    }
     switch (message.type) {
       case "size":
         setReported(message.height);
@@ -272,9 +297,15 @@ function VisualFrame(props: ChatVisualProps) {
         showSelectionAction(dismiss);
         setSelection({ text: message.text, rect: message.rect });
         return;
+      case "element-picked":
+        if (message.session === picking && userActed()) props.elementPicker?.onPick(message.element);
+        return;
       case "key": {
         const { key } = message;
-        if (key.key === "Escape" && !key.metaKey && !key.ctrlKey) return exitFullscreen();
+        if (key.key === "Escape" && !key.metaKey && !key.ctrlKey) {
+          if (picking && document.activeElement === frame) props.elementPicker?.onCancel();
+          return exitFullscreen();
+        }
         if (!frame || !userActed()) return;
         if (selection() && isQuoteShortcut(key, props.quoteShortcut ?? "ctrl")) {
           exitFullscreen();
@@ -357,6 +388,7 @@ function VisualFrame(props: ChatVisualProps) {
             </Button>
           </header>
         </Show>
+        <Show when={props.elementPicker}>{(picker) => picker().renderControls(pickerAvailable)}</Show>
         <div class="chat-visual-stage" data-fill={filled() ? "" : undefined}>
           <Show when={staticPage()} fallback={pageFrame(false)}>
             {pageFrame(true)}

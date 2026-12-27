@@ -1073,7 +1073,7 @@ try {
     (await Effect.runPromise(apiKeys.list(agent.id))).find((key) => key.name === keyName && key.source === undefined);
   const keyValue = async () => {
     const key = await ownKey();
-    return key ? readFileSync(key.path, "utf8") : null;
+    return key?.path ? readFileSync(key.path, "utf8") : null;
   };
   const pendingKey = `WEBHOOK_SECRET_${(pending.body?.routineId ?? "").replaceAll("-", "").toUpperCase()}`;
   await Effect.runPromise(events.rotateSecret({ owner, id: pending.body?.routineId ?? "" }));

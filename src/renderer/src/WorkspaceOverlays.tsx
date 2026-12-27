@@ -61,6 +61,7 @@ import { useSetup } from "./features/onboarding/onboarding-context";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { desktopScheduleSource } from "./features/schedule/schedule-port";
 import { AddServerOverlay } from "./features/servers/AddServerOverlay";
+import { ServerAddChoices } from "./features/servers/EmptyWorkspace";
 import {
   createdRoutines,
   HostedServerUpsell,
@@ -148,6 +149,7 @@ export function WorkspaceOverlays(props: AccountProps) {
       <SharedAgentInstall />
       <McpInstallLink />
       <JoinServer account={props.account} />
+      <ChooseServerType />
       <AddServer />
       <CreateLocalServer />
       <InstallServer />
@@ -489,6 +491,35 @@ function InstallServer() {
       onOpenServer={select}
       onClose={() => setInstallServerOpen(false)}
     />
+  );
+}
+
+function ChooseServerType() {
+  const {
+    serverAddChoicesOpen,
+    setServerAddChoicesOpen,
+    setCreateLocalServerOpen,
+    setJoinServerOpen,
+    setInstallServerOpen,
+    hostedServersAvailable,
+    setAddServerOpen,
+  } = useServers();
+  const close = () => setServerAddChoicesOpen(false);
+  const pick = (action: () => void) => () => {
+    close();
+    action();
+  };
+  return (
+    <Show when={serverAddChoicesOpen()}>
+      <ServerAddChoices
+        onClose={close}
+        onCreate={pick(() => setCreateLocalServerOpen(true))}
+        onJoin={pick(() => setJoinServerOpen(true))}
+        onInstall={pick(() => setInstallServerOpen(true))}
+        hostedAvailable={hostedServersAvailable()}
+        onHosted={pick(() => setAddServerOpen(true, "server_rail"))}
+      />
+    </Show>
   );
 }
 
@@ -1326,6 +1357,14 @@ function AppSettings(props: AccountProps) {
           agentDock={agentDockSettings()}
           updateStatus={updates.status()}
           onUpdateAction={updates.runAction}
+          onOpenOfficialRelease={
+            whatsNew.supportsOfficial()
+              ? () => {
+                  setAppSettingsOpen(false);
+                  void whatsNew.showOfficial();
+                }
+              : undefined
+          }
           onOpenWhatsNew={
             whatsNew.state.version
               ? () => {
@@ -1360,10 +1399,10 @@ function AppSettings(props: AccountProps) {
           billingApi={appPort().billing}
           referralApi={appPort().referral}
           licenseApi={appPort().license}
-          creditsApi={appPort().credits}
+          creditsApi={windowPage.creditsShown() ? appPort().credits : undefined}
           onCreditsChange={windowPage.adoptCredits}
           creditsChanges={windowPage.creditsChanges()}
-          onBuyCredits={(serverId) => windowPage.openCredits(serverId)}
+          onBuyCredits={windowPage.creditsShown() ? windowPage.openCredits : undefined}
           creditServerPictures={windowPage.creditServerPictures}
           onContactUs={() => void appPort().openExternal("hosted-server-contact")}
           hostedServersApi={appPort().hostedServers}

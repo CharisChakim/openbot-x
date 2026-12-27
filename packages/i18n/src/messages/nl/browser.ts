@@ -217,6 +217,14 @@ export const messages = {
   "browser.httpSignIn.username": "Gebruikersnaam",
   "browser.httpSignIn.password": "Wachtwoord",
   "browser.httpSignIn.submit": "Inloggen",
+  "browser.siteLogins.title": "Aanmeldingen bij sites",
+  "browser.siteLogins.description":
+    "Geef een agent toegang, open de site in een nieuw tabblad voor die agent en meld je eenmaal aan. Alleen toegestane agenten delen deze aanmelding. De eerste toestemming sluit oude tabbladen van de site en blokkeert het domein in andere profielen. Intrekken sluit de tabbladen van die agent. De site blijft beveiligd.",
+  "browser.siteLogins.address": "Siteadres",
+  "browser.siteLogins.invalid": "Voer een HTTPS-adres zonder pad in, zoals https://example.com.",
+  "browser.siteLogins.manage": "Beheren",
+  "browser.siteLogins.allow": "Toestaan",
+  "browser.siteLogins.blocked": "Geen agent heeft toegang",
   "browser.profiles.title": "Browserprofielen",
   "browser.profiles.subtitle":
     "Elk profiel bewaart eigen logins, cookies en sitegegevens op de computer waarop OpenBot draait.",

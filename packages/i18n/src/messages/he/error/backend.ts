@@ -61,6 +61,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "האתר הזה מבקש שם משתמש וסיסמה משלו. OpenBot לא יכול לשלוח סוג כזה של התחברות מהמחשב הזה.",
   "error.backend.browserStopUnsupported": "המארח המרוחק הזה אינו יכול לעצור טעינת דף.",
+  "error.backend.browserSiteLoginDenied":
+    "יש לפתוח את האתר בכרטיסייה חדשה של סוכן מורשה בלי שרת מתווך בפרופיל. יש לבדוק את הכניסה לאתרים בפרופילי הדפדפן.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot לא יכול לקרוא או לשמור את כללי הכניסה. אם הקריאה נכשלת, הגישה לדפדפן נחסמת.",
   "error.backend.browserSiteDataUnsupported": "המארח המרוחק הזה אינו יכול לנקות נתוני אתר.",
   "error.backend.browserSiteDataUnavailable": "הכרטיסייה הזו לא מציגה אתר, לכן אין בה נתוני אתר לניקוי.",
   "error.backend.browserSiteDataMoved":

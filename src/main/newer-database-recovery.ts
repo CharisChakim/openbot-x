@@ -90,6 +90,7 @@ async function createRecoveryUpdater(
   const currentVersion = app.getVersion();
   if (
     !app.isPackaged ||
+    app.getName() === "OpenBot X" ||
     isNixStoreInstall() ||
     !supportsInstalledUpdates(process.platform) ||
     !existsSync(join(process.resourcesPath, "app-update.yml")) ||

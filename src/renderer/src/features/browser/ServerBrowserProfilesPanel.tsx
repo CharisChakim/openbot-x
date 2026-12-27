@@ -49,6 +49,9 @@ export function ServerBrowserProfilesPanel(
   };
   return (
     <BrowserProfilesPanel
+      siteLogins={props.store.state.siteLogins}
+      agents={agentNames()}
+      onSetSiteLogin={props.store.setSiteLogin}
       profiles={props.store.state.profiles}
       sharedAgentCount={props.store.state.sharedAgentIds?.length}
       agentName={(agentId) => agentNames().get(agentId)}

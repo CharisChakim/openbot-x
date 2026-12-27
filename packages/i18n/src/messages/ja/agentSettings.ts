@@ -155,6 +155,17 @@ export const messages = {
   "agentSettings.avatar.shapeOption": "形 {number}",
   "agentSettings.avatar.eyes": "目",
   "agentSettings.avatar.eyesLabel": "アバターの目",
+  "agentSettings.avatar.feltEyesRelaxed": "穏やか",
+  "agentSettings.avatar.feltEyesFocused": "集中",
+  "agentSettings.avatar.feltEyesCurious": "好奇心",
+  "agentSettings.avatar.feltEyesCheerful": "にこやか",
+  "agentSettings.avatar.collection": "素材",
+  "agentSettings.avatar.collectionClassic": "クラシック",
+  "agentSettings.avatar.collectionSky": "Sky Felt",
+  "agentSettings.avatar.collectionMoss": "Moss Knit",
+  "agentSettings.avatar.collectionEmber": "Ember Ceramic",
+  "agentSettings.avatar.collectionPhotoHint": "素材を使うには、先に写真を削除してください。",
+  "agentSettings.avatar.collectionLengthHint": "保存済みのアバター ID が長すぎるため、素材を使えません。",
   "agentSettings.avatar.eyesOption": "目 {number}",
   "agentSettings.avatar.color": "色",
   "agentSettings.avatar.colorLabel": "アバターの色",
@@ -193,14 +204,12 @@ export const messages = {
   "agentSettings.notificationLevel.server": "サーバーの既定 ({level})",
   "agentSettings.notificationLevel.note": "この設定はあなただけに適用され、すべてのデバイスで有効です。",
 
-  "agentSettings.newChat.title": "新しいチャット",
+  "agentSettings.newChat.title": "チャットのコンテキストをリセット",
   "agentSettings.newChat.description":
     "エージェントはメインチャットで新しく始めますが、必要なときは以前のメッセージを検索できます。サイドスレッドと設定はそのままです。",
   "agentSettings.newChat.button": "開始",
-  "agentSettings.newChat.confirmTitle": "{name} と新しいチャットを始めますか？",
   "agentSettings.newChat.confirmDescription":
     "エージェントはメインチャットで新しく始めますが、必要なときは以前のメッセージを検索できます。メッセージは区切り線の上に表示されたままです。サイドスレッド、指示、モデル、ツール、メモリー、ワークスペース、ブラウザーは変わりません。",
-  "agentSettings.newChat.confirm": "新しいチャットを開始",
   "agentSettings.newChat.failed": "新しいチャットを始められませんでした。",
   "agentSettings.newChat.busy":
     "エージェントが作業中です。新しいチャットを始めるには、終わるまで待つか、停止してください。",

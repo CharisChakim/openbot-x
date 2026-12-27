@@ -12,6 +12,10 @@ export const messages = {
   "update.managedByHost": "ホストが管理しています",
   "update.upToDate": "最新です",
 
+  "update.official.available": "OpenBot {version} が利用可能です",
+  "update.official.skip": "このバージョンをスキップ",
+  "update.official.viewChangelog": "変更履歴を表示",
+
   "update.provider.update": "アップデート",
   "update.provider.upToDate": "{name} は最新です",
   "update.provider.checking": "{name} のアップデートを確認しています",

@@ -65,6 +65,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Bu site kendi kullanıcı adını ve parolasını istiyor. OpenBot bu tür bir oturum açmayı bu bilgisayardan gönderemez.",
   "error.backend.browserStopUnsupported": "Bu uzak ana makine sayfa yüklemesini durduramaz.",
+  "error.backend.browserSiteLoginDenied":
+    "Siteyi izin verilen bir ajan için profil proxy’si olmayan yeni bir sekmede açın. Tarayıcı profillerinde Site oturumlarını kontrol edin.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot oturum açma kurallarını okuyamıyor veya kaydedemiyor. Kurallar okunamazsa tarayıcı erişimi engellenir.",
   "error.backend.browserSiteDataUnsupported": "Bu uzak ana makine site verilerini temizleyemez.",
   "error.backend.browserSiteDataUnavailable":
     "Bu sekme bir web sitesi göstermiyor, bu yüzden temizlenecek site verisi yok.",

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { HostReleaseStatus, UpdateStatus } from "@openbot/contracts/ipc";
-import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
+import { isNewerRelease, isValidSemver, parseOfficialReleaseNotes } from "@openbot/contracts/release-version";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit, Schema } from "effect";
 import { parse } from "yaml";
 
@@ -12,6 +13,8 @@ const ReleaseManifest = Schema.Struct({
 });
 
 type ReleaseTarget = { feed: string; asset: (version: string) => string };
+
+const decodeCatalog = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
 
 function releaseTarget(platform: NodeJS.Platform, arch: string): ReleaseTarget | null {
   if (arch !== "x64" && arch !== "arm64") return null;
@@ -88,6 +91,35 @@ export class HostReleaseService {
     return this.#options.updateStatus().phase === "unsupported" ? "manual" : "self-update";
   }
 
+  readonly officialNotes = Effect.fn("HostRelease.officialNotes")(function* (
+    this: HostReleaseService,
+    locale: "en" | "id",
+  ) {
+    const version = this.#latestVersion;
+    if (this.#phase !== "available" || !version) return null;
+    const base = `https://raw.githubusercontent.com/openbot-hub/openbot/v${version}/src/renderer/src/features/updates/`;
+    const request = this.#options.fetch ?? fetch;
+    const load = (file: string) =>
+      Effect.tryPromise({
+        try: async (signal) => {
+          const response = await request(base + file, {
+            redirect: "error",
+            signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+          });
+          const catalog = decodeCatalog(await releaseText(response, 1_048_576));
+          return parseOfficialReleaseNotes(
+            catalog.find((entry) => isDynamicRecord(entry) && entry.version === version),
+          );
+        },
+        catch: () => new ReleaseCheckFailed(),
+      }).pipe(Effect.catch(() => Effect.succeed(null)));
+    if (locale === "id") {
+      const translated = yield* load("whats-new/id.json");
+      if (translated) return translated;
+    }
+    return yield* load("whats-new-releases.json");
+  }).bind(this);
+
   readonly check = Effect.fn("HostRelease.check")(function* (this: HostReleaseService) {
     if (!this.#target) return this.snapshot();
     if (this.#pending) return yield* Deferred.await(this.#pending);
@@ -121,10 +153,7 @@ export class HostReleaseService {
   }).bind(this);
 }
 
-async function fetchLatestRelease(target: ReleaseTarget, request: typeof fetch, signal: AbortSignal): Promise<string> {
-  const response = await request(`https://github.com/openbot-hub/openbot/releases/latest/download/${target.feed}`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-  });
+async function releaseText(response: Response, limit: number): Promise<string> {
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw new Error("Release feed unavailable");
@@ -137,14 +166,21 @@ async function fetchLatestRelease(target: ReleaseTarget, request: typeof fetch, 
       const next = await reader.read();
       if (next.done) break;
       size += next.value.byteLength;
-      if (size > 65_536) throw new Error("Release feed too large");
+      if (size > limit) throw new Error("Release feed too large");
       chunks.push(next.value);
     }
   } finally {
     await reader.cancel();
     reader.releaseLock();
   }
-  const manifest = Schema.decodeUnknownSync(ReleaseManifest)(parse(Buffer.concat(chunks).toString("utf8")));
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+async function fetchLatestRelease(target: ReleaseTarget, request: typeof fetch, signal: AbortSignal): Promise<string> {
+  const response = await request(`https://github.com/openbot-hub/openbot/releases/latest/download/${target.feed}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+  });
+  const manifest = Schema.decodeUnknownSync(ReleaseManifest)(parse(await releaseText(response, 65_536)));
   if (!isValidSemver(manifest.version) || !manifest.files.some((file) => file.url === target.asset(manifest.version)))
     throw new Error("No compatible release");
   return manifest.version;

@@ -107,7 +107,6 @@ const logger = createOpenBotLogger("attachments");
 export interface AttachmentIpcDependencies {
   service: Pick<
     AgentService,
-    | "prepareAttachments"
     | "prepareImportedAttachments"
     | "discardDraftAttachment"
     | "findWorkspacePath"
@@ -199,7 +198,7 @@ export function attachmentIpcHandlers({
     return scopedHandler(decode, {
       local: (value) => {
         const { paths, data } = toImport(value);
-        return runCauseEffect(service.prepareImportedAttachments(paths, data));
+        return runCauseEffect(service.prepareImportedAttachments(paths, data, { preserveOnRestart: true }));
       },
       remote: (value, serverId) => runCauseEffect(uploadRemoteImports(remoteServers, serverId, toImport(value))),
     });
@@ -266,7 +265,8 @@ export function attachmentIpcHandlers({
         const result = await showOpenDialog(mainWindow, options);
         if (result.canceled) return [];
         return routeToServer(serverId, {
-          local: () => runCauseEffect(service.prepareAttachments(result.filePaths)),
+          local: () =>
+            runCauseEffect(service.prepareImportedAttachments(result.filePaths, [], { preserveOnRestart: true })),
           remote: (target) => runCauseEffect(uploadRemotePaths(remoteServers, target, result.filePaths)),
         });
       }),

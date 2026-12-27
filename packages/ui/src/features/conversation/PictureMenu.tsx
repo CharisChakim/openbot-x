@@ -1,3 +1,4 @@
+import { isOpenableAttachmentName, rasterImageMimeType } from "@openbot/contracts/attachment-files";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { ContextMenu, toast } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
@@ -6,6 +7,11 @@ import { useText } from "../../text";
 import { canCopyImages, pngFile } from "./image-clipboard";
 
 export type LoadOriginalImage = (image: AttachmentSummary) => Promise<Blob>;
+
+export function canOpenPicture(image: AttachmentSummary): boolean {
+  const mime = rasterImageMimeType(image.name);
+  return image.kind === "image" && mime !== null && mime === image.mimeType && isOpenableAttachmentName(image.name);
+}
 
 export function PictureMenu(props: {
   image: AttachmentSummary | undefined;

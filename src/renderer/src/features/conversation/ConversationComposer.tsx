@@ -43,6 +43,7 @@ import { ComposerAddMenu } from "@openbot/ui/features/conversation/ComposerAddMe
 import { ComposerAttachmentRow } from "@openbot/ui/features/conversation/ComposerAttachmentRow";
 import { ComposerEditor } from "@openbot/ui/features/conversation/ComposerEditor";
 import { ComposerErrorBanner } from "@openbot/ui/features/conversation/ComposerErrorBanner";
+import { ComposerFollowUps } from "@openbot/ui/features/conversation/ComposerFollowUps";
 import {
   ComposerNotice,
   ComposerSignInNotice,
@@ -94,7 +95,6 @@ import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
 import { appsToConnect, conversationMacAppsUnavailable } from "./marketplace-app-state";
 import { suggestionForLatestTurn } from "./prompt-suggestions";
-import { isMissingAttachmentUpload } from "./restored-draft-attachments";
 import { composerUploadFiles } from "./stores/attachment-upload-store";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
 import type { KeptVoiceRecording } from "./stores/voice-store";
@@ -207,6 +207,7 @@ export function ConversationComposer() {
     providerOffline,
     agentProviderName,
     sideThreadOpen,
+    startNewThread,
     canTeachBrowserTask,
     openBrowserTeach,
     settingsProvider,
@@ -277,21 +278,34 @@ export function ConversationComposer() {
     const fix = controller.feedbackFixes()[composerDraftKey(target)];
     return fix && currentDraft().text.trim() ? { target, fix } : undefined;
   };
+  const canSuggest = () =>
+    !channel &&
+    !props.activeTurnId &&
+    agentReady() &&
+    !replyTarget() &&
+    !composerAnswersPrompt() &&
+    !editingDeliveryId() &&
+    voicePhase() === "idle";
   const promptSuggestion = () => {
     const key = currentChatConversationKey();
-    if (
-      !key ||
-      channel ||
-      props.activeTurnId ||
-      !agentReady() ||
-      replyTarget() ||
-      composerAnswersPrompt() ||
-      editingDeliveryId() ||
-      voicePhase() !== "idle"
-    )
-      return null;
-    return suggestionForLatestTurn(controller.promptSuggestions[key], props.messages);
+    return key && canSuggest() ? suggestionForLatestTurn(controller.promptSuggestions[key], props.messages) : null;
   };
+  const showFollowUps = () =>
+    canSuggest() &&
+    Boolean(currentChatConversationKey()) &&
+    props.loaded &&
+    !props.subagentTurnId &&
+    !props.prompt &&
+    !props.approval &&
+    !submitting() &&
+    !currentDraft().text &&
+    !currentDraft().attachments.length &&
+    !composerAttachmentRow() &&
+    !attachmentBusy() &&
+    !currentChatError() &&
+    !queueOpen() &&
+    !voiceConversationOpen() &&
+    !promptSuggestion();
   const dismissPromptSuggestion = () => {
     const key = currentChatConversationKey();
     if (key) controller.clearPromptSuggestion(key);
@@ -324,13 +338,14 @@ export function ConversationComposer() {
       ? props.contextState
       : undefined;
   const newChat = () => {
-    const start = startNewMainChat();
+    const start = props.threads ? undefined : startNewMainChat();
     return props.agent && start ? { agent: props.agent, start, working: Boolean(props.activeTurnId) } : undefined;
   };
   const newChatMenuItem = () => {
     const action = newChat();
     return action && { ...action, disabled: context()?.compaction?.status === "running" };
   };
+  const newThread = () => (props.threads?.header.canStartNew ? startNewThread : undefined);
   const compaction = () => {
     const value = context()?.compaction;
     return value && value.id !== dismissedCompactions()[currentChatConversationKey() ?? ""] ? value : null;
@@ -759,6 +774,14 @@ export function ConversationComposer() {
             />
           )}
         </Show>
+        <ComposerFollowUps
+          enabled={showFollowUps()}
+          messages={props.messages}
+          onChoose={(text) => {
+            updateCurrentDraft({ text });
+            setComposerFocusRequest((current) => current + 1);
+          }}
+        />
         <div class="composer-stack">
           <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
             {(items) => (
@@ -1068,10 +1091,7 @@ export function ConversationComposer() {
             pending={currentPastePreviews()}
             uploads={uploadFiles()}
             onRemoveUpload={removeUpload}
-            onRetryUpload={(requestId) => {
-              retryUpload(requestId);
-              if (isMissingAttachmentUpload(requestId)) openAttachmentPicker();
-            }}
+            onRetryUpload={(requestId) => retryUpload(requestId, openAttachmentPicker)}
             removeDisabled={voicePhase() === "transcribing" || savePending()}
             onRemove={(attachment) => removeAttachment(attachment.id)}
             macWindowControls={props.platform === "darwin"}
@@ -1166,11 +1186,17 @@ export function ConversationComposer() {
               onTeach={teachTask()}
               onSideQuestion={askSideQuestion()}
               newChat={newChatMenuItem()}
+              onNewChat={newThread()}
             />
             <div class="composer-primary-actions">
               <Show when={contextUsageView(context())}>
                 {(usage) => (
-                  <ContextUsageMeter newChat={newChat()} compact={props.onCompactAgentContext} usage={usage()} />
+                  <ContextUsageMeter
+                    newChat={newChat()}
+                    onNewChat={newThread()}
+                    compact={props.onCompactAgentContext}
+                    usage={usage()}
+                  />
                 )}
               </Show>
               <Show when={attachmentBusy() && props.runtime?.cancelImportFiles} keyed>

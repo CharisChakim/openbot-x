@@ -273,4 +273,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Kabuk {code} koduyla durdu.",
   "conversation.terminal.restart": "Yeniden başlat",
+  "conversation.threads.history": "Sohbet geçmişi",
+  "conversation.threads.historySearch": "Sohbet konularında ara",
+  "conversation.threads.historyEmpty": "Henüz sohbet yok",
+  "conversation.threads.view.greeting": "Şimdi ne konuşalım?",
 } as const satisfies PartialTranslation<typeof source>;

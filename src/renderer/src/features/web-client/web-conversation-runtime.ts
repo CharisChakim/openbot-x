@@ -28,6 +28,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_SKILL_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-skill-limit-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
+import { BROWSER_SITE_LOGINS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-site-logins-v1";
 import { emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import {
   decodeFeedbackWithdrawResult,
@@ -437,7 +438,12 @@ export function createWebConversationRuntime(
         },
       };
   const browserProfiles = adminRequest
-    ? webBrowserProfileCalls(adminRequest, onHostEvent, () => browserProxiesEnabled?.() === true)
+    ? webBrowserProfileCalls(
+        adminRequest,
+        onHostEvent,
+        () => browserProxiesEnabled?.() === true,
+        () => hasCapability?.(BROWSER_SITE_LOGINS_CAPABILITY) === true,
+      )
     : undefined;
   const listLevels = remote.listAgentNotificationLevels;
   const agentMemories = adminRequest

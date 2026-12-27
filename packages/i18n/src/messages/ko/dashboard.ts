@@ -98,6 +98,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "자세한 내용을 추가하거나 바로 보내기",
   "dashboard.doc.ask.send": "보내기",
   "dashboard.doc.ask.open": "{agent}에게 묻기",
+  "dashboard.doc.artifact.askChanges": "변경 요청",
+  "dashboard.doc.artifact.selectElement": "편집할 요소를 선택하세요.",
   "dashboard.doc.comment.placeholder": "댓글 추가",
   "dashboard.doc.comment.label": "{part}에 대한 댓글",
   "dashboard.doc.comment.save": "댓글 저장",

@@ -31,7 +31,7 @@ export interface ThreadQueueDeps {
   setThreadDrafts: (update: (current: Drafts) => Drafts) => void;
   edit: () => ThreadQueueEdit | null;
   setEdit: (edit: ThreadQueueEdit | null) => void;
-  persist: boolean;
+  queueEditScope: string | null;
 }
 
 export interface ThreadQueueTeammate {
@@ -52,7 +52,7 @@ export function createThreadQueue(deps: ThreadQueueDeps) {
   }
 
   function store(edit: StoredThreadQueueEdit): void {
-    if (deps.persist) storeThreadQueueEdit(edit);
+    if (deps.queueEditScope !== null) storeThreadQueueEdit(edit, deps.queueEditScope);
   }
 
   function discard(ids: Iterable<string>, serverId: string): void {
@@ -90,7 +90,7 @@ export function createThreadQueue(deps: ThreadQueueDeps) {
 
   function finish(): void {
     deps.setEdit(null);
-    if (deps.persist) clearStoredThreadQueueEdit();
+    if (deps.queueEditScope !== null) clearStoredThreadQueueEdit(deps.queueEditScope);
   }
 
   async function begin(task: AgentTask, delivery: QueueDelivery, key: string): Promise<void> {

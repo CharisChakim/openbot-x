@@ -119,6 +119,7 @@ import {
 import { BROWSER_PROFILES_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-events-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { BROWSER_PROXIES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-proxies-v1";
+import { BROWSER_SITE_LOGINS_CAPABILITY } from "@openbot/contracts/team-protocol/browser-site-logins-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { CACHE_EXPIRY_COMPACTION_CAPABILITY } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_CAPABILITY } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
@@ -4434,6 +4435,7 @@ export class TeamApiServer {
         if (
           capability === BROWSER_PROFILES_CAPABILITY ||
           capability === BROWSER_PROFILES_EVENTS_CAPABILITY ||
+          capability === BROWSER_SITE_LOGINS_CAPABILITY ||
           capability === BROWSER_PROXIES_CAPABILITY
         )
           return this.#options.browserProfiles !== undefined;

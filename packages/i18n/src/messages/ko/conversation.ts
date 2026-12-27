@@ -268,4 +268,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "터미널",
   "conversation.terminal.exited": "셸이 코드 {code}(으)로 종료되었습니다.",
   "conversation.terminal.restart": "다시 시작",
+  "conversation.threads.history": "채팅 기록",
+  "conversation.threads.historySearch": "채팅 주제 검색",
+  "conversation.threads.historyEmpty": "아직 채팅이 없어요",
+  "conversation.threads.view.greeting": "이번엔 어떤 이야기를 나눌까요?",
 } as const satisfies PartialTranslation<typeof source>;

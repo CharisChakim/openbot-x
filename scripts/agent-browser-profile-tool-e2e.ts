@@ -69,6 +69,8 @@ try {
       proxyFailure: () => null,
       forgetProxyFailure: () => undefined,
       clearTabSession: () => Effect.void,
+      listSiteLogins: () => ({ sites: [] }),
+      setSiteLogin: () => Effect.die("Unexpected site login change."),
       releaseProfileProxy: () => Effect.void,
     },
   });

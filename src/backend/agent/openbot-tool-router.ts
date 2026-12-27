@@ -1908,8 +1908,19 @@ export class OpenBotToolRouter {
         vault && !vault.ready()
           ? `${vaultClosedText(vault.status())} Until the Vault opens, this list has no Vault keys. Tell the user this before you call request_api_key.`
           : null;
+      if (apiKeys.vaultOnly && !vault?.ready()) return openBotToolFailure(vaultClosedText(vault?.status()));
       return yield* apiKeys.list(agentId).pipe(
-        Effect.map((keys) => openBotToolResult(closedVault ? { keys, vault: closedVault } : { keys })),
+        Effect.map((keys) =>
+          openBotToolResult({
+            keys,
+            ...(closedVault ? { vault: closedVault } : {}),
+            ...(apiKeys.vaultOnly
+              ? {
+                  next: "Vault-only keys have no file path. Use an approved provider or connector. Shell commands cannot read these keys.",
+                }
+              : {}),
+          }),
+        ),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Unable to list the saved API keys of an agent", { error: apiKeyFailureLog(failure) });
@@ -1925,7 +1936,7 @@ export class OpenBotToolRouter {
       const { name } = parsed.data;
       return yield* apiKeys.remove(agentId, name).pipe(
         Effect.map((removed) => {
-          const inVault = this.#vaultItems?.apiKeys(agentId).some((key) => key.name === name) === true;
+          const inVault = this.#vaultItems?.apiKeyMetadata(agentId).some((key) => key.name === name) === true;
           if (removed)
             return openBotToolResult({
               status: "removed",
@@ -1956,13 +1967,14 @@ export class OpenBotToolRouter {
         return openBotToolResult({
           status: "already_saved",
           ...vaultKey,
-          next: `This external chat cannot show the form, so nobody entered a key and nothing changed. The path has the ${parsed.data.name} that was saved before. When it must change, tell the user to ask you for the form in your OpenBot chat, or to change the key in Server settings > Vault.`,
+          next: `This external chat cannot show the form. The saved ${parsed.data.name} did not change. To change it, ask the user to open the form in OpenBot or change the key in Server settings > Vault.`,
         });
       return openBotToolFailure(
         "request_api_key does not work in an external chat. Ask the user to give you the key in OpenBot.",
       );
     }
     const vault = this.#vaultItems?.ready() === true;
+    if (apiKeys.vaultOnly && !vault) return openBotToolFailure(vaultClosedText(this.#vaultItems?.status()));
     const spec = apiKeyFormSpec({ ...parsed.data, vault });
     if (!spec) return openBotToolFailure("OpenBot could not show this form. Use a shorter title and retry.");
     this.#attention.surfaceUiBlock(client, request, {
@@ -2259,7 +2271,9 @@ export class OpenBotToolRouter {
     const vault = this.#vaultItems;
     if (!vault?.ready()) return openBotToolFailure(vaultClosedText(vault?.status()));
     const agentName = this.#store.list().find((candidate) => candidate.id === agentId)?.name;
-    const saved = yield* Effect.result(vault.saveApiKey({ name, key, notes }, { id: agentId, name: agentName }, false));
+    const saved = yield* Effect.result(
+      vault.saveApiKey({ name, key, notes }, { id: agentId, name: agentName }, apiKeys.vaultOnly),
+    );
     if (Result.isFailure(saved)) {
       const { cause } = saved.failure;
       logger.warn("Unable to save an API key in the Vault for an agent", { error: toLogValue(cause) });
@@ -2275,7 +2289,7 @@ export class OpenBotToolRouter {
         name: saved.success.name,
       }),
     );
-    const removed = yield* Effect.result(apiKeys.remove(agentId, name));
+    const removed = apiKeys.vaultOnly ? Result.succeed(false) : yield* Effect.result(apiKeys.remove(agentId, name));
     if (Result.isFailure(removed)) {
       logger.warn("Unable to delete an agent's own API key after a Vault save", {
         error: toLogValue(removed.failure.cause),
@@ -2290,11 +2304,12 @@ export class OpenBotToolRouter {
     const apps = (this.#mcpServers?.list() ?? [])
       .filter((config) => config.transport === "stdio" && config.env.some((pair) => pair.key === name))
       .map((config) => config.name);
-    if (apps.length === 0) return openBotToolResult({ status, name, path });
+    const savedReference = apiKeys.vaultOnly ? { access: "vault-only" } : { path };
+    if (apps.length === 0) return openBotToolResult({ status, name, ...savedReference });
     return openBotToolResult({
       status,
       name,
-      path,
+      ...savedReference,
       apps,
       next: `The MCP app ${apps.join(", ")} does not read the Vault: it keeps its own ${name}, and this save does not change it. Do not say that the app is fixed. Tell the user to change the key in the app: for a Marketplace app, open Marketplace, open the app, and click Change key; for a server that the user added, open Marketplace, Apps, open the server, click Edit, and change ${name} in its environment variables. A member who cannot change it asks the server owner.`,
     });

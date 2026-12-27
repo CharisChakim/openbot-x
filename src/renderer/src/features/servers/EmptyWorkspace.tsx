@@ -1,13 +1,28 @@
-import { Button, ChevronRight, Cloud, Heading, History, Link2, Monitor, ServerPlushLogo, Settings } from "@openbot/ui";
+import {
+  Button,
+  ChevronRight,
+  Cloud,
+  Dialog,
+  Heading,
+  History,
+  Link2,
+  Monitor,
+  Server,
+  ServerPlushLogo,
+  Settings,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { Show } from "solid-js";
 
-interface EmptyWorkspaceProps {
+interface ServerChoicesProps {
   onCreate: () => void;
   onJoin: () => void;
   hostedAvailable: boolean;
   onHosted: () => void;
+}
+
+interface EmptyWorkspaceProps extends ServerChoicesProps {
   onSettings: () => void;
   recovery?: JSX.Element;
 }
@@ -19,6 +34,55 @@ function ServerChoice(props: { icon: JSX.Element; label: string; onClick: () => 
       <span>{props.label}</span>
       <ChevronRight class="workspace-server-chevron" aria-hidden="true" />
     </Button>
+  );
+}
+
+function ServerChoices(props: ServerChoicesProps & { onInstall?: () => void }) {
+  const { t } = useText();
+  return (
+    <div class="workspace-server-choices">
+      <ServerChoice
+        icon={<Monitor aria-hidden="true" />}
+        label={t("server.local.createTitle")}
+        onClick={props.onCreate}
+      />
+      <ServerChoice icon={<Link2 aria-hidden="true" />} label={t("server.join.title")} onClick={props.onJoin} />
+      <Show when={props.onInstall}>
+        {(install) => (
+          <ServerChoice icon={<Server aria-hidden="true" />} label={t("server.install.title")} onClick={install()} />
+        )}
+      </Show>
+      <Show when={props.hostedAvailable}>
+        <ServerChoice
+          icon={<Cloud aria-hidden="true" />}
+          label={t("settings.tab.hostedServers.title")}
+          onClick={props.onHosted}
+        />
+      </Show>
+    </div>
+  );
+}
+
+export function ServerAddChoices(props: ServerChoicesProps & { onInstall: () => void; onClose: () => void }) {
+  const { t } = useText();
+  return (
+    <Dialog.Root
+      open={true}
+      onOpenChange={(open) => {
+        if (!open) props.onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay>
+          <Dialog.Content class="create-local-server-dialog" as="section">
+            <header class="create-local-server-header">
+              <Dialog.Title class="create-local-server-title">{t("server.rail.add")}</Dialog.Title>
+            </header>
+            <ServerChoices {...props} />
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -45,21 +109,7 @@ export function EmptyWorkspace(props: EmptyWorkspaceProps) {
         <Heading as="h1" size="lg" class="workspace-server-title">
           {t("server.rail.add")}
         </Heading>
-        <div class="workspace-server-choices">
-          <ServerChoice
-            icon={<Monitor aria-hidden="true" />}
-            label={t("server.local.createTitle")}
-            onClick={props.onCreate}
-          />
-          <ServerChoice icon={<Link2 aria-hidden="true" />} label={t("server.join.title")} onClick={props.onJoin} />
-          <Show when={props.hostedAvailable}>
-            <ServerChoice
-              icon={<Cloud aria-hidden="true" />}
-              label={t("settings.tab.hostedServers.title")}
-              onClick={props.onHosted}
-            />
-          </Show>
-        </div>
+        <ServerChoices {...props} />
         <div class="workspace-server-utilities">
           {props.recovery}
           <Button variant="ghost" size="sm" onClick={props.onSettings}>

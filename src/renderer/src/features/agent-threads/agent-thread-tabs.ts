@@ -34,8 +34,13 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
   const { serverId, activeAgentId, tasks } = options;
   const scopeIsCurrent = createScopeGuard();
   const ownServerId = untrack(serverId);
-  const [tabsByServer, setTabsByServer] = createSignal<ThreadTabsByServer>(readThreadTabs());
-  const [drafts, setDrafts] = createSignal<ReadonlySet<string>>(new Set());
+  const stored = readThreadTabs();
+  const [tabsByServer, setTabsByServer] = createSignal<ThreadTabsByServer>(stored);
+  const [drafts, setDrafts] = createSignal<ReadonlySet<string>>(
+    new Set(
+      Object.entries(stored[ownServerId] ?? {}).flatMap(([id, tabs]) => (tabs.active === DRAFT_THREAD_ID ? [id] : [])),
+    ),
+  );
   const [draftModels, setDraftModels] = createSignal<Readonly<Record<string, ThreadModelChoice>>>({});
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
   const [reopening, setReopening] = createSignal<ReadonlyMap<string, string>>(new Map());

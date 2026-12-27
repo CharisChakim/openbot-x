@@ -30,8 +30,12 @@ export interface SecretStorageCipher {
   decrypt: (value: Buffer) => string;
 }
 
+export interface SecretStorageCipherOptions {
+  requireSystemKeyring?: boolean;
+}
+
 export interface SecretStorage {
-  cipher: (unavailableMessage: () => string) => SecretStorageCipher;
+  cipher: (unavailableMessage: () => string, options?: SecretStorageCipherOptions) => SecretStorageCipher;
   madeKeyFile: () => boolean;
 }
 
@@ -140,7 +144,7 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
     return Buffer.concat([KEY_FILE_FORMAT, iv, cipher.getAuthTag(), encrypted]);
   };
 
-  const decrypt = (value: Buffer): string => {
+  const decrypt = (value: Buffer, allowFallbackCreation = true): string => {
     if (keyFileFallback && value.subarray(0, KEY_FILE_FORMAT.length).equals(KEY_FILE_FORMAT)) {
       const fileKey = readKey();
       if (!fileKey) throw new Error("The secret storage key file is missing.");
@@ -152,7 +156,7 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
     try {
       return safeStorage.decryptString(value);
     } catch (error) {
-      if (linux && app.isReady()) {
+      if (allowFallbackCreation && linux && app.isReady()) {
         try {
           createKey("decrypt");
         } catch (keyError) {
@@ -165,12 +169,25 @@ export function createSecretStorage(options: { keyPath: string; platform?: NodeJ
     }
   };
 
+  const systemKeyringAvailable = () =>
+    safeStorage.isEncryptionAvailable() && (!linux || safeStorage.getSelectedStorageBackend() !== "basic_text");
   return {
-    cipher: (unavailableMessage) => ({
-      canPersist,
-      encrypt: (value) => encrypt(value, unavailableMessage),
-      decrypt,
-    }),
+    cipher: (unavailableMessage, cipherOptions) =>
+      cipherOptions?.requireSystemKeyring
+        ? {
+            canPersist: systemKeyringAvailable,
+            encrypt: (value) => {
+              if (!systemKeyringAvailable()) throw new Error(unavailableMessage());
+              return safeStorage.encryptString(value);
+            },
+
+            decrypt: (value) => decrypt(value, false),
+          }
+        : {
+            canPersist,
+            encrypt: (value) => encrypt(value, unavailableMessage),
+            decrypt,
+          },
     madeKeyFile: () => madeKeyFile,
   };
 }

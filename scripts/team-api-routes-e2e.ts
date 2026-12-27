@@ -350,10 +350,12 @@ import {
   BROWSER_PERMISSIONS_CAPABILITY,
   BROWSER_PERMISSIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-permissions-v1";
+import { type BrowserSiteLogins, withBrowserSiteLogin } from "@openbot/contracts/ipc";
 import {
   BROWSER_PROFILES_CAPABILITY,
   BROWSER_PROFILES_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import { BROWSER_SITE_LOGINS_CAPABILITY, BROWSER_SITE_LOGINS_ROUTES } from "@openbot/contracts/team-protocol/browser-site-logins-v1";
 import {
   BROWSER_SECRET_VAULT_CAPABILITY,
   BROWSER_SECRET_VAULT_ROUTES,
@@ -4562,6 +4564,7 @@ try {
     left.kind === "profile" && right.kind === "profile"
       ? left.profileId === right.profileId
       : left.kind === "agent" && right.kind === "agent" && left.key === right.key;
+  let siteLogins: BrowserSiteLogins = { sites: [] };
   const browserProfiles = createBrowserProfileService({
     store: new BrowserProfileStore(database),
     proxies: new BrowserProxyStore(database),
@@ -4582,6 +4585,12 @@ try {
         }),
     },
     browser: {
+      listSiteLogins: () => siteLogins,
+      setSiteLogin: (input) =>
+        Effect.sync(() => {
+          siteLogins = withBrowserSiteLogin(siteLogins, input);
+          return undefined;
+        }),
       tabIdsInSession: (tabSession) =>
         profileTabs.filter((tab) => inSession(tab.tabSession, tabSession)).map((tab) => tab.tabId),
       listTabSessions: () => profileTabs.map((tab) => ({ ...tab })),
@@ -16976,6 +16985,32 @@ try {
         errorIs(memberAssign, 403, sourceText("error.team.adminRequired")) &&
         callsOf("updateAgentBrowserProfile").length === 0,
       [summary(memberList), summary(memberCreate), summary(memberAssign)],
+    );
+    const siteAccess = (token: string, path: string, json: Json = {}) =>
+      call("POST", path, { token, json, capabilities: [...profileCapabilities, BROWSER_SITE_LOGINS_CAPABILITY] });
+    const change = { origin: "https://example.org", agentId: "agent-ada", allowed: true };
+    const denied = await siteAccess(bobToken, BROWSER_SITE_LOGINS_ROUTES.set, change);
+    const unsupportedSignIn = await admin(BROWSER_SITE_LOGINS_ROUTES.set, change);
+    const invalidOrigin = await siteAccess(adaToken, BROWSER_SITE_LOGINS_ROUTES.set, {
+      ...change,
+      origin: "https://example.org/path",
+    });
+    const granted = await siteAccess(adaToken, BROWSER_SITE_LOGINS_ROUTES.set, change);
+    const afterGrant = await siteAccess(adaToken, BROWSER_SITE_LOGINS_ROUTES.list);
+    const revoked = await siteAccess(adaToken, BROWSER_SITE_LOGINS_ROUTES.set, { ...change, allowed: false });
+    const afterRevoke = await siteAccess(adaToken, BROWSER_SITE_LOGINS_ROUTES.list);
+    check(
+      "only an admin with site sign-in support can grant and revoke access for a single origin",
+      denied.status === 403 &&
+        unsupportedSignIn.status === 400 &&
+        invalidOrigin.status === 400 &&
+        granted.status === 200 &&
+        revoked.status === 200 &&
+        isDeepStrictEqual(afterGrant.body, { sites: [{ origin: change.origin, agentIds: [change.agentId] }] }) &&
+        isDeepStrictEqual(afterRevoke.body, { sites: [{ origin: change.origin, agentIds: [] }] }),
+      [denied, unsupportedSignIn, invalidOrigin, granted, afterGrant, revoked, afterRevoke].map((response) =>
+        summary(response),
+      ),
     );
     const empty = await admin(BROWSER_PROFILES_ROUTES.list);
     check(

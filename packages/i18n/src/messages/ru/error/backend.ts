@@ -64,6 +64,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Этот сайт запрашивает собственное имя пользователя и пароль. OpenBot не может отправить такой вход с этого компьютера.",
   "error.backend.browserStopUnsupported": "Этот удалённый хост не может остановить загрузку страницы.",
+  "error.backend.browserSiteLoginDenied":
+    "Откройте сайт в новой вкладке для агента с доступом без прокси профиля. Проверьте раздел «Вход на сайты» в профилях браузера.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot не может прочитать или сохранить правила входа. При ошибке чтения доступ к браузеру блокируется.",
   "error.backend.browserSiteDataUnsupported": "Этот удалённый хост не может очистить данные сайта.",
   "error.backend.browserSiteDataUnavailable": "На этой вкладке нет сайта, поэтому очищать нечего.",
   "error.backend.browserSiteDataMoved":

@@ -269,4 +269,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "ターミナル",
   "conversation.terminal.exited": "シェルがコード {code} で終了しました。",
   "conversation.terminal.restart": "再起動",
+  "conversation.threads.history": "チャット履歴",
+  "conversation.threads.historySearch": "チャットの話題を検索",
+  "conversation.threads.historyEmpty": "チャットはまだありません",
+  "conversation.threads.view.greeting": "次は何について話しましょうか？",
 } as const satisfies PartialTranslation<typeof source>;

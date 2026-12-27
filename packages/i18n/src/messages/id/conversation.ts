@@ -270,4 +270,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "Shell berhenti dengan kode {code}.",
   "conversation.terminal.restart": "Mulai ulang",
+  "conversation.threads.history": "Riwayat obrolan",
+  "conversation.threads.historySearch": "Cari topik obrolan",
+  "conversation.threads.historyEmpty": "Belum ada obrolan",
+  "conversation.threads.view.greeting": "Apa yang ingin Anda bicarakan?",
 } as const satisfies PartialTranslation<typeof source>;

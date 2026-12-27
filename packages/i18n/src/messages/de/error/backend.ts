@@ -67,6 +67,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Diese Website fragt nach ihrem eigenen Benutzernamen und Passwort. OpenBot kann diese Art der Anmeldung nicht von diesem Computer senden.",
   "error.backend.browserStopUnsupported": "Dieser entfernte Host kann das Laden einer Seite nicht stoppen.",
+  "error.backend.browserSiteLoginDenied":
+    "Öffne diese Website für einen zugelassenen Agenten in einem neuen Tab ohne Profilproxy. Prüfe die Website-Anmeldungen in den Browserprofilen.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot kann die Anmelderegeln nicht lesen oder speichern. Bei einem Lesefehler ist der Browserzugriff gesperrt.",
   "error.backend.browserSiteDataUnsupported": "Dieser entfernte Host kann keine Websitedaten löschen.",
   "error.backend.browserSiteDataUnavailable":
     "Dieser Tab zeigt keine Website, daher gibt es keine Websitedaten zum Löschen.",

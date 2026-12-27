@@ -35,7 +35,7 @@
   stroke: var(--app-logo-eye);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 9.5px;
+  stroke-width: var(--app-logo-stroke, 9.5px);
   pointer-events: none;
   transform-box: view-box;
 }
@@ -85,6 +85,26 @@
 
 .app-logo[data-easter-egg="party"] .app-logo-eye-right {
   animation: app-logo-party-right 1.2s cubic-bezier(0.77, 0, 0.175, 1) both;
+}
+
+.app-logo[data-brand="x"][data-easter-egg="party"] .app-logo-background {
+  animation-name: app-logo-x-party-colors;
+}
+
+@keyframes app-logo-x-party-colors {
+  0%,
+  100% {
+    fill: var(--app-logo-background);
+  }
+  26% {
+    fill: #1c6ba1;
+  }
+  56% {
+    fill: #188aca;
+  }
+  75% {
+    fill: #2078a8;
+  }
 }
 
 @keyframes app-logo-blink {

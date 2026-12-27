@@ -215,6 +215,7 @@ export function AppAccessGate() {
                             state={
                               setup.setupState() ?? { completed: false, preferredProvider: null, preferredModel: null }
                             }
+                            telemetryDisabled={platform.appInfo()?.telemetryDisabled}
                             onAnalyticsChoice={(enabled, chosen) =>
                               settings.updateGeneralSettings(
                                 { ...settings.generalSettings(), productAnalytics: enabled },

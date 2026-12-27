@@ -1,0 +1,14 @@
+extends: ./electron-builder.yml
+appId: app.openbot.desktop.x
+productName: OpenBot X
+extraMetadata:
+  name: openbot-x
+  productName: OpenBot X
+  version: 0.96.5-x.1
+win:
+  icon: build/openbot-x/icon.ico
+protocols: []
+publish: null
+afterPack: ./scripts/after-pack-openbot-x.cjs
+directories:
+  output: .openbot-build/openbot-x-windows

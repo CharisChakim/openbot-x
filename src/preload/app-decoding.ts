@@ -199,6 +199,11 @@ import { decodeOwnerTransfer, type OwnerTransfer } from "@openbot/contracts/owne
 import { isPluginSlug } from "@openbot/contracts/plugin-links";
 import { parseReferralState, type ReferralState } from "@openbot/contracts/referral";
 import {
+  isValidSemver,
+  type OfficialReleaseNotes,
+  parseOfficialReleaseNotes,
+} from "@openbot/contracts/release-version";
+import {
   type DynamicRecord,
   isBoolean,
   isDynamicRecord,
@@ -214,6 +219,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
   const {
     platform,
     variant,
+    telemetryDisabled,
     analyticsCaptureUrl,
     analyticsInstallId,
     telemetryOff,
@@ -225,6 +231,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
   } = info;
   if (!isOneOf(["darwin", "win32", "linux"] as const, platform)) throw new Error("Invalid platform.");
   if (!isOneOf(["production", "dev", "preview"] as const, variant)) throw new Error("Invalid variant.");
+  if (telemetryDisabled !== undefined && !isBoolean(telemetryDisabled)) throw new Error("Invalid telemetry flag.");
   if (analyticsCaptureUrl !== undefined && !isString(analyticsCaptureUrl))
     throw new Error("Invalid analytics capture URL.");
   if (analyticsInstallId !== undefined && !isString(analyticsInstallId))
@@ -246,6 +253,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     version: requiredString(info, "version"),
     platform,
     variant,
+    ...(telemetryDisabled === undefined ? {} : { telemetryDisabled }),
     ...(analyticsCaptureUrl === undefined ? {} : { analyticsCaptureUrl }),
     ...(analyticsInstallId === undefined ? {} : { analyticsInstallId }),
     ...(telemetryOff === undefined ? {} : { telemetryOff }),
@@ -592,6 +600,15 @@ export function decodeAccountSessions(value: unknown): AccountSession[] {
       ...(revocable === undefined ? {} : { revocable }),
     };
   });
+}
+
+export function decodeOfficialReleaseVersion(value: unknown): string | null {
+  if (value === null || (isString(value) && value.length <= 64 && isValidSemver(value))) return value;
+  throw new Error("Invalid official release version.");
+}
+
+export function decodeOfficialReleaseNotes(value: unknown): OfficialReleaseNotes | null {
+  return value === null ? null : parseOfficialReleaseNotes(value);
 }
 
 export function decodeUpdateStatus(value: unknown): UpdateStatus {

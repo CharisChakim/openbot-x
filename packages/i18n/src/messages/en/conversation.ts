@@ -268,4 +268,8 @@ export const messages = defineMessages("conversation", {
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "The shell stopped with code {code}.",
   "conversation.terminal.restart": "Restart",
+  "conversation.threads.history": "Chat history",
+  "conversation.threads.historySearch": "Search chat topics",
+  "conversation.threads.historyEmpty": "No chats yet",
+  "conversation.threads.view.greeting": "What should we talk about next?",
 });

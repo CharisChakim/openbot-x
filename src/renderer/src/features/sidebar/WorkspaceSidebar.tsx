@@ -392,7 +392,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean; primaryAgent?:
                 onInstallServer: serverActions.addMenuInstallServer(),
                 addCreatesServer: serverActions.addCreatesServer(),
                 hiddenServers: serverActions.hiddenServers(),
-                credits: windowPage.creditsMenu(),
+                credits: windowPage.creditsShown() ? windowPage.creditsMenu() : undefined,
                 wrapped: wrapped.entry(),
                 ...serverActions.callbacks,
               }

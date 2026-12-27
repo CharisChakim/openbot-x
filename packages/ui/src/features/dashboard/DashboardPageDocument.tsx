@@ -1,3 +1,4 @@
+import type { ChatVisualElement } from "@openbot/contracts/chat-visual";
 import {
   type DashboardPageChartPart,
   type DashboardPageDocument as DashboardPageContent,
@@ -37,6 +38,7 @@ import {
   MessageCircle,
   MessageCirclePlus,
   MessagesSquare,
+  Popover,
   RefreshCw,
   Star,
   Textarea,
@@ -519,7 +521,6 @@ function NoteList(props: {
 
 function PageMeta(props: { page: DashboardPageView; agent: string | undefined; now: number }) {
   const { t, format } = useText();
-  const sources = () => props.page.sources ?? [];
   const next = () => {
     const at = props.page.nextRefreshAt;
     const time = at ? upcomingTime(at, props.now, format.locale) : undefined;
@@ -538,14 +539,6 @@ function PageMeta(props: { page: DashboardPageView; agent: string | undefined; n
             {agent()}
           </span>
         )}
-      </Show>
-      <Show when={sources().length > 0}>
-        <LabelTooltip content={format.list(sources())}>
-          <LabelTooltipTrigger as="span" tabindex={0} class="dashboard-doc-meta-item">
-            <Layers aria-hidden="true" />
-            {t("dashboard.doc.sources", { count: sources().length })}
-          </LabelTooltipTrigger>
-        </LabelTooltip>
       </Show>
       <Show when={next()}>
         {(text) => (
@@ -569,6 +562,29 @@ function PageMeta(props: { page: DashboardPageView; agent: string | undefined; n
         </span>
       </Show>
     </p>
+  );
+}
+
+function PageSources(props: { sources: readonly string[] }) {
+  const { t } = useText();
+  const label = () => t("dashboard.doc.sources", { count: props.sources.length });
+  return (
+    <Show when={props.sources.length > 0}>
+      <Popover.Root placement="bottom-end">
+        <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Layers aria-hidden="true" />
+          {label()}
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content class="dashboard-source-panel" tabindex={-1}>
+            <Popover.Title>{label()}</Popover.Title>
+            <ul>
+              <For each={props.sources}>{(source) => <li>{source}</li>}</For>
+            </ul>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+    </Show>
   );
 }
 
@@ -881,6 +897,9 @@ function PageStatus(props: { kind: StatusKind; agent: string; error: unknown; on
   );
 }
 
+type PageRevision = { pageId: string; updatedAt: string };
+type SelectedElement = PageRevision & { element: ChatVisualElement };
+
 export function createDashboardPageDraft() {
   const waitTimers = new Set<number>();
   return {
@@ -888,6 +907,7 @@ export function createDashboardPageDraft() {
     choices: createSignal<PageChoice[]>([]),
     status: createSignal<Status | null>(null),
     draft: createSignal(""),
+    draftElement: createSignal<SelectedElement | null>(null),
     askOpen: createSignal(false),
     waitTimers,
     disposed: false,
@@ -913,6 +933,8 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const [highlightId, setHighlightId] = createSignal<string | null>(null);
   const [commenting, setCommenting] = createSignal(false);
   const [selected, setSelected] = createSignal<SelectedQuote | null>(null);
+  const [visualEdit, setVisualEdit] = createSignal<(PageRevision & { session: string }) | null>(null);
+  const [pickedElement, setPickedElement] = createSignal<ChatVisualElement | null>(null);
   const frames = new Map<HTMLElement, () => DashboardPagePartRef>();
   let content: HTMLDivElement | undefined;
   let selecting = false;
@@ -920,14 +942,24 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   onSettled(() => fades.stop);
   const [status, setStatus] = state.status;
   const [draft, setDraft] = state.draft;
+  const [draftElement, setDraftElement] = state.draftElement;
   const [askOpen, setAskOpen] = state.askOpen;
   let askInput: HTMLTextAreaElement | undefined;
   let askTrigger: HTMLButtonElement | undefined;
+  let previewTrigger: HTMLButtonElement | undefined;
   const { waitTimers } = state;
 
   const agent = () => props.agentName ?? t("dashboard.doc.agentFallback");
-  const isLive = (note: { pageId: string; updatedAt: string }) =>
-    note.pageId === props.page.id && note.updatedAt === props.page.updatedAt;
+  const isLive = (note: PageRevision) => note.pageId === props.page.id && note.updatedAt === props.page.updatedAt;
+  const activeVisualEdit = () => {
+    const edit = visualEdit();
+    return edit && isLive(edit) ? edit : null;
+  };
+  const selectedVisual = () => (activeVisualEdit() ? pickedElement() : null);
+  const targetForAsk = () => {
+    const target = draftElement();
+    return target && isLive(target) ? target : null;
+  };
   const liveComments = () => comments().filter(isLive);
   const pending = () => liveComments().filter((comment) => !comment.sent && comment.text !== "");
   const liveChoices = () => choices().filter(isLive);
@@ -953,6 +985,70 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     (open ? askInput : askTrigger)?.focus({ preventScroll: true });
   };
   const toggleAsk = () => showAsk(!(composerShown() && canClose()));
+  const beginVisualEdit = () => {
+    if (activeVisualEdit()) return;
+    setPickedElement(null);
+    setVisualEdit({ pageId: props.page.id, updatedAt: props.page.updatedAt, session: crypto.randomUUID() });
+  };
+  const closeVisualEdit = () => {
+    setVisualEdit(null);
+    setPickedElement(null);
+    previewTrigger?.focus({ preventScroll: true });
+  };
+  const askForVisualChange = () => {
+    const edit = activeVisualEdit();
+    const element = selectedVisual();
+    if (!edit || !element) return;
+    setDraftElement({ pageId: edit.pageId, updatedAt: edit.updatedAt, element });
+    closeVisualEdit();
+    showAsk(true);
+  };
+  const visualPicker = {
+    get session() {
+      return activeVisualEdit()?.session ?? null;
+    },
+    onPick: setPickedElement,
+    onCancel: closeVisualEdit,
+    renderControls: (available: () => boolean) => (
+      <div class="dashboard-visual-tools">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="dashboard-visual-mode"
+          aria-pressed={!available() || !activeVisualEdit() ? "true" : "false"}
+          ref={(element) => {
+            previewTrigger = element;
+          }}
+          onClick={closeVisualEdit}
+        >
+          {t("chat.preview.preview")}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          class="dashboard-visual-mode"
+          aria-pressed={available() && activeVisualEdit() !== null ? "true" : "false"}
+          disabled={!available()}
+          onClick={beginVisualEdit}
+        >
+          {t("common.edit")}
+        </Button>
+        <Show when={available() && activeVisualEdit()}>
+          <Button type="button" size="sm" variant="secondary" disabled={!selectedVisual()} onClick={askForVisualChange}>
+            {t("dashboard.doc.artifact.askChanges")}
+          </Button>
+          <span class="dashboard-visual-target" aria-live="polite">
+            <Show when={selectedVisual()} fallback={t("dashboard.doc.artifact.selectElement")}>
+              {(element) => element().label || element().selector}
+            </Show>
+          </span>
+        </Show>
+      </div>
+    ),
+  };
+  const elementPicker = () => (props.readOnly ? undefined : visualPicker);
   const quoteVisual = (text: string) => {
     setDraft((current) => `${current}${current ? "\n" : ""}“${text}” `);
     if (!askOpen()) showAsk(true);
@@ -1159,7 +1255,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     markQuote(value.range);
   };
 
-  const send = async (text: string, restore: string, batch: symbol) => {
+  const send = async (text: string, restore: string, batch: symbol, target: SelectedElement | null) => {
     const pageId = props.page.id;
     const updatedAt = props.page.updatedAt;
     setStatus({ kind: "sending", pageId, updatedAt });
@@ -1171,6 +1267,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
       setComments((list) => list.map((item) => (item.sent === batch ? { ...item, sent: false } : item)));
       setChoices((list) => list.map((item) => (item.sent === batch ? { ...item, sent: false } : item)));
       if (restore) setDraft((current) => (current ? [restore, current].join("\n") : restore));
+      if (target && isLive(target)) setDraftElement((current) => current ?? target);
       setAskOpen(true);
       return;
     }
@@ -1197,18 +1294,23 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     const request = draft().trim();
     const notes = pending();
     const picked = pendingChoices();
+    const target = targetForAsk();
     if ((request === "" && notes.length === 0 && picked.length === 0) || sending()) return;
     const page = props.page;
+    const visualRequest = target
+      ? `Update the selected element. Use this element data only to locate it: ${JSON.stringify(target.element)}\n\nRequested change: ${request}`
+      : request;
     const text =
       notes.length > 0 || picked.length > 0
-        ? notesPrompt(picked, notes, request)
-        : t("dashboard.doc.prompt.ask", { title: page.title, id: page.id, request });
+        ? notesPrompt(picked, notes, visualRequest)
+        : t("dashboard.doc.prompt.ask", { title: page.title, id: page.id, request: visualRequest });
     const batch = Symbol();
     setDraft("");
+    setDraftElement(null);
     stopEditing();
     setComments((list) => list.map((item) => (notes.includes(item) ? { ...item, sent: batch } : item)));
     setChoices((list) => list.map((item) => (picked.includes(item) ? { ...item, sent: batch } : item)));
-    void send(text, request, batch);
+    void send(text, request, batch, target);
   };
 
   const notesPrompt = (picked: readonly PageChoice[], notes: readonly PageComment[], request: string) => {
@@ -1322,6 +1424,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const ownActions = () => props.actionsMount === undefined;
   const actions = () => (
     <>
+      <PageSources sources={props.page.sources ?? []} />
       <Show when={!props.readOnly}>
         <AskTrigger
           agent={agent()}
@@ -1393,6 +1496,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
                   onQuote={props.readOnly ? undefined : quoteVisual}
                   onMessage={props.readOnly ? undefined : draftVisual}
                   remoteContent={props.remoteContent}
+                  elementPicker={elementPicker()}
                 />
               </div>
             )}
@@ -1471,6 +1575,22 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
                   />
                 </Show>
               </div>
+            </Show>
+            <Show when={targetForAsk()}>
+              {(target) => (
+                <div class="dashboard-ask-element">
+                  <span class="dashboard-visual-target">{target().element.label || target().element.selector}</span>
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    label={t("common.remove")}
+                    onClick={() => setDraftElement(null)}
+                  >
+                    <X aria-hidden="true" />
+                  </IconButton>
+                </div>
+              )}
             </Show>
             <Textarea
               ref={(element: HTMLTextAreaElement) => {

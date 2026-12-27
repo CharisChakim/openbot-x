@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type BrowserBounds, type BrowserEnvironment, isBrowserProfileId } from "@openbot/contracts/ipc";
+import {
+  type BrowserBounds,
+  type BrowserEnvironment,
+  browserLoginOrigin,
+  isBrowserProfileId,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { legacyAgentId } from "@openbot/contracts/validation";
 import { Effect } from "effect";
@@ -16,30 +21,37 @@ export interface StoredBrowserTab {
   environment?: BrowserEnvironment;
   agentSession?: string;
   profile?: string;
+  siteLogin?: string;
   sharedThreadIds?: string[];
   openedBy?: "person";
   kept?: true;
 }
 
-export type BrowserTabSession = { kind: "agent"; key: string } | { kind: "profile"; profileId: string };
+export type BrowserTabSession =
+  | { kind: "agent"; key: string }
+  | { kind: "profile"; profileId: string }
+  | { kind: "site"; origin: string };
 
 export function browserTabPartition(tabSession: BrowserTabSession): string {
+  if (tabSession.kind === "site") return `openbot-browser-site-${agentBrowserSessionKey(tabSession.origin)}`;
   return tabSession.kind === "agent"
     ? `openbot-browser-agent-${tabSession.key}`
     : `openbot-browser-profile-${tabSession.profileId}`;
 }
 
 export function storedTabSession(
-  tab: Pick<StoredBrowserTab, "agentSession" | "profile">,
+  tab: Pick<StoredBrowserTab, "agentSession" | "profile" | "siteLogin">,
 ): BrowserTabSession | undefined {
+  if (tab.siteLogin !== undefined) return { kind: "site", origin: tab.siteLogin };
   if (tab.profile !== undefined) return { kind: "profile", profileId: tab.profile };
   return tab.agentSession === undefined ? undefined : { kind: "agent", key: tab.agentSession };
 }
 
 export function storedSessionFields(
   tabSession: BrowserTabSession | undefined,
-): Pick<StoredBrowserTab, "agentSession" | "profile"> {
+): Pick<StoredBrowserTab, "agentSession" | "profile" | "siteLogin"> {
   if (!tabSession) return {};
+  if (tabSession.kind === "site") return { siteLogin: tabSession.origin };
   if (tabSession.kind === "agent") return { agentSession: tabSession.key };
   return {
     agentSession: agentBrowserSessionKey(`browser-profile:${tabSession.profileId}`),
@@ -167,6 +179,11 @@ function storedBrowserTab(value: unknown): StoredBrowserTab | null {
   }
   if (!isPersistableBrowserUrl(value.url)) return null;
   if (value.agentSession !== undefined && !isAgentBrowserSessionKey(value.agentSession)) return null;
+  if (
+    value.siteLogin !== undefined &&
+    (!isString(value.siteLogin) || browserLoginOrigin(value.siteLogin) !== value.siteLogin)
+  )
+    return null;
   if (value.profile !== undefined && !isBrowserProfileId(value.profile)) return null;
   const environment = browserEnvironment(value.environment);
   const sharedThreadIds = storedSharedThreadIds(value.sharedThreadIds);
@@ -177,6 +194,7 @@ function storedBrowserTab(value: unknown): StoredBrowserTab | null {
     ownerAgentId,
     ...(environment === null ? {} : { environment }),
     ...(value.agentSession === undefined ? {} : { agentSession: value.agentSession }),
+    ...(value.siteLogin === undefined ? {} : { siteLogin: value.siteLogin }),
     ...(value.profile === undefined ? {} : { profile: value.profile }),
     ...(sharedThreadIds.length === 0 ? {} : { sharedThreadIds }),
     ...(value.openedBy === "person" ? { openedBy: "person" as const } : {}),

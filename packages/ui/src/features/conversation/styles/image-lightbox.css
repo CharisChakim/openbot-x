@@ -11,6 +11,13 @@
   position: absolute;
 }
 
+.image-gallery-preview {
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  z-index: 1;
+}
+
 .picture-menu-trigger {
   display: contents;
 }

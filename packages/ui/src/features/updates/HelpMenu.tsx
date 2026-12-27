@@ -13,6 +13,7 @@ export interface HelpMenuNews {
 }
 
 export interface HelpMenuProps {
+  showCredits?: boolean;
   news: readonly HelpMenuNews[];
   triggerClass?: string;
   onOpen?: () => void;
@@ -83,10 +84,12 @@ export function HelpMenu(props: HelpMenuProps) {
               <BookOpen class="agent-context-icon size-4" aria-hidden="true" />
               <span>{t("app.help.guides")}</span>
             </DropdownMenu.Item>
-            <DropdownMenu.Item onSelect={explain}>
-              <CreditIcon class="agent-context-icon size-4" />
-              <span>{t("billing.credits.explainer.title")}</span>
-            </DropdownMenu.Item>
+            <Show when={props.showCredits !== false}>
+              <DropdownMenu.Item onSelect={explain}>
+                <CreditIcon class="agent-context-icon size-4" />
+                <span>{t("billing.credits.explainer.title")}</span>
+              </DropdownMenu.Item>
+            </Show>
             <DropdownMenu.Item onSelect={() => props.onOpenDiscord()}>
               <DiscordMark class="agent-context-icon size-4" />
               <span>{t("app.help.discord")}</span>

@@ -2,7 +2,6 @@ import { rewriteAttachmentReferences } from "@openbot/contracts/attachment-refer
 import { type DraftAttachment, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
 import { untrack } from "solid-js";
-import { composerDraftKey } from "./conversation-keys";
 import type { ComposerDraft, ConversationTarget } from "./conversation-types";
 import type { AttachmentUploadStore } from "./stores/attachment-upload-store";
 
@@ -22,12 +21,13 @@ export function restoredAttachmentKeys(drafts: Record<string, ComposerDraft> | u
 
 export async function checkRestoredAttachments(input: {
   target: ConversationTarget;
+  draftKey: string;
   pendingKeys: Set<string>;
   drafts: () => Record<string, ComposerDraft>;
   setDrafts: (update: (current: Record<string, ComposerDraft>) => Record<string, ComposerDraft>) => void;
   uploads: AttachmentUploadStore;
 }): Promise<void> {
-  const key = composerDraftKey(input.target);
+  const key = input.draftKey;
   if (!input.pendingKeys.delete(key)) return;
   const attachments = untrack(() => input.drafts()[key]?.attachments ?? []);
   const found = await Promise.all(attachments.map((attachment) => hostHasAttachment(attachment, input.target)));
@@ -49,7 +49,7 @@ export async function checkRestoredAttachments(input: {
   const error = currentText().t("composer.attachment.missing");
   for (const attachment of missing) {
     const requestId = `${MISSING_ATTACHMENT_PREFIX}${key}:${attachment.id}`;
-    input.uploads.start(requestId, input.target, [{ name: attachment.name, size: attachment.size }]);
+    input.uploads.start(requestId, input.target, [{ name: attachment.name, size: attachment.size }], { draftKey: key });
     input.uploads.fail(requestId, error);
   }
 }

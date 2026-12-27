@@ -294,4 +294,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "الطرفية",
   "conversation.terminal.exited": "توقفت الصدفة بالرمز {code}.",
   "conversation.terminal.restart": "إعادة التشغيل",
+  "conversation.threads.history": "سجل الدردشة",
+  "conversation.threads.historySearch": "ابحث في مواضيع الدردشة",
+  "conversation.threads.historyEmpty": "لا توجد دردشات بعد",
+  "conversation.threads.view.greeting": "عمّ نتحدث الآن؟",
 } as const satisfies PartialTranslation<typeof source>;

@@ -307,8 +307,10 @@ import type {
   AgentBrowserProfile,
   BrowserProfileList,
   BrowserProfileSummary,
+  BrowserSiteLogins,
   BrowserTabProfile,
   ClearBrowserDataInput,
+  SetBrowserSiteLoginInput,
   UpdateAgentBrowserProfileInput,
   UpdateBrowserProfileInput,
 } from "./ipc-browser-profiles";
@@ -911,6 +913,7 @@ import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
+import type { OfficialReleaseNotes } from "./release-version";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { BrowserSiteDataClear } from "./team-protocol/browser-site-data-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
@@ -1931,6 +1934,8 @@ export const IPC_ENDPOINTS = {
   update: {
     getStatus: request<undefined, UpdateStatus>()("update:get-status"),
     check: request<undefined, UpdateStatus>()("update:check"),
+    checkOfficialRelease: request<undefined, string | null>()("update:check-official-release"),
+    getOfficialReleaseNotes: request<"en" | "id", OfficialReleaseNotes | null>()("update:get-official-release-notes"),
     download: request<undefined, UpdateStatus>()("update:download"),
     install: request<undefined, UpdateStatus>()("update:install"),
     getPreference: request<undefined, UpdatePreference>()("update:get-preference"),
@@ -2453,6 +2458,8 @@ export const IPC_ENDPOINTS = {
     updateAgentFastMode: scopedRequest<UpdateAgentFastModeInput, AgentFastModeSettings>()(
       "agent:admin:update-fast-mode",
     ),
+    listBrowserSiteLogins: scopedQuery<BrowserSiteLogins | null>()("agent:admin:list-browser-site-logins"),
+    setBrowserSiteLogin: scopedRequest<SetBrowserSiteLoginInput, void>()("agent:admin:set-browser-site-login"),
     listBrowserProfiles: scopedQuery<BrowserProfileList>()("agent:admin:list-browser-profiles"),
     createBrowserProfile: scopedRequest<string, BrowserProfileSummary>()("agent:admin:create-browser-profile"),
     updateBrowserProfile: scopedRequest<UpdateBrowserProfileInput, BrowserProfileSummary>()(

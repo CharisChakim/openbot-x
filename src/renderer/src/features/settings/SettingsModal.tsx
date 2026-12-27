@@ -105,6 +105,7 @@ export interface SettingsModalProps {
   updateStatus: UpdateStatus;
   onUpdateAction: () => Promise<void>;
   onOpenWhatsNew?: (() => void) | undefined;
+  onOpenOfficialRelease?: (() => void) | undefined;
   onCancelScheduledRestart?: () => Promise<void>;
   onRestartWhenIdle?: () => Promise<void>;
   onCancelIdleRestart?: () => Promise<void>;
@@ -536,6 +537,11 @@ export function SettingsModal(props: SettingsModalProps) {
 
         <Tabs.Content value="updates" class="settings-modal-tab-panel" data-tab="updates">
           {preferencesLoadError()}
+          <Show when={props.onOpenOfficialRelease}>
+            <Button type="button" variant="outline" size="sm" onClick={() => props.onOpenOfficialRelease?.()}>
+              {i18n.t("update.official.check")}
+            </Button>
+          </Show>
           <SettingsUpdatesTab
             store={updates}
             onOpenWhatsNew={props.onOpenWhatsNew}

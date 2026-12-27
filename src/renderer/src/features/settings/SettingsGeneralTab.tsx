@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import {
   APP_INTERFACE_SIZES,
   type AppInterfaceSize,
@@ -49,6 +50,7 @@ import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { linkSourceShown, setLinkSourceShown } from "../../link-source-preference";
 import { useLogoColorChoice } from "../../logo-color";
+import { usePlatform } from "../../platform";
 import { setTextStyle, useTextStyle } from "../../text-style-preference";
 import { useUpdates } from "../updates/updates-context";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
@@ -84,6 +86,7 @@ interface SettingsGeneralTabProps {
 export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
   const i18n = useI18n();
   const layout = useLayout();
+  const platform = usePlatform();
   const showAcpNotes = useShowAcpNotes();
   function update<Key extends keyof GeneralSettingsValue>(key: Key) {
     return (value: GeneralSettingsValue[Key]) => props.onUpdateSetting(key, value);
@@ -166,9 +169,11 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
           </ItemGroup>
         </SettingsSection>
 
-        <SettingsSection title={i18n.t("settings.permissions.title")}>
-          <PermissionRows {...props} />
-        </SettingsSection>
+        <Show when={!platform.appInfo()?.telemetryDisabled}>
+          <SettingsSection title={i18n.t("settings.permissions.title")}>
+            <PermissionRows {...props} />
+          </SettingsSection>
+        </Show>
       </Show>
 
       <Show when={props.part === "app-behavior"}>
@@ -442,16 +447,18 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
               description={i18n.t("settings.appearance.transparentWindow.description")}
             />
           </Show>
-          <Item data-settings-row="settings.logoColor.title" class="settings-modal-row settings-logo-color-row">
-            <ItemContent>
-              <ItemTitle>{i18n.t("settings.logoColor.title")}</ItemTitle>
-              <ItemDescription>{i18n.t("settings.logoColor.description")}</ItemDescription>
-              <Show when={props.variant !== "production"}>
-                <ItemDescription>{i18n.t("settings.logoColor.buildNote")}</ItemDescription>
-              </Show>
-            </ItemContent>
-            <LogoColorPicker value={logoColor.color()} onChange={logoColor.changeColor} />
-          </Item>
+          <Show when={!OPENBOT_X_BUILD}>
+            <Item data-settings-row="settings.logoColor.title" class="settings-modal-row settings-logo-color-row">
+              <ItemContent>
+                <ItemTitle>{i18n.t("settings.logoColor.title")}</ItemTitle>
+                <ItemDescription>{i18n.t("settings.logoColor.description")}</ItemDescription>
+                <Show when={props.variant !== "production"}>
+                  <ItemDescription>{i18n.t("settings.logoColor.buildNote")}</ItemDescription>
+                </Show>
+              </ItemContent>
+              <LogoColorPicker value={logoColor.color()} onChange={logoColor.changeColor} />
+            </Item>
+          </Show>
           <Item data-settings-row="settings.chatColor.title" class="settings-modal-row">
             <ItemContent>
               <ItemTitle>{i18n.t("settings.chatColor.title")}</ItemTitle>

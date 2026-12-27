@@ -16,6 +16,7 @@ export interface AppInfo {
   version: string;
   platform: DesktopPlatform;
   variant: AppVariant;
+  telemetryDisabled?: boolean;
   analyticsCaptureUrl?: string;
   analyticsInstallId?: string;
   telemetryOff?: true;

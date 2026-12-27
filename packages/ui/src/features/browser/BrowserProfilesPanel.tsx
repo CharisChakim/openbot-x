@@ -3,7 +3,10 @@ import {
   BROWSER_PROFILE_NAME_MAX,
   type BrowserProfileSummary,
   type BrowserProxySummary,
+  type BrowserSiteLogins,
+  browserLoginOrigin,
   browserProxyAddressText,
+  type SetBrowserSiteLoginInput,
 } from "@openbot/contracts/ipc";
 import {
   Button,
@@ -48,6 +51,9 @@ import {
 } from "./BrowserProxies";
 
 export interface BrowserProfilesPanelProps {
+  siteLogins?: BrowserSiteLogins | undefined;
+  agents?: ReadonlyMap<string, string>;
+  onSetSiteLogin?: (input: SetBrowserSiteLoginInput) => Promise<void>;
   profiles: readonly BrowserProfileSummary[] | undefined;
   sharedAgentCount: number | undefined;
   agentName: (agentId: string) => string | undefined;
@@ -61,6 +67,8 @@ export interface BrowserProfilesPanelProps {
 }
 
 interface BrowserProfilesDraft {
+  siteAgentSearch: string;
+  site: string;
   newName: string;
   renaming: { id: string; name: string } | null;
   confirming: { kind: "clear" | "delete"; profile: BrowserProfileSummary } | null;
@@ -75,6 +83,8 @@ interface BrowserProfilesDraft {
 export function BrowserProfilesPanel(props: BrowserProfilesPanelProps) {
   const { t, errorMessage, format } = useText();
   const [draft, setDraft] = createStore<BrowserProfilesDraft>({
+    siteAgentSearch: "",
+    site: "",
     newName: "",
     renaming: null,
     confirming: null,
@@ -264,6 +274,113 @@ export function BrowserProfilesPanel(props: BrowserProfilesPanelProps) {
     };
   };
 
+  const loginOrigin = () => {
+    const address = draft.site.trim();
+    return browserLoginOrigin(address.includes("://") ? address : `https://${address}`);
+  };
+
+  const SiteLogins = (): JSX.Element => (
+    <Show when={props.siteLogins}>
+      {(logins) => (
+        <SettingsSection title={t("browser.siteLogins.title")}>
+          <Text variant="caption">{t("browser.siteLogins.description")}</Text>
+          <For each={logins().sites}>
+            {(site) => (
+              <Item>
+                <ItemContent>
+                  <ItemTitle>{site.origin}</ItemTitle>
+                  <ItemDescription>
+                    {format.list(site.agentIds.flatMap((id) => props.agents?.get(id) ?? [])) ||
+                      t("browser.siteLogins.blocked")}
+                  </ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button
+                    variant="outline"
+                    disabled={draft.busy}
+                    onClick={() =>
+                      setDraft((state) => {
+                        state.siteAgentSearch = "";
+                        state.site = site.origin;
+                      })
+                    }
+                  >
+                    {t("browser.siteLogins.manage")}
+                  </Button>
+                </ItemActions>
+              </Item>
+            )}
+          </For>
+          <Input
+            value={draft.site}
+            maxlength={512}
+            aria-label={t("browser.siteLogins.address")}
+            placeholder={t("browser.siteLogins.address")}
+            onValueChange={(value) =>
+              setDraft((state) => {
+                state.siteAgentSearch = "";
+                state.site = value;
+              })
+            }
+          />
+          <Show when={draft.site.trim() && !loginOrigin()}>
+            <Text variant="caption" tone="danger">
+              {t("browser.siteLogins.invalid")}
+            </Text>
+          </Show>
+          <Show when={loginOrigin()} keyed>
+            {(origin) => (
+              <>
+                <Input
+                  value={draft.siteAgentSearch}
+                  aria-label={t("channel.create.searchAgents")}
+                  placeholder={t("channel.create.searchAgents")}
+                  onValueChange={(value) =>
+                    setDraft((state) => {
+                      state.siteAgentSearch = value;
+                    })
+                  }
+                />
+                <ItemGroup class="settings-modal-card" surface="subtle" aria-label={origin}>
+                  <For
+                    each={[...(props.agents ?? new Map<string, string>())].filter(([, name]) =>
+                      name.toLocaleLowerCase().includes(draft.siteAgentSearch.trim().toLocaleLowerCase()),
+                    )}
+                  >
+                    {([agentId, name]) => {
+                      const granted = () =>
+                        logins().sites.some((site) => site.origin === origin && site.agentIds.includes(agentId));
+                      return (
+                        <Item>
+                          <ItemContent>
+                            <ItemTitle>{name}</ItemTitle>
+                          </ItemContent>
+                          <ItemActions>
+                            <Button
+                              variant="outline"
+                              disabled={draft.busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  await props.onSetSiteLogin?.({ origin, agentId, allowed: !granted() });
+                                })
+                              }
+                            >
+                              {granted() ? t("common.remove") : t("browser.siteLogins.allow")}
+                            </Button>
+                          </ItemActions>
+                        </Item>
+                      );
+                    }}
+                  </For>
+                </ItemGroup>
+              </>
+            )}
+          </Show>
+        </SettingsSection>
+      )}
+    </Show>
+  );
+
   const ProfileList = (): JSX.Element => (
     <>
       <Show when={props.profiles}>
@@ -404,6 +521,7 @@ export function BrowserProfilesPanel(props: BrowserProfilesPanelProps) {
 
   return (
     <div class="browser-profiles-panel" aria-busy={draft.busy ? "true" : undefined}>
+      <SiteLogins />
       <Show when={props.proxies} fallback={<ProfileList />}>
         {(proxies) => (
           <>

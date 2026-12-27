@@ -1,4 +1,4 @@
-import type { AppLanguage } from "@openbot/contracts/app-language";
+import { type AppLanguage, OPENBOT_X_BUILD, openBotXLanguage } from "@openbot/contracts/app-language";
 import type { HourCycle } from "@openbot/contracts/ipc";
 
 export const TRANSLATED_LOCALES = [
@@ -51,6 +51,7 @@ function systemTranslatedLocale(systemLocale: string): TranslatedLocale {
 }
 
 export function resolveLocale(language: AppLanguage, systemLocale: string): TranslatedLocale {
+  if (OPENBOT_X_BUILD) return openBotXLanguage(language);
   if (language !== "system") {
     return isTranslatedLocale(language) ? language : "en";
   }
@@ -58,7 +59,7 @@ export function resolveLocale(language: AppLanguage, systemLocale: string): Tran
 }
 
 export function formatLocale(language: AppLanguage, systemLocale: string, hourCycle?: HourCycle): string {
-  return withHourCycle(dateLocale(language, systemLocale), hourCycle);
+  return withHourCycle(dateLocale(OPENBOT_X_BUILD ? openBotXLanguage(language) : language, systemLocale), hourCycle);
 }
 
 export function withHourCycle(tag: string, hourCycle: HourCycle | undefined): string {

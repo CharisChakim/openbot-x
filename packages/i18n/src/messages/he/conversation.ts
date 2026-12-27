@@ -278,4 +278,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "מסוף",
   "conversation.terminal.exited": "ה-Shell נעצר עם הקוד {code}.",
   "conversation.terminal.restart": "הפעלה מחדש",
+  "conversation.threads.history": "היסטוריית צ׳אטים",
+  "conversation.threads.historySearch": "חיפוש נושאים בצ׳אטים",
+  "conversation.threads.historyEmpty": "אין עדיין צ׳אטים",
+  "conversation.threads.view.greeting": "על מה נדבר עכשיו?",
 } as const satisfies PartialTranslation<typeof source>;

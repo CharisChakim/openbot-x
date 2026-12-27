@@ -213,6 +213,14 @@ export const messages = {
   "browser.httpSignIn.username": "Имя пользователя",
   "browser.httpSignIn.password": "Пароль",
   "browser.httpSignIn.submit": "Войти",
+  "browser.siteLogins.title": "Вход на сайты",
+  "browser.siteLogins.description":
+    "Дайте агенту доступ, откройте для него сайт в новой вкладке и войдите один раз. Только выбранные агенты используют этот сеанс. Первое разрешение закрывает старые вкладки сайта и блокирует его домен в других профилях. Отзыв доступа закрывает вкладки агента. Сайт остаётся под защитой.",
+  "browser.siteLogins.address": "Адрес сайта",
+  "browser.siteLogins.invalid": "Введите адрес HTTPS без пути, например https://example.com.",
+  "browser.siteLogins.manage": "Настроить",
+  "browser.siteLogins.allow": "Разрешить",
+  "browser.siteLogins.blocked": "Доступа нет ни у одного агента",
   "browser.profiles.title": "Профили браузера",
   "browser.profiles.subtitle":
     "Каждый профиль хранит свои входы в аккаунты, cookie и данные сайтов на компьютере, где работает OpenBot.",

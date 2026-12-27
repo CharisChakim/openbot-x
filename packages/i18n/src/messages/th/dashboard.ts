@@ -95,6 +95,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "เพิ่มรายละเอียด หรือส่งเลย",
   "dashboard.doc.ask.send": "ส่ง",
   "dashboard.doc.ask.open": "ถาม {agent}",
+  "dashboard.doc.artifact.askChanges": "ขอแก้ไข",
+  "dashboard.doc.artifact.selectElement": "เลือกองค์ประกอบที่ต้องการแก้ไข",
   "dashboard.doc.comment.placeholder": "เพิ่มความคิดเห็น",
   "dashboard.doc.comment.label": "ความคิดเห็นเกี่ยวกับ {part}",
   "dashboard.doc.comment.save": "บันทึกความคิดเห็น",

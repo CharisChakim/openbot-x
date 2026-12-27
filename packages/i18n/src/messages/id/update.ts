@@ -76,4 +76,8 @@ export const messages = {
   "update.required.download": "Unduh OpenBot",
   "update.required.continue": "Lanjutkan tanpa memperbarui",
   "update.required.failed": "Pembaruan tidak selesai.",
+  "update.official.available": "OpenBot {version} tersedia",
+  "update.official.skip": "Lewati versi ini",
+  "update.official.viewChangelog": "Lihat ringkasan",
+  "update.official.check": "Periksa rilis resmi OpenBot",
 } as const satisfies PartialTranslation<typeof source>;

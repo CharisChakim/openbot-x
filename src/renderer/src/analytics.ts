@@ -32,6 +32,7 @@ import {
   configureDesktopReports,
   configureErrorReports,
   setReportsTelemetry,
+  shouldEnableDesktopAnalytics,
   webAnalyticsInstallId,
 } from "./error-reports";
 import {
@@ -840,10 +841,6 @@ const UPDATE_PHASES = new Set([
   "error",
   "unsupported",
 ]);
-
-function shouldEnableDesktopAnalytics(appInfo: AppInfo, productionBuild: boolean): boolean {
-  return appInfo.analyticsCaptureUrl !== undefined || (productionBuild && appInfo.variant === "production");
-}
 
 function sanitizeDesktopAnalyticsEvent(
   name: AnalyticsEventName,

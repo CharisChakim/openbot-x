@@ -20,6 +20,7 @@ import {
   decodeBrowserProfileSummary,
   decodeBrowserProxyList,
   decodeBrowserProxySummary,
+  decodeBrowserSiteLogins,
   decodeComputerAccessSetting,
   decodeHostAddedAgent,
   decodeHostAgentTemplatePreview,
@@ -34,6 +35,7 @@ import {
   parseSaveBrowserProxyInput,
   parseSetAgentDefaultChoiceInput,
   parseSetBrowserProfileProxyInput,
+  parseSetBrowserSiteLogin,
   parseUpdateAgentAdminSettingsInput,
   parseUpdateAgentBackupModelsInput,
   parseUpdateAgentBrowserProfileInput,
@@ -96,6 +98,10 @@ import {
   BROWSER_PROXIES_CAPABILITY,
   BROWSER_PROXIES_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-proxies-v1";
+import {
+  BROWSER_SITE_LOGINS_CAPABILITY,
+  BROWSER_SITE_LOGINS_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-logins-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { GITHUB_SKILLS_CAPABILITY, GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { SKILL_LIBRARY_CAPABILITY, SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
@@ -292,6 +298,21 @@ export function agentAdminIpcHandlers({
       updateAgentFastMode: scopedHandler(parseUpdateAgentFastModeInput, {
         local: (input) => runCauseEffect(hostSettings.updateFastMode(input)),
         remote: (input, serverId) => remoteFastMode(serverId, { agentId: input.agentId }, input),
+      }),
+      listBrowserSiteLogins: scopedQueryHandler({
+        local: () => browserProfiles.listSiteLogins(),
+        remote: (serverId) =>
+          remoteServers.supportsCapability(serverId, BROWSER_SITE_LOGINS_CAPABILITY)
+            ? remoteBrowserProfiles(serverId, BROWSER_SITE_LOGINS_ROUTES.list, {}, decodeBrowserSiteLogins)
+            : null,
+      }),
+      setBrowserSiteLogin: scopedHandler(parseSetBrowserSiteLogin, {
+        local: (input) => runCauseEffect(browserProfiles.setSiteLogin(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, BROWSER_SITE_LOGINS_CAPABILITY))
+            throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+          return remoteBrowserProfiles(serverId, BROWSER_SITE_LOGINS_ROUTES.set, input, acceptEmpty);
+        },
       }),
       listBrowserProfiles: scopedQueryHandler({
         local: () => browserProfiles.list(),

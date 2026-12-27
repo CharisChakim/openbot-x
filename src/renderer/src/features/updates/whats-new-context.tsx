@@ -4,6 +4,7 @@ import { createEffect, createStore, onSettled } from "solid-js";
 import { useI18n } from "../../i18n-context";
 import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
+import { updatesPort } from "./updates-port";
 import {
   claimWhatsNewVersion,
   compareReleaseVersions,
@@ -28,9 +29,10 @@ const WhatsNew = createSimpleContext({
     const [state, setState] = createStore<{
       open: boolean;
       version: string;
+      officialVersion: string | null;
       previousVersion: string | null;
       notes: WhatsNewNotes;
-    }>({ open: false, version: "", previousVersion: null, notes: { status: "loading" } });
+    }>({ open: false, version: "", officialVersion: null, previousVersion: null, notes: { status: "loading" } });
     let initialized = false;
     let request = 0;
     let pending: AbortController | undefined;
@@ -49,6 +51,7 @@ const WhatsNew = createSimpleContext({
       shown = { locale, automatic };
       setState((draft) => {
         draft.version = version;
+        draft.officialVersion = null;
         draft.previousVersion = from;
         draft.notes = { status: "loading" };
         if (!automatic) draft.open = true;
@@ -76,14 +79,59 @@ const WhatsNew = createSimpleContext({
       if (!state.open) shown = undefined;
     }
 
+    const supportsOfficial = () =>
+      platform.appInfo()?.name === "OpenBot X" && !platform.secondaryWindow && !platform.landingPreview;
+
+    async function showOfficial(version = "") {
+      if (!supportsOfficial()) return;
+      const id = ++request;
+      pending?.abort();
+      const locale = i18n.locale();
+      shown = { locale, automatic: false };
+      setState((draft) => {
+        draft.officialVersion = version;
+        draft.notes = { status: "loading" };
+        draft.open = true;
+      });
+      try {
+        const api = updatesPort().update;
+        const latest = version || (await api.checkOfficialRelease());
+        if (id !== request) return;
+        if (!latest) {
+          reopen();
+          return;
+        }
+        setState((draft) => {
+          draft.officialVersion = latest;
+        });
+        const notes = await api.getOfficialReleaseNotes(locale === "id" ? "id" : "en");
+        if (id !== request) return;
+        setState((draft) => {
+          draft.notes = notes?.version === latest ? { status: "ready", releases: [notes] } : { status: "failed" };
+        });
+      } catch {
+        if (id !== request) return;
+        setState((draft) => {
+          draft.notes = { status: "failed" };
+        });
+      }
+    }
+
+    function reload(automatic: boolean) {
+      if (state.officialVersion !== null) void showOfficial(state.officialVersion);
+      else void load(automatic, state.version, state.previousVersion);
+    }
+
     createEffect(i18n.locale, (locale) => {
       if (!shown || shown.locale === locale) return;
-      void load(shown.automatic && !state.open, state.version, state.previousVersion);
+      reload(shown.automatic && !state.open);
     });
 
     createEffect(platform.appInfo, (info) => {
       if (initialized || platform.landingPreview || !platform.appInfoLoadedFromHost()) return;
-      const current = releaseVersion(info?.version ?? null);
+      const current = releaseVersion(
+        info?.name === "OpenBot X" ? info.version.replace(/-x\.\d+$/u, "") : (info?.version ?? null),
+      );
       if (current === null) return;
       initialized = true;
       if (previous !== null) claimWhatsNewVersion(storage, previous);
@@ -118,9 +166,9 @@ const WhatsNew = createSimpleContext({
       state,
       start,
       reopen,
-      retry: () => {
-        void load(false, state.version, state.previousVersion);
-      },
+      supportsOfficial,
+      showOfficial,
+      retry: () => reload(false),
       close: () => {
         request++;
         pending?.abort();

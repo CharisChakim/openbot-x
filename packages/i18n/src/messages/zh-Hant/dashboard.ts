@@ -98,6 +98,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "補充更多細節，或直接傳送",
   "dashboard.doc.ask.send": "傳送",
   "dashboard.doc.ask.open": "詢問 {agent}",
+  "dashboard.doc.artifact.askChanges": "請求修改",
+  "dashboard.doc.artifact.selectElement": "選擇要編輯的元素。",
   "dashboard.doc.comment.placeholder": "新增評論",
   "dashboard.doc.comment.label": "對{part}的評論",
   "dashboard.doc.comment.save": "儲存評論",

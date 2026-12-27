@@ -11,6 +11,10 @@ export const messages = {
   "update.action.retryDownload": "İndirmeyi yeniden dene",
   "update.managedByHost": "Ana makinece yönetiliyor",
   "update.upToDate": "Güncel durumda",
+
+  "update.official.available": "OpenBot {version} kullanılabilir",
+  "update.official.skip": "Bu sürümü atla",
+  "update.official.viewChangelog": "Değişiklikleri gör",
   "update.provider.update": "Güncelle",
   "update.provider.upToDate": "{name} güncel durumda",
   "update.provider.checking": "{name} güncellemeleri kontrol ediliyor",

@@ -67,6 +67,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Situs ini meminta nama pengguna dan kata sandi tersendiri. OpenBot tidak dapat mengirim data masuk jenis ini dari komputer ini.",
   "error.backend.browserStopUnsupported": "Host jarak jauh ini tidak dapat menghentikan pemuatan halaman.",
+  "error.backend.browserSiteLoginDenied":
+    "Buka situs ini di tab baru milik agen yang diizinkan tanpa proksi profil. Periksa Login situs di Profil browser.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot tidak dapat membaca atau menyimpan aturan login situs. Akses browser diblokir jika aturan tidak dapat dibaca.",
   "error.backend.browserSiteDataUnsupported": "Host jarak jauh ini tidak dapat menghapus data situs.",
   "error.backend.browserSiteDataUnavailable":
     "Tab ini tidak menampilkan situs web, jadi tidak ada data situs untuk dihapus.",

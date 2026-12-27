@@ -215,6 +215,14 @@ export const messages = {
   "browser.httpSignIn.username": "Benutzername",
   "browser.httpSignIn.password": "Passwort",
   "browser.httpSignIn.submit": "Anmelden",
+  "browser.siteLogins.title": "Website-Anmeldungen",
+  "browser.siteLogins.description":
+    "Erlaube einem Agenten den Zugriff. Öffne die Website in einem neuen Tab für ihn und melde dich einmal an. Nur zugelassene Agenten teilen diese Anmeldung. Die erste Freigabe schließt alte Tabs der Website und sperrt ihre Domain in anderen Profilen. Ein Entzug schließt die Tabs dieses Agenten. Die Website bleibt geschützt.",
+  "browser.siteLogins.address": "Website-Adresse",
+  "browser.siteLogins.invalid": "Gib eine HTTPS-Adresse ohne Pfad ein, etwa https://example.com.",
+  "browser.siteLogins.manage": "Verwalten",
+  "browser.siteLogins.allow": "Zulassen",
+  "browser.siteLogins.blocked": "Kein Agent hat Zugriff",
   "browser.profiles.title": "Browser-Profile",
   "browser.profiles.subtitle":
     "Jedes Profil behält eigene Anmeldungen, Cookies und Website-Daten auf dem Computer, auf dem OpenBot läuft.",

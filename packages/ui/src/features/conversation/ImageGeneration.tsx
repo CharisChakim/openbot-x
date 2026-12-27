@@ -20,7 +20,7 @@ import {
 } from "./media-generation-frame";
 import { mediaCrossOrigin } from "./media-origin";
 import { rememberedMediaSize, rememberMediaSize } from "./media-size-memory";
-import { type LoadOriginalImage, PictureMenu } from "./PictureMenu";
+import { canOpenPicture, type LoadOriginalImage, PictureMenu } from "./PictureMenu";
 import { createSteadyImageUrl } from "./steady-image-url";
 
 const TILE_WIDTH = 420;
@@ -40,6 +40,7 @@ export interface ImageGenerationProps {
   error?: string | undefined;
   loading?: boolean | undefined;
   onPreview?: (attachment: AttachmentSummary, origin: HTMLElement) => void;
+  onOpenFile?: ((attachment: AttachmentSummary) => void) | undefined;
   onDownload?: ((attachment: AttachmentSummary) => void) | undefined;
 }
 
@@ -149,6 +150,12 @@ export function ImageGeneration(props: ImageGenerationProps) {
   const preview = (event: MouseEvent & { currentTarget: HTMLElement }) => {
     if (props.attachment) props.onPreview?.(props.attachment, event.currentTarget);
   };
+  const openable = () =>
+    hasImage() && props.onOpenFile && props.attachment && canOpenPicture(props.attachment) ? props.attachment : null;
+  const primaryLabel = () => {
+    const file = openable();
+    return file ? t("chat.file.openAttached", { name: file.name }) : previewLabel();
+  };
   const showsMeta = () => !pending() && (!hasImage() || !isAttachment());
   const windowFittedSize = () => {
     if (isAttachment() || props.status !== "completed" || hasFailure()) return null;
@@ -201,9 +208,14 @@ export function ImageGeneration(props: ImageGenerationProps) {
               variant="ghost"
               type="button"
               class={["image-generation-preview", { "image-generation-preview-visible": hasImage() }]}
-              aria-label={previewLabel()}
+              aria-label={primaryLabel()}
+              title={openable() ? t("attachment.openFile") : undefined}
               data-attachment-id={props.attachment?.id}
-              onClick={preview}
+              onClick={(event) => {
+                const file = openable();
+                if (file) props.onOpenFile?.(file);
+                else preview(event);
+              }}
             >
               <Show when={retry.attempt() + 1} keyed>
                 <img
@@ -225,21 +237,23 @@ export function ImageGeneration(props: ImageGenerationProps) {
             </Button>
           </PictureMenu>
         </Show>
-        <Show when={hasImage() && props.attachment && props.onDownload}>
+        <Show when={hasImage() && props.attachment && (props.onDownload || openable())}>
           <div class="media-generation-actions">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              type="button"
-              aria-label={downloadLabel()}
-              title={downloadLabel()}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (props.attachment) props.onDownload?.(props.attachment);
-              }}
-            >
-              <Download aria-hidden="true" />
-            </Button>
+            <Show when={props.onDownload}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                type="button"
+                aria-label={downloadLabel()}
+                title={downloadLabel()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (props.attachment) props.onDownload?.(props.attachment);
+                }}
+              >
+                <Download aria-hidden="true" />
+              </Button>
+            </Show>
             <Show when={props.onPreview}>
               <Button
                 variant="ghost"

@@ -5,11 +5,11 @@ import {
   LOCAL_SERVER_ID,
 } from "@openbot/contracts/ipc";
 import type { JSX } from "@solidjs/web";
-import { type ParentProps, Show, untrack } from "solid-js";
+import { createMemo, type ParentProps, Show, untrack } from "solid-js";
 import { AnsweredPromptsProvider } from "./answered-prompts";
 import { AppBootstrap } from "./app-bootstrap";
 import { appPort } from "./app-port";
-import { AuthProvider } from "./features/account/account-context";
+import { AuthProvider, useAuth } from "./features/account/account-context";
 import { AgentTasksProvider } from "./features/agent-tasks/agent-tasks-context";
 import { AgentThreadsProvider } from "./features/agent-threads/agent-threads-context";
 import { AgentActionsProvider } from "./features/agents/agent-actions";
@@ -20,7 +20,7 @@ import { BrowserTabsProvider } from "./features/browser/browser-context";
 import { ServerBrowserWindowBridge } from "./features/browser/ServerBrowserWindowBridge";
 import { ChannelsProvider } from "./features/channels/channels-context";
 import { ChatChartProvider } from "./features/conversation/chat-chart";
-import { readStoredComposerDrafts } from "./features/conversation/composer-draft-storage";
+import { desktopDraftScope, readStoredComposerDrafts } from "./features/conversation/composer-draft-storage";
 import { ConversationProvider } from "./features/conversation/conversation-context";
 import {
   closeBrowserWindowWithServerScope,
@@ -71,12 +71,6 @@ export interface AppProps {
 
 export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
   const secondaryWindow = Boolean(props.chatWindow || props.emailWindow || props.dashboardWindow);
-  const stableConversation = createStableConversationState(
-    { onTypingChange: secondaryWindow ? () => undefined : notifyTeamTyping },
-    !secondaryWindow,
-    readStoredComposerDrafts(!secondaryWindow),
-  );
-  if (!secondaryWindow) followBrowserWindowEvents(stableConversation);
   const creditModels = createCreditModels(() => appPort().credits.getCatalog());
   return (
     <PlatformProvider
@@ -112,9 +106,7 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
                                                 </Show>
                                                 <RestartServer />
                                                 <ChatChartProvider>
-                                                  <ServerScopeBoundary stableConversation={stableConversation}>
-                                                    {props.children}
-                                                  </ServerScopeBoundary>
+                                                  <AccountDraftBoundary>{props.children}</AccountDraftBoundary>
                                                 </ChatChartProvider>
                                               </AgentReadTrackingProvider>
                                             </WindowPageProvider>
@@ -141,12 +133,38 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
   );
 }
 
-function ServerScopeBoundary(props: ParentProps<ScopedConversationProps>): JSX.Element {
+function AccountDraftBoundary(props: ParentProps): JSX.Element {
+  const { signedInAccount } = useAuth();
+  const primary = Symbol();
+  const scope = createMemo<string | symbol>((previous) => {
+    const account = signedInAccount();
+    if (!account) return previous ?? primary;
+    return desktopDraftScope(account.id) || primary;
+  });
+  return (
+    <Show keyed when={scope()}>
+      {(key) => (
+        <ServerScopeBoundary draftScope={typeof key === "string" ? key : ""}>{props.children}</ServerScopeBoundary>
+      )}
+    </Show>
+  );
+}
+
+function ServerScopeBoundary(props: ParentProps<{ draftScope: string }>): JSX.Element {
+  const { secondaryWindow } = usePlatform();
+  const draftScope = untrack(() => props.draftScope);
+  const stableConversation = createStableConversationState(
+    { onTypingChange: secondaryWindow ? () => undefined : notifyTeamTyping },
+    !secondaryWindow,
+    readStoredComposerDrafts(!secondaryWindow, draftScope),
+    draftScope,
+  );
+  if (!secondaryWindow) followBrowserWindowEvents(stableConversation);
   const { activeServerId } = useServers();
   const emptyWorkspace = Symbol();
   return (
     <Show keyed when={activeServerId() || emptyWorkspace}>
-      <ScopedProviders stableConversation={props.stableConversation}>{props.children}</ScopedProviders>
+      <ScopedProviders stableConversation={stableConversation}>{props.children}</ScopedProviders>
     </Show>
   );
 }

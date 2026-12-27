@@ -1,4 +1,6 @@
+import { isNewerRelease } from "@openbot/contracts/release-version";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import type { HostReleaseService } from "../host-release-service";
 import type { IdleRestart } from "../idle-restart";
 import type { RequestedUpdate } from "../requested-update";
 import { readUpdatePreference } from "../update-preference-store";
@@ -10,6 +12,7 @@ import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-gro
 export interface UpdateIpcDependencies {
   updater: UpdateService;
   updatePreferenceFile: string;
+  officialRelease: Pick<HostReleaseService, "check" | "officialNotes"> | undefined;
   requestedUpdate: Pick<RequestedUpdate, "cancel" | "setPreference">;
   idleRestart: Pick<IdleRestart, "request" | "cancel" | "restartNow">;
   describeReadiness: () => RestartReadiness;
@@ -19,9 +22,15 @@ function restartWouldStopWork({ reasons }: RestartReadiness): boolean {
   return reasons.some((reason) => reason !== "initialization" && reason !== "open-question");
 }
 
+function parseReleaseLocale(value: unknown): "en" | "id" {
+  if (value === "en" || value === "id") return value;
+  throw new Error("Invalid release language.");
+}
+
 export function updateIpcHandlers({
   updater,
   updatePreferenceFile,
+  officialRelease,
   requestedUpdate,
   idleRestart,
   describeReadiness,
@@ -30,6 +39,16 @@ export function updateIpcHandlers({
     update: {
       getStatus: handler(() => updater.getStatus()),
       check: handler(() => runCauseEffect(updater.checkForUpdates())),
+      checkOfficialRelease: handler(async () => {
+        if (!officialRelease) return null;
+        const release = await runCauseEffect(officialRelease.check());
+        if (release.phase !== "available" || !release.latestVersion) return null;
+        const upstreamVersion = release.currentVersion.replace(/-x\.\d+$/u, "");
+        return isNewerRelease(release.latestVersion, upstreamVersion) ? release.latestVersion : null;
+      }),
+      getOfficialReleaseNotes: payloadHandler(parseReleaseLocale, (locale) =>
+        officialRelease ? runCauseEffect(officialRelease.officialNotes(locale)) : null,
+      ),
       download: handler(() => runCauseEffect(updater.downloadUpdate())),
       install: handler(async () => {
         if (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())) return updater.getStatus();

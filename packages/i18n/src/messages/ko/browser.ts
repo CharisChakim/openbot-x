@@ -198,6 +198,14 @@ export const messages = {
   "browser.httpSignIn.username": "사용자 이름",
   "browser.httpSignIn.password": "비밀번호",
   "browser.httpSignIn.submit": "로그인",
+  "browser.siteLogins.title": "사이트 로그인",
+  "browser.siteLogins.description":
+    "에이전트에게 권한을 부여한 뒤 해당 에이전트의 새 탭에서 사이트를 열고 한 번 로그인하세요. 허용된 에이전트만 로그인을 공유합니다. 처음 허용할 때 사이트의 기존 탭이 닫히고 다른 프로필에서 도메인이 차단됩니다. 권한을 취소하면 해당 에이전트의 탭이 닫힙니다. 사이트는 계속 보호됩니다.",
+  "browser.siteLogins.address": "사이트 주소",
+  "browser.siteLogins.invalid": "https://example.com처럼 경로가 없는 HTTPS 주소를 입력하세요.",
+  "browser.siteLogins.manage": "관리",
+  "browser.siteLogins.allow": "허용",
+  "browser.siteLogins.blocked": "접근할 수 있는 에이전트가 없습니다",
   "browser.profiles.title": "브라우저 프로필",
   "browser.profiles.subtitle":
     "각 프로필은 OpenBot을 실행하는 컴퓨터에 자신만의 로그인 정보, 쿠키, 사이트 데이터를 보관해요.",

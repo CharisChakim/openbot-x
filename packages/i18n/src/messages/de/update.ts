@@ -11,6 +11,10 @@ export const messages = {
   "update.action.retryDownload": "Download wiederholen",
   "update.managedByHost": "Vom Host verwaltet",
   "update.upToDate": "Aktuell",
+
+  "update.official.available": "OpenBot {version} ist verfügbar",
+  "update.official.skip": "Version überspringen",
+  "update.official.viewChangelog": "Änderungen ansehen",
   "update.provider.update": "Aktualisieren",
   "update.provider.upToDate": "{name} ist aktuell",
   "update.provider.checking": "Updates für {name} werden gesucht",

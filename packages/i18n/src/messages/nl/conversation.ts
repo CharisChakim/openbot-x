@@ -273,4 +273,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "Terminal",
   "conversation.terminal.exited": "De shell is gestopt met code {code}.",
   "conversation.terminal.restart": "Herstarten",
+  "conversation.threads.history": "Chatgeschiedenis",
+  "conversation.threads.historySearch": "Zoek op chatonderwerp",
+  "conversation.threads.historyEmpty": "Nog geen chats",
+  "conversation.threads.view.greeting": "Waar zullen we het nu over hebben?",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,0 +1,31 @@
+.x-felt-avatar .x-felt-eyes {
+  transition: transform var(--openbot-duration-normal) var(--openbot-ease-out);
+}
+
+.x-felt-avatar[data-x-felt-pose="focus"] .x-felt-eyes {
+  transform: translateY(1px);
+}
+
+.x-felt-avatar[data-x-felt-pose="alert"] .x-felt-eyes {
+  transform: translateY(-2px);
+}
+
+.x-felt-avatar[data-x-felt-pose="bright"] .x-felt-eyes {
+  transform: translateY(-1px);
+}
+
+.x-felt-avatar[data-x-felt-still] .x-felt-eyes {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .x-felt-avatar .x-felt-eyes {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .x-felt-avatar {
+    forced-color-adjust: none;
+  }
+}

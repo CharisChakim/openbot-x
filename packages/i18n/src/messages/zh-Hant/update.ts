@@ -12,6 +12,10 @@ export const messages = {
   "update.action.retryDownload": "重新下載",
   "update.managedByHost": "交由主機管理",
   "update.upToDate": "已是最新版本",
+
+  "update.official.available": "OpenBot {version} 已發布",
+  "update.official.skip": "跳過此版本",
+  "update.official.viewChangelog": "檢視更新日誌",
   "update.provider.update": "升級",
   "update.provider.upToDate": "{name} 已是最新版本",
   "update.provider.checking": "正在檢查 {name} 的更新",

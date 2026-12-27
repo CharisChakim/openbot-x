@@ -66,6 +66,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Ta witryna prosi o własną nazwę użytkownika i hasło. OpenBot nie może wysłać tego rodzaju logowania z tego komputera.",
   "error.backend.browserStopUnsupported": "Ten zdalny host nie może zatrzymać wczytywania strony.",
+  "error.backend.browserSiteLoginDenied":
+    "Otwórz witrynę na nowej karcie uprawnionego agenta bez serwera proxy profilu. Sprawdź Logowanie do witryn w profilach przeglądarki.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot nie może odczytać lub zapisać reguł logowania. Błąd odczytu blokuje dostęp do przeglądarki.",
   "error.backend.browserSiteDataUnsupported": "Ten zdalny host nie może wyczyścić danych witryny.",
   "error.backend.browserSiteDataUnavailable":
     "Ta karta nie wyświetla witryny, więc nie ma danych witryny do wyczyszczenia.",

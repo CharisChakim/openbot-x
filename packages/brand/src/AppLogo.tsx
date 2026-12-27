@@ -1,5 +1,13 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { createEffect, createSignal, flush, onCleanup } from "solid-js";
-import { APP_LOGO_CORNER, APP_LOGO_EYE_POINTS, APP_LOGO_SIZE } from "./app-logo-shape";
+import {
+  APP_LOGO_CORNER,
+  APP_LOGO_EYE_POINTS,
+  APP_LOGO_SIZE,
+  X_LOGO_EYE_PATHS,
+  X_LOGO_SKY,
+  X_LOGO_STROKE,
+} from "./app-logo-shape";
 
 export type AppLogoAnimation = "none" | "blink" | "look-around" | "surprised";
 export type AppLogoVariant = "production" | "dev" | "preview";
@@ -159,9 +167,15 @@ export function AppLogo(props: AppLogoProps) {
       data-easter-egg={easterEgg() ? "party" : undefined}
       data-interactive={props.interactive ? "true" : undefined}
       data-variant={props.variant}
+      data-brand={OPENBOT_X_BUILD ? "x" : undefined}
+      style={
+        OPENBOT_X_BUILD
+          ? { "--app-logo-background": X_LOGO_SKY, "--app-logo-eye": "#fff", "--app-logo-stroke": `${X_LOGO_STROKE}px` }
+          : undefined
+      }
       viewBox={`0 0 ${APP_LOGO_SIZE} ${APP_LOGO_SIZE}`}
       aria-hidden={props.interactive ? undefined : "true"}
-      aria-label={props.interactive ? "Animate OpenBot logo" : undefined}
+      aria-label={props.interactive ? (OPENBOT_X_BUILD ? "Animate OpenBot X logo" : "Animate OpenBot logo") : undefined}
       role={props.interactive ? "button" : undefined}
       tabindex={props.interactive ? 0 : undefined}
       onClick={handleClick}
@@ -177,10 +191,18 @@ export function AppLogo(props: AppLogoProps) {
         ry={APP_LOGO_CORNER}
       />
       <g class="app-logo-eye-motion">
-        <polyline class="app-logo-eye app-logo-eye-left" points={APP_LOGO_EYE_POINTS.left} />
+        {OPENBOT_X_BUILD ? (
+          <path class="app-logo-eye app-logo-eye-left" d={X_LOGO_EYE_PATHS.left} />
+        ) : (
+          <polyline class="app-logo-eye app-logo-eye-left" points={APP_LOGO_EYE_POINTS.left} />
+        )}
       </g>
       <g class="app-logo-eye-motion">
-        <polyline class="app-logo-eye app-logo-eye-right" points={APP_LOGO_EYE_POINTS.right} />
+        {OPENBOT_X_BUILD ? (
+          <path class="app-logo-eye app-logo-eye-right" d={X_LOGO_EYE_PATHS.right} />
+        ) : (
+          <polyline class="app-logo-eye app-logo-eye-right" points={APP_LOGO_EYE_POINTS.right} />
+        )}
       </g>
     </svg>
   );

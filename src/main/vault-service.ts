@@ -773,19 +773,23 @@ export class VaultService {
     return outcome.saved ?? (yield* vaultError("error.vault.itemMissing"));
   });
 
+  #apiKeysForAgent(agentId: string): StoredApiKey[] {
+    if (this.#status !== "ready") return [];
+    const keys = new Map<string, StoredApiKey>();
+    const { apiKeys } = this.#store.read();
+    for (const item of apiKeys) if (item.agents === undefined) keys.set(item.name, item);
+    for (const item of apiKeys) if (item.agents?.includes(agentId)) keys.set(item.name, item);
+    return [...keys.values()];
+  }
+
   readonly items: VaultItems = {
     ready: () => this.#status === "ready",
     status: () => this.#status,
     reload: () => this.reload().pipe(Effect.map(({ status }) => status)),
-    apiKeys: (agentId) => {
-      if (this.#status !== "ready") return [];
-      const keys = new Map<string, { value: string; own: boolean }>();
-      const { apiKeys } = this.#store.read();
-      for (const item of apiKeys) if (item.agents === undefined) keys.set(item.name, { value: item.key, own: false });
-      for (const item of apiKeys)
-        if (item.agents?.includes(agentId)) keys.set(item.name, { value: item.key, own: onlyFor(item, agentId) });
-      return [...keys].map(([name, { value, own }]) => ({ name, value, own }));
-    },
+    apiKeyMetadata: (agentId) =>
+      this.#apiKeysForAgent(agentId).map((item) => ({ name: item.name, own: onlyFor(item, agentId) })),
+    apiKeys: (agentId) =>
+      this.#apiKeysForAgent(agentId).map((item) => ({ name: item.name, value: item.key, own: onlyFor(item, agentId) })),
     sharedApiKeys: () =>
       this.#status === "ready"
         ? this.#store

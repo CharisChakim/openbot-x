@@ -22,6 +22,13 @@ export const APP_LANGUAGES = [
 
 export type AppLanguage = (typeof APP_LANGUAGES)[number];
 
+declare const __OPENBOT_X_BUILD__: boolean;
+export const OPENBOT_X_BUILD = typeof __OPENBOT_X_BUILD__ !== "undefined" && __OPENBOT_X_BUILD__;
+
+export function openBotXLanguage(language: AppLanguage): "en" | "id" {
+  return language === "id" ? "id" : "en";
+}
+
 export const DEFAULT_APP_LANGUAGE: AppLanguage = "system";
 
 export interface AppLanguagePreference {

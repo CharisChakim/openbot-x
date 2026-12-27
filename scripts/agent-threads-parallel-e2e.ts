@@ -123,7 +123,7 @@ try {
     .first()
     .click();
   await page
-    .getByRole("button", { name: english("conversation.threads.new"), exact: true })
+    .getByRole("button", { name: english("composer.newChat.action"), exact: true })
     .first()
     .waitFor({ timeout: UI_WAIT_MS });
 
@@ -163,7 +163,8 @@ try {
   assert.ok(current);
   await threadMenuButton(page).click();
   await page
-    .getByRole("menuitem", { name: new RegExp(literal(current.title.slice(0, 40))) })
+    .getByRole("dialog", { name: english("conversation.threads.history"), exact: true })
+    .getByRole("button", { name: new RegExp(literal(current.title.slice(0, 40))) })
     .first()
     .click();
   await tab(current.title).waitFor({ timeout: UI_WAIT_MS });

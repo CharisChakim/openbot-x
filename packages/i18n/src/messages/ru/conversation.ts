@@ -282,4 +282,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "Терминал",
   "conversation.terminal.exited": "Оболочка завершилась с кодом {code}.",
   "conversation.terminal.restart": "Перезапустить",
+  "conversation.threads.history": "История чатов",
+  "conversation.threads.historySearch": "Поиск по темам чатов",
+  "conversation.threads.historyEmpty": "Чатов пока нет",
+  "conversation.threads.view.greeting": "О чём поговорим дальше?",
 } as const satisfies PartialTranslation<typeof source>;

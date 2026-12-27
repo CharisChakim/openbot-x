@@ -5,6 +5,23 @@
   padding: 0 var(--openbot-space-1-5) var(--openbot-space-1-5);
 }
 
+.composer-follow-ups {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  padding: var(--openbot-space-1) var(--openbot-space-2);
+}
+
+.composer-follow-ups .ui-button {
+  border-radius: var(--openbot-radius-pill);
+  font-size: var(--openbot-text-sm);
+  color: var(--openbot-text-secondary);
+}
+
 .team-typing-dots {
   display: flex;
   align-items: center;

@@ -98,7 +98,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     if (failed) throw new Error(text.t("account.usage.readFailed"));
   }
   const mediaCredits = createWorkflowMediaCredits(
-    () => (windowPage.page() === "workflows" ? usage.state.serverId : null),
+    () => (windowPage.creditsShown() && windowPage.page() === "workflows" ? usage.state.serverId : null),
     desktopMediaCredits,
   );
   const serverResources = createRailServerResources({
@@ -223,7 +223,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       customAgentUsage={localAgentUsage()}
       serverResources={serverResources()}
       mediaCredits={mediaCredits()}
-      creditModels={creditModels()}
+      creditModels={windowPage.creditsShown() ? creditModels() : undefined}
       onMediaCredits={(provider) => {
         windowPage.leavePricing();
         setPendingPluginConnect(false);
@@ -293,7 +293,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
               onInstallServer={serverActions.addMenuInstallServer()}
               addCreatesServer={serverActions.addCreatesServer()}
               hiddenServers={serverActions.hiddenServers()}
-              credits={windowPage.creditsMenu()}
+              credits={windowPage.creditsShown() ? windowPage.creditsMenu() : undefined}
               wrapped={wrapped.entry()}
               {...serverActions.callbacks}
             />
@@ -315,9 +315,13 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       }
       help={
         <RailHelpMenu
+          showCredits={windowPage.creditsShown()}
           version={whatsNew.state.version}
           onOpenWhatsNew={whatsNew.reopen}
-          onOpenLink={(destination) => void appPort().openExternal(destination)}
+          onOpenLink={(destination) => {
+            if (destination === "changelog" && whatsNew.supportsOfficial()) void whatsNew.showOfficial();
+            else void appPort().openExternal(destination);
+          }}
           onOpenUrl={appPort().openUrl}
         />
       }

@@ -4,6 +4,7 @@ import {
   parseBrowserProfileId,
   parseBrowserProfileName,
   parseClearBrowserDataInput,
+  parseSetBrowserSiteLogin,
   parseUpdateAgentBrowserProfileInput,
   parseUpdateBrowserProfileInput,
 } from "@openbot/contracts/ipc";
@@ -11,6 +12,10 @@ import {
   BROWSER_PROFILES_CAPABILITY,
   BROWSER_PROFILES_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import {
+  BROWSER_SITE_LOGINS_CAPABILITY,
+  BROWSER_SITE_LOGINS_ROUTES,
+} from "@openbot/contracts/team-protocol/browser-site-logins-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { AgentNotFoundError } from "../agent-admin-settings";
@@ -21,6 +26,8 @@ import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
 import { readJson, requireAdmin, requireVisibleBodyAgent, stringField } from "./request-helpers";
 
 const ADMIN_ROUTES = new Set<string>([
+  BROWSER_SITE_LOGINS_ROUTES.list,
+  BROWSER_SITE_LOGINS_ROUTES.set,
   BROWSER_PROFILES_ROUTES.list,
   BROWSER_PROFILES_ROUTES.create,
   BROWSER_PROFILES_ROUTES.update,
@@ -41,6 +48,11 @@ export async function routeBrowserProfiles(
   if (method !== "POST" || (!tabs && !ADMIN_ROUTES.has(url.pathname))) return "unmatched";
   if (!profiles || !capabilities.has(BROWSER_PROFILES_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
+  if (
+    (url.pathname === BROWSER_SITE_LOGINS_ROUTES.list || url.pathname === BROWSER_SITE_LOGINS_ROUTES.set) &&
+    !capabilities.has(BROWSER_SITE_LOGINS_CAPABILITY)
+  )
+    throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
   if (tabs) {
     await readJson(request);
     const hidden = (tabId: string) => !canAdministerServer(member.role) && browser.isPrivate(tabId);
@@ -56,6 +68,13 @@ export async function routeBrowserProfiles(
   });
   try {
     switch (url.pathname) {
+      case BROWSER_SITE_LOGINS_ROUTES.list: {
+        const { sites } = profiles.listSiteLogins();
+        return json(200, { sites: sites.map((site) => ({ origin: site.origin, agentIds: visible(site.agentIds) })) });
+      }
+      case BROWSER_SITE_LOGINS_ROUTES.set:
+        await runCauseEffect(profiles.setSiteLogin(parse(() => parseSetBrowserSiteLogin(body))));
+        return json(200, {});
       case BROWSER_PROFILES_ROUTES.list: {
         const list = profiles.list();
         return json(200, { profiles: list.profiles.map(project), sharedAgentIds: visible(list.sharedAgentIds) });

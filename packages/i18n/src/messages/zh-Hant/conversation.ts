@@ -265,4 +265,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "終端",
   "conversation.terminal.exited": "Shell 已退出，程式碼為 {code}。",
   "conversation.terminal.restart": "重新啟動",
+  "conversation.threads.history": "聊天記錄",
+  "conversation.threads.historySearch": "搜尋聊天主題",
+  "conversation.threads.historyEmpty": "還沒有聊天",
+  "conversation.threads.view.greeting": "接下來聊些什麼？",
 } as const satisfies PartialTranslation<typeof source>;

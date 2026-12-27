@@ -126,7 +126,7 @@ async function openAgent(name: string): Promise<void> {
     .first()
     .click();
   await page
-    .getByRole("button", { name: english("conversation.threads.new"), exact: true })
+    .getByRole("button", { name: english("composer.newChat.action"), exact: true })
     .first()
     .waitFor({ timeout: UI_WAIT_MS });
 }
@@ -135,7 +135,8 @@ async function openThread(title: string): Promise<void> {
   if ((await tab(title).count()) === 0) {
     await threadMenuButton(page).click();
     await page
-      .getByRole("menuitem", { name: new RegExp(`${literal(title)}(?! #\\d)`) })
+      .getByRole("dialog", { name: english("conversation.threads.history"), exact: true })
+      .getByRole("button", { name: new RegExp(`${literal(title)}(?! #\\d)`) })
       .first()
       .click();
   }
@@ -251,10 +252,10 @@ try {
   assert.equal(first.title, `${sourceTitle} #3`);
 
   await threadMenuButton(page).click();
-  const menu = page.getByRole("menu").last();
-  await menu.getByRole("menuitem", { name: new RegExp(literal(`${sourceTitle} #3`)) }).waitFor({ timeout: UI_WAIT_MS });
+  const menu = page.getByRole("dialog", { name: english("conversation.threads.history"), exact: true });
+  await menu.getByRole("button", { name: new RegExp(literal(`${sourceTitle} #3`)) }).waitFor({ timeout: UI_WAIT_MS });
   const titles = [sourceTitle, `${sourceTitle} #3`, `${sourceTitle} #2`];
-  const names = (await menu.getByRole("menuitem").allInnerTexts()).map((name) => name.replace(/\s+/g, " "));
+  const names = (await menu.getByRole("button").allInnerTexts()).map((name) => name.replace(/\s+/g, " "));
   report.threadMenu = {
     order: names.map((name) => titles.findLast((title) => name.includes(title)) ?? "").filter(Boolean),
   };

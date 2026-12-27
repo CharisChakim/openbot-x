@@ -150,7 +150,7 @@ function webhookSecretKeyText(routineId: string, otherOwner: string | undefined)
   const key = webhookSecretKeyName(routineId);
   if (otherOwner !== undefined)
     return `When a person gives ${otherOwner} the secret, ${otherOwner} has the API key ${key}, and you do not: ${otherOwner} adds it to the sender. Do not show the secret in the chat.`;
-  return `When a person gives you the secret, you have the API key ${key}: list_api_keys gives the path of its file. Do not show the secret in the chat.`;
+  return `When a person gives you the secret, you have the API key ${key}: list_api_keys gives its permitted access. Vault-only entries have no file path. Do not show the secret in the chat.`;
 }
 
 export function webhookRoutineToolResult(

@@ -259,6 +259,7 @@ export function createConversationViewScope(props: ConversationProps) {
     editingPendingSave,
     setEditingPendingSave,
     persistDrafts,
+    draftScope,
     composerFocusRequest,
     setComposerFocusRequest,
     pendingSends,
@@ -632,35 +633,19 @@ export function createConversationViewScope(props: ConversationProps) {
     conversationRuntime(props).agent.discardAttachmentImport?.(requestId);
   };
   const reattachingUploads = new Map<string, string>();
-  const retryUpload = (requestId: string) => {
-    const missingTarget = isMissingAttachmentUpload(requestId) ? attachmentUploads.get(requestId)?.target : undefined;
-    if (missingTarget) reattachingUploads.set(composerDraftKey(missingTarget), requestId);
-    else conversationRuntime(props).agent.retryAttachmentImport?.(requestId);
+  const retryUpload = (requestId: string, openPicker: () => void) => {
+    const missing = isMissingAttachmentUpload(requestId) ? attachmentUploads.get(requestId) : undefined;
+    if (missing) {
+      reattachingUploads.set(missing.draftKey, requestId);
+      openPicker();
+    } else conversationRuntime(props).agent.retryAttachmentImport?.(requestId);
   };
-  const finishReattach = (target: ConversationTarget) => {
-    const key = composerDraftKey(target);
+  const finishReattach = (key: string) => {
     const requestId = reattachingUploads.get(key);
     if (!requestId) return;
     reattachingUploads.delete(key);
     attachmentUploads.remove(requestId);
   };
-  createEffect(
-    () => {
-      const target = currentTarget();
-      const online = props.server?.kind !== "remote" || props.server.state === "online";
-      return !channel && online ? target : undefined;
-    },
-    (target) => {
-      if (target)
-        void checkRestoredAttachments({
-          target,
-          pendingKeys: restoredAttachmentDraftKeys,
-          drafts: agentDrafts,
-          setDrafts: setAgentDrafts,
-          uploads: attachmentUploads,
-        });
-    },
-  );
   const currentPendingSends = createMemo(() => pendingSends.list(currentTarget()));
   const startingDeliveryIds = createMemo(() => {
     const ids = new Set<string>();
@@ -1407,7 +1392,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setThreadDrafts: channel ? setChannelDrafts : controller.setThreadDrafts,
     edit: controller.threadQueueEdit,
     setEdit: controller.setThreadQueueEdit,
-    persist: persistDrafts,
+    queueEditScope: persistDrafts ? draftScope : null,
   });
   const draftThreads = (key: string | undefined) => {
     const teammate = panelTeammateThread();
@@ -1427,7 +1412,50 @@ export function createConversationViewScope(props: ConversationProps) {
     keepsAttachment: threadQueue.keepsAttachment,
     uploadFailed: (key) => attachmentUploads.hasFailed(key),
     refuseUpload: attachmentUploads.refuse,
+    finishReattach,
   });
+  createEffect(
+    () => {
+      const target = currentTarget();
+      if (!target || (props.server?.kind === "remote" && props.server.state !== "online")) return;
+      const beside = activeRightPanel() === "thread" ? shownPanelThreadId() : null;
+      const teammate = shownTeammateThread();
+      return {
+        target,
+        editing: !channel && editingAgentId() === target.agentId && editingServerId() === target.serverId,
+        editingThread: controller.threadQueueEdit()?.draftKey,
+        threadKeys: [
+          threadComposer.openDraftKey(),
+          beside ? threadComposer.sideDraftKey(beside) : undefined,
+          teammate ? threadComposer.sideDraftKey(teammate.taskId) : undefined,
+        ],
+      };
+    },
+    (visible) => {
+      if (!visible) return;
+      const { target, editing, editingThread, threadKeys } = visible;
+      if (!editing)
+        void checkRestoredAttachments({
+          target,
+          draftKey: composerDraftKey(target),
+          pendingKeys: channel ? restoredAttachmentDraftKeys.channels : restoredAttachmentDraftKeys.agents,
+          drafts,
+          setDrafts,
+          uploads: attachmentUploads,
+        });
+      for (const draftKey of threadKeys) {
+        if (!draftKey || draftKey === editingThread) continue;
+        void checkRestoredAttachments({
+          target,
+          draftKey,
+          pendingKeys: channel ? restoredAttachmentDraftKeys.channels : restoredAttachmentDraftKeys.threads,
+          drafts: channel ? channelDrafts : controller.threadDrafts,
+          setDrafts: channel ? setChannelDrafts : controller.setThreadDrafts,
+          uploads: attachmentUploads,
+        });
+      }
+    },
+  );
   const messagePins = createMessagePinsStore({ props });
   const [threadFocusRequest, setThreadFocusRequest] = createSignal(0);
   const [besideFocusRequest, setBesideFocusRequest] = createSignal<BesideFocusRequest>({ draftKey: null, nonce: 0 });
@@ -1797,7 +1825,7 @@ export function createConversationViewScope(props: ConversationProps) {
     setEditingOriginalAttachmentIds,
     editingPendingSave,
     setEditingPendingSave,
-    persistQueueEdit: persistDrafts,
+    queueEditScope: persistDrafts ? draftScope : null,
     submitting,
     setSubmitting,
     voicePhase,
@@ -2326,7 +2354,6 @@ export function createConversationViewScope(props: ConversationProps) {
         const target = retried?.target ?? currentTarget();
         if (target?.serverId === event.serverId) {
           attachmentImports.set(event.requestId, target);
-          finishReattach(target);
           clearConversationError(target);
           importSounds.started(event.requestId);
           attachmentUploads.start(event.requestId, target, event.files, { refused: event.refused });
@@ -2352,11 +2379,15 @@ export function createConversationViewScope(props: ConversationProps) {
         if (target) {
           if (event.attachments.length > 0) importSounds.finished(event.requestId, "success");
           else importSounds.cancel(event.requestId);
-          void addAttachments(event.attachments, target).finally(() => {
-            attachmentImports.delete(event.requestId);
-            attachmentUploads.remove(event.requestId);
-            syncAttachmentImports();
-          });
+          void addAttachments(event.attachments, target)
+            .then((accepted) => {
+              if (accepted.length) finishReattach(composerDraftKey(target));
+            })
+            .finally(() => {
+              attachmentImports.delete(event.requestId);
+              attachmentUploads.remove(event.requestId);
+              syncAttachmentImports();
+            });
         } else {
           importSounds.cancel(event.requestId);
           syncAttachmentImports();

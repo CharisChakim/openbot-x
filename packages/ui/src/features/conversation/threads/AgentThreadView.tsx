@@ -24,6 +24,7 @@ import type {
   ComposerMcpServer,
   ComposerThread,
 } from "@openbot/ui/data";
+import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import {
   AgentActivityIndicator,
   type AgentActivityLabel,
@@ -60,6 +61,7 @@ import {
   type ComposerSelection,
   type QuoteRequest,
 } from "@openbot/ui/features/conversation/ComposerEditor";
+import { ComposerFollowUps } from "@openbot/ui/features/conversation/ComposerFollowUps";
 import { ComposerNotice } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerReplyPreview } from "@openbot/ui/features/conversation/ComposerReplyPreview";
 import {
@@ -257,6 +259,7 @@ export interface AgentThreadViewProps {
   routineTasks?: readonly AgentTask[] | undefined;
   loadThreadMessage?: ((taskId: string, messageId: string) => Promise<boolean>) | undefined;
   task: AgentTask | null;
+  draftChat?: boolean;
   limit: number;
   agent: AgentProfile;
   channel?: AgentThreadChannel | undefined;
@@ -292,6 +295,7 @@ export interface AgentThreadViewProps {
   onAttachFiles?: (() => void) | undefined;
   onTeach?: (() => void) | undefined;
   onSideQuestion?: (() => void) | undefined;
+  onNewChat?: (() => void) | undefined;
   voice?: AgentThreadVoice | undefined;
   voiceCall?: AgentThreadVoiceCall | undefined;
   focusRequest?: number | undefined;
@@ -736,12 +740,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     return () => setDeleteTargetId(message.id);
   };
   const deleteMessage = (messageId: string) => props.onDeleteMessage?.(messageId) ?? Promise.resolve();
-  const title = () => props.task?.title ?? t("conversation.threads.new");
+  const title = () => props.task?.title ?? t(props.draftChat ? "composer.newChat.action" : "conversation.threads.new");
   const placeholder = () => {
     if (props.task?.state === "closed") return t("conversation.threads.view.restorePlaceholder");
     return props.task
       ? t("conversation.threads.view.placeholder", { name: props.channel?.name ?? props.agent.name })
-      : t("conversation.threads.view.newPlaceholder", { name: props.agent.name });
+      : t(props.draftChat ? "composer.placeholder.message" : "conversation.threads.view.newPlaceholder", {
+          name: props.agent.name,
+        });
   };
   const voicePhase = () => props.voice?.phase ?? "idle";
   const recording = () => voicePhase() === "recording";
@@ -1123,6 +1129,23 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       (props.pendingImages?.length ?? 0) > 0 ||
       (props.uploads?.length ?? 0) > 0);
   const draftEmpty = () => props.draft.trim().length === 0 && (props.rowAttachments?.length ?? 0) === 0;
+  const showFollowUps = () =>
+    canSend() &&
+    !props.channel &&
+    props.task?.state === "idle" &&
+    !props.task.activeTurnId &&
+    !failed() &&
+    !props.newerMessages &&
+    !props.waitsForAnswer &&
+    !props.approval &&
+    !props.replyTo &&
+    !props.queue?.editingDeliveryId &&
+    !queueOpen() &&
+    !sending() &&
+    !props.draft &&
+    !props.draftAttachments?.length &&
+    !hasRow() &&
+    voicePhase() === "idle";
   const sendButton = () => (
     <ComposerSendControl
       stop={active() && draftEmpty() && !recording()}
@@ -1167,6 +1190,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           props.scrollRef?.(element);
         }}
         class={["conversation-scroll agent-thread-scroll", fades.classes()]}
+        data-draft={props.draftChat ? "" : undefined}
         data-selection-scope=""
         aria-label={t("conversation.threads.view.label", { title: title() })}
         onScroll={() => {
@@ -1489,7 +1513,26 @@ export function AgentThreadView(props: AgentThreadViewProps) {
           </Show>
         </div>
       </section>
-      <div class="composer-wrap" hidden={!canSend()}>
+      <section
+        class="composer-wrap"
+        hidden={!canSend()}
+        data-thread-draft={props.draftChat ? "" : undefined}
+        aria-label={props.draftChat ? title() : undefined}
+      >
+        <Show when={props.draftChat}>
+          <div class="agent-thread-draft-greeting">
+            <AgentAvatar agent={props.agent} mood="responded" motion="always" class="agent-thread-draft-avatar" />
+            <h2 class="agent-thread-draft-title">{t("conversation.threads.view.greeting")}</h2>
+          </div>
+        </Show>
+        <ComposerFollowUps
+          enabled={showFollowUps()}
+          messages={props.messages}
+          onChoose={(text) => {
+            props.onDraftChange(text);
+            setReplyFocus((current) => current + 1);
+          }}
+        />
         <div class="composer-stack">
           <ComposerStackCard when={failed()}>
             {(task) => {
@@ -1645,13 +1688,16 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               onPickSkill={() => setSkillPickerRequest((current) => current + 1)}
               onTeach={props.onTeach}
               onSideQuestion={props.onSideQuestion}
+              onNewChat={props.onNewChat}
             />
             <div class="composer-primary-actions">
               {props.modelPicker}
               <Show when={props.task?.id} keyed>
                 {(_taskId) => (
                   <Show when={props.context}>
-                    {(usage) => <ContextUsageMeter usage={usage()} compact={props.onCompactContext} />}
+                    {(usage) => (
+                      <ContextUsageMeter usage={usage()} compact={props.onCompactContext} onNewChat={props.onNewChat} />
+                    )}
                   </Show>
                 )}
               </Show>
@@ -1684,7 +1730,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
             </div>
           </div>
         </form>
-      </div>
+      </section>
       <DeleteMessageDialog
         messageId={deleteTargetId()}
         onDelete={deleteMessage}

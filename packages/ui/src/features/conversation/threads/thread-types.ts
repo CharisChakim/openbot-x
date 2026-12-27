@@ -49,6 +49,7 @@ export interface FinishedThreadArchive {
 }
 
 export interface ThreadHeaderProps {
+  mainChat?: { topic: string } | undefined;
   threads: readonly ThreadItem[];
   tabs: readonly ThreadItem[];
   besideIds?: readonly string[] | undefined;

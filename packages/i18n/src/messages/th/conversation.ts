@@ -267,4 +267,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "เทอร์มินัล",
   "conversation.terminal.exited": "เชลล์หยุดทำงานด้วยรหัส {code}",
   "conversation.terminal.restart": "เริ่มใหม่",
+  "conversation.threads.history": "ประวัติแชท",
+  "conversation.threads.historySearch": "ค้นหาหัวข้อแชท",
+  "conversation.threads.historyEmpty": "ยังไม่มีแชท",
+  "conversation.threads.view.greeting": "ต่อไปเราคุยเรื่องอะไรกันดี",
 } as const satisfies PartialTranslation<typeof source>;

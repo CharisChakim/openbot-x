@@ -264,4 +264,8 @@ export const messages = {
   "conversation.sidePanel.pane.terminal": "终端",
   "conversation.terminal.exited": "Shell 已退出，代码为 {code}。",
   "conversation.terminal.restart": "重新启动",
+  "conversation.threads.history": "聊天记录",
+  "conversation.threads.historySearch": "搜索聊天主题",
+  "conversation.threads.historyEmpty": "还没有聊天",
+  "conversation.threads.view.greeting": "接下来聊些什么？",
 } as const satisfies PartialTranslation<typeof source>;

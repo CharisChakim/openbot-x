@@ -160,7 +160,7 @@ export interface ComposerActionsDeps {
   leaveOldMessages: () => Promise<void>;
   pendingSends: PendingSendStore;
   attachmentPicker: () => HTMLInputElement | undefined;
-  persistQueueEdit: boolean;
+  queueEditScope: string | null;
   promptComposerAnswer: () => QuestionPromptComposerAnswer | undefined;
   holdForUnsavedKey: (resend: () => void) => boolean;
 }
@@ -221,11 +221,12 @@ function attachmentSlots(draft: ComposerDraft): number {
 
 export function createComposerActions(deps: ComposerActionsDeps) {
   function storeQueueEdit(edit: StoredQueueEdit): void {
-    if (deps.persistQueueEdit) window.localStorage.setItem(QUEUE_EDIT_STORAGE_KEY, JSON.stringify(edit));
+    if (deps.queueEditScope !== null)
+      window.localStorage.setItem(QUEUE_EDIT_STORAGE_KEY + deps.queueEditScope, JSON.stringify(edit));
   }
 
   function clearStoredQueueEdit(): void {
-    if (deps.persistQueueEdit) window.localStorage.removeItem(QUEUE_EDIT_STORAGE_KEY);
+    if (deps.queueEditScope !== null) window.localStorage.removeItem(QUEUE_EDIT_STORAGE_KEY + deps.queueEditScope);
   }
 
   function updateTeamTyping(text: string): void {

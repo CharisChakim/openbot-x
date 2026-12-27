@@ -13,6 +13,7 @@ type HelpLink = "changelog" | "guides" | "discord" | "report-problem" | "feedbac
 const HELP_NEWS_COUNT = 3;
 
 export function RailHelpMenu(props: {
+  showCredits?: boolean;
   version: string | null;
   onOpenWhatsNew: () => void;
   onOpenLink: (destination: HelpLink) => void;
@@ -57,7 +58,8 @@ export function RailHelpMenu(props: {
   return (
     <HelpMenu
       news={news()}
-      creditModels={creditModels()}
+      showCredits={props.showCredits}
+      creditModels={props.showCredits === false ? undefined : creditModels()}
       triggerClass="window-rail-button"
       onOpen={() => void loadNews()}
       onOpenWhatsNew={props.onOpenWhatsNew}

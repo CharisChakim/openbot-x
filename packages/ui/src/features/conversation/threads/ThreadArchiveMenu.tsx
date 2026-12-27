@@ -1,6 +1,6 @@
 import type { AppTextKey } from "@openbot/i18n";
 import { THREAD_ARCHIVE_DAYS, type ThreadArchiveDays, threadsOlderThan } from "@openbot/team-client/agent-tasks";
-import { ChevronRight, DropdownMenu, ListChecks } from "@openbot/ui";
+import { buttonVariants, ChevronRight, DropdownMenu, ListChecks } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { For, onCleanup, Show } from "solid-js";
 import type { FinishedThreadArchive } from "./thread-types";
@@ -20,22 +20,26 @@ interface ThreadArchiveMenuProps {
 export function ThreadArchiveMenu(props: ThreadArchiveMenuProps) {
   const { t } = useText();
   return (
-    <DropdownMenu.Sub
+    <DropdownMenu.Root
+      placement="right-start"
       onOpenChange={(open) => {
         if (!open) props.onPreview(null);
       }}
     >
-      <DropdownMenu.SubTrigger disabled={props.archive.threads.length === 0}>
+      <DropdownMenu.Trigger
+        class={buttonVariants({ variant: "ghost", size: "sm", class: "agent-threads-menu-item" })}
+        disabled={props.archive.threads.length === 0}
+      >
         <ListChecks class="agent-context-icon size-4" aria-hidden="true" />
         <span>{t("conversation.threads.archiveFinished.title")}</span>
         <ChevronRight class="agent-context-submenu-chevron size-4" aria-hidden="true" />
-      </DropdownMenu.SubTrigger>
+      </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent class="ui-action-menu agent-context-menu agent-context-submenu">
+        <DropdownMenu.Content class="ui-action-menu agent-context-menu agent-context-submenu">
           <ThreadArchiveAges {...props} />
-        </DropdownMenu.SubContent>
+        </DropdownMenu.Content>
       </DropdownMenu.Portal>
-    </DropdownMenu.Sub>
+    </DropdownMenu.Root>
   );
 }
 

@@ -137,14 +137,15 @@ export function createStableConversationState(
   props: Pick<ConversationProps, "onTypingChange">,
   persistDrafts = true,
   storedDrafts: StoredComposerDrafts | null = null,
+  draftScope = "",
 ) {
-  const restoredEdit = persistDrafts ? readStoredQueueEdit() : null;
+  const restoredEdit = persistDrafts ? readStoredQueueEdit(draftScope) : null;
   const [drafts, setDrafts] = createSignal<Record<string, ComposerDraft>>({
     ...storedDrafts?.agents,
     ...(restoredEdit ? { [composerDraftKey(restoredEdit)]: restoredEdit.draft } : {}),
   });
   const [channelDrafts, setChannelDrafts] = createSignal<Record<string, ComposerDraft>>(storedDrafts?.channels ?? {});
-  const restoredThreadEdit = persistDrafts ? readStoredThreadQueueEdit() : null;
+  const restoredThreadEdit = persistDrafts ? readStoredThreadQueueEdit(draftScope) : null;
   const [threadDrafts, setThreadDrafts] = createSignal<Record<string, ComposerDraft>>({
     ...storedDrafts?.threads,
     ...(restoredThreadEdit ? { [restoredThreadEdit.draftKey]: restoredThreadEdit.draft } : {}),
@@ -183,7 +184,11 @@ export function createStableConversationState(
   const attachmentUploads = createAttachmentUploadStore();
   const [promptSuggestions, setPromptSuggestions] = createStore<Record<string, PromptSuggestion>>({});
   const [typedPromptAnswers, setTypedPromptAnswers] = createStore<Record<string, Record<string, string>>>({});
-  const restoredAttachmentDraftKeys = restoredAttachmentKeys(storedDrafts?.agents);
+  const restoredAttachmentDraftKeys = {
+    agents: restoredAttachmentKeys(storedDrafts?.agents),
+    channels: restoredAttachmentKeys(storedDrafts?.channels),
+    threads: restoredAttachmentKeys(storedDrafts?.threads),
+  };
   const [conversationErrors, setConversationErrors] = createSignal<Record<string, string>>({});
   const [conversationErrorRuns, setConversationErrorRuns] = createSignal<
     Record<
@@ -237,7 +242,7 @@ export function createStableConversationState(
           pendingSave: editingPendingSave() ?? undefined,
         };
         try {
-          window.localStorage.setItem(QUEUE_EDIT_STORAGE_KEY, JSON.stringify(current));
+          window.localStorage.setItem(QUEUE_EDIT_STORAGE_KEY + draftScope, JSON.stringify(current));
         } catch {
           setConversationErrors((currentErrors) => ({
             ...currentErrors,
@@ -262,7 +267,7 @@ export function createStableConversationState(
       const current = untrack(threadEditDraft);
       if (current?.editId !== edit.editId) return;
       try {
-        storeThreadQueueEdit(current);
+        storeThreadQueueEdit(current, draftScope);
       } catch {
         actionToast.error(currentText().t("composer.error.saveEditLocally"));
       }
@@ -274,16 +279,19 @@ export function createStableConversationState(
     };
   });
   if (storedDrafts && persistDrafts)
-    writeComposerDraftsOnChange({
-      drafts,
-      channelDrafts,
-      threadDrafts,
-      editingAgentId,
-      editingServerId,
-      editingDraftBackup,
-      threadQueueEdit,
-      unsentDrafts: pendingSends.unsentDrafts,
-    });
+    writeComposerDraftsOnChange(
+      {
+        drafts,
+        channelDrafts,
+        threadDrafts,
+        editingAgentId,
+        editingServerId,
+        editingDraftBackup,
+        threadQueueEdit,
+        unsentDrafts: pendingSends.unsentDrafts,
+      },
+      draftScope,
+    );
   const [composerErrors, setComposerErrors] = createSignal<Record<string, string>>({});
   const [composerErrorReferences, setComposerErrorReferences] = createSignal<Record<string, UserErrorDetails>>({});
   const [voicePhase, setVoicePhase] = createSignal<"idle" | "preparing" | "requesting" | "recording" | "transcribing">(
@@ -474,6 +482,7 @@ export function createStableConversationState(
     editingPendingSave,
     setEditingPendingSave,
     persistDrafts,
+    draftScope,
     composerFocusRequest,
     setComposerFocusRequest,
     pendingSends,

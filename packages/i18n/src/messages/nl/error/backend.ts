@@ -68,6 +68,10 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "Deze site vraagt om een eigen gebruikersnaam en wachtwoord. OpenBot kan dit soort aanmelding niet vanaf deze computer versturen.",
   "error.backend.browserStopUnsupported": "Deze externe host kan het laden van een pagina niet stoppen.",
+  "error.backend.browserSiteLoginDenied":
+    "Open de site voor een toegestane agent in een nieuw tabblad zonder profielproxy. Controleer Aanmeldingen bij sites in Browserprofielen.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot kan de aanmeldregels niet lezen of opslaan. Als lezen mislukt, wordt de browsertoegang geblokkeerd.",
   "error.backend.browserSiteDataUnsupported": "Deze externe host kan geen sitegegevens wissen.",
   "error.backend.browserSiteDataUnavailable":
     "Dit tabblad toont geen website, dus er zijn geen sitegegevens om te wissen.",

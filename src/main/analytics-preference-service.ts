@@ -24,6 +24,7 @@ export interface AnalyticsPreferenceServiceOptions {
   path: string;
   account: AnalyticsAccount;
   server: boolean;
+  disabled?: boolean;
   regionRetryMs?: number;
   setTrackingEnabled: (enabled: boolean) => void;
   followed: (enabled: boolean) => void;
@@ -35,6 +36,7 @@ export class AnalyticsPreferenceService {
   readonly #path: string;
   readonly #account: AnalyticsAccount;
   readonly #server: boolean;
+  readonly #disabled: boolean;
   readonly #regionRecorded = new Set<string>();
   readonly #regionDefaults = new Map<string, { checkedAt: number; regionDefault: boolean | null }>();
   readonly #regionRetryMs: number;
@@ -46,21 +48,25 @@ export class AnalyticsPreferenceService {
     this.#path = options.path;
     this.#account = options.account;
     this.#server = options.server;
+    this.#disabled = options.disabled === true;
     this.#regionRetryMs = options.regionRetryMs ?? REGION_UNKNOWN_RETRY_MS;
     this.#setTrackingEnabled = options.setTrackingEnabled;
     this.#followed = options.followed;
   }
 
   read(setupCompleted: boolean) {
+    if (this.#disabled) return Effect.succeed({ enabled: false });
     return this.#writes.withPermit(readAnalyticsPreference(this.#path, setupCompleted));
   }
 
   accountAnswer(): boolean | null {
+    if (this.#disabled) return false;
     const state = this.#account.getState();
     return state.status === "signed_in" ? (state.user.analyticsEnabled ?? null) : null;
   }
 
   saveDefault(setupCompleted: boolean) {
+    if (this.#disabled) return Effect.void;
     return this.#writes.withPermit(saveAnalyticsDefault(this.#path, setupCompleted));
   }
 
@@ -69,6 +75,7 @@ export class AnalyticsPreferenceService {
     enabled: boolean,
     chosen: boolean,
   ) {
+    if (this.#disabled) return { enabled: false };
     const preference = yield* this.#writes.withPermit(
       readSavedAnalyticsPreference(this.#path).pipe(
         Effect.map((saved) => saved?.keepOff ?? false),
@@ -83,6 +90,7 @@ export class AnalyticsPreferenceService {
   }).bind(this);
 
   followAccount(user: CentralAuthUser): void {
+    if (this.#disabled) return;
     this.#run(this.#follow(user), "The analytics answer did not sync.");
     if (this.#server) this.#startServerFollowTimer();
     else this.#run(this.#recordRegion(user.id), "The account did not save the analytics region.");

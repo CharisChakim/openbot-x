@@ -97,6 +97,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "补充更多细节，或直接发送",
   "dashboard.doc.ask.send": "发送",
   "dashboard.doc.ask.open": "询问 {agent}",
+  "dashboard.doc.artifact.askChanges": "请求修改",
+  "dashboard.doc.artifact.selectElement": "选择要编辑的元素。",
   "dashboard.doc.comment.placeholder": "添加评论",
   "dashboard.doc.comment.label": "对{part}的评论",
   "dashboard.doc.comment.save": "保存评论",

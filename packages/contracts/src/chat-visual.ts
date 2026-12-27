@@ -24,6 +24,8 @@ export const CHAT_VISUAL_OPEN_IMAGE = "openbot/notifications/open-image";
 export const CHAT_VISUAL_KEY_DOWN = "openbot/notifications/keydown";
 export const CHAT_VISUAL_SELECTION_CHANGED = "openbot/notifications/selection-changed";
 export const CHAT_VISUAL_FOCUSED = "openbot/notifications/focused";
+const CHAT_VISUAL_ELEMENT_PICKER = "openbot/notifications/element-picker";
+const CHAT_VISUAL_ELEMENT_PICKED = "openbot/notifications/element-picked";
 
 export type ChatVisualDisplayMode = "inline" | "fullscreen";
 const DISPLAY_MODES: readonly ChatVisualDisplayMode[] = ["inline", "fullscreen"];
@@ -32,6 +34,8 @@ export const CHAT_VISUAL_CONTEXT_LIMIT = 2_000;
 const IMAGE_SOURCE_LIMIT = 8 * 1_024 * 1_024;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml)[;,]/iu;
 const KEY_LIMIT = 32;
+const ELEMENT_LABEL_LIMIT = 200;
+const ELEMENT_SELECTOR_LIMIT = 512;
 const CONTENT_BLOCK_LIMIT = 32;
 const NOT_FILE_LINK = /^(?:[a-z][a-z\d+.-]*:|[/\\?#~]|$)|[\0\r\n]/iu;
 const LINK_SPACE = /[\t\n\r]/gu;
@@ -223,6 +227,11 @@ export interface ChatVisualRect {
   right: number;
 }
 
+export interface ChatVisualElement {
+  selector: string;
+  label: string;
+}
+
 export type ChatVisualMessage =
   | { type: "size"; height: number }
   | { type: "open-link"; id: number | string; url: string }
@@ -235,6 +244,7 @@ export type ChatVisualMessage =
   | { type: "open-image"; src: string; name: string }
   | { type: "key"; key: ChatVisualKey }
   | { type: "selection"; text: string; rect: ChatVisualRect }
+  | { type: "element-picked"; session: string; element: ChatVisualElement }
   | { type: "focused" };
 
 export function chatVisualFrameHeight(reported?: number, requested?: number): number {
@@ -277,6 +287,10 @@ export function chatVisualReplyMessage(id: number | string, result: ChatVisualRe
   return result
     ? ({ jsonrpc: "2.0", id, result } as const)
     : ({ jsonrpc: "2.0", id, error: { code: -32000, message: "Refused" } } as const);
+}
+
+export function chatVisualElementPickerMessage(session: string | null) {
+  return { jsonrpc: "2.0", method: CHAT_VISUAL_ELEMENT_PICKER, params: { session } } as const;
 }
 
 export function parseChatVisualMessage(data: unknown): ChatVisualMessage | null {
@@ -336,6 +350,12 @@ export function parseChatVisualMessage(data: unknown): ChatVisualMessage | null 
     }
     case CHAT_VISUAL_FOCUSED:
       return { type: "focused" };
+    case CHAT_VISUAL_ELEMENT_PICKED: {
+      const { session, selector, label } = params;
+      if (!isIdentifier(session) || !isBoundedString(selector, ELEMENT_SELECTOR_LIMIT) || !selector.trim()) return null;
+      if (!isBoundedString(label, ELEMENT_LABEL_LIMIT)) return null;
+      return { type: "element-picked", session, element: { selector: selector.trim(), label: label.trim() } };
+    }
     case CHAT_VISUAL_SELECTION_CHANGED: {
       const { text, top, left, bottom, right } = params;
       if (!isBoundedString(text, CHAT_VISUAL_CONTEXT_LIMIT)) return null;
@@ -446,12 +466,76 @@ try{apply(JSON.parse(decodeURIComponent(location.hash.slice(marker.length))));}c
 try{history.replaceState(null,"",location.href.split("#")[0]);}catch{}
 }
 const send=(message)=>parentWindow.postMessage(Object.assign({jsonrpc:"2.0"},message),"*");
+let elementSession=null,hoveredElement=null,pickedElement=null,pickerStyle=null;
+const setHoveredElement=(element)=>{
+if(hoveredElement===element)return;
+hoveredElement?.removeAttribute("data-openbot-visual-hovered");
+hoveredElement=element;
+element?.setAttribute("data-openbot-visual-hovered","");
+};
+const setElementSession=(session)=>{
+if(!baseStyle||session===elementSession)return;
+elementSession=session;
+setHoveredElement(null);
+pickedElement?.removeAttribute("data-openbot-visual-picked");
+pickedElement=null;
+pickerStyle?.remove();
+pickerStyle=null;
+if(!session)return;
+pickerStyle=document.createElement("style");
+pickerStyle.textContent="*{cursor:crosshair!important}[data-openbot-visual-hovered],[data-openbot-visual-picked]{outline:2px solid var(--accent,Highlight)!important;outline-offset:2px}";
+baseStyle.after(pickerStyle);
+};
+const elementAt=(target)=>{
+if(!(target instanceof Element)||target===root||target===document.body)return null;
+const labeled=target.closest("[data-label]");
+if(labeled&&labeled!==root&&labeled!==document.body)return labeled;
+return target.closest("svg")||target;
+};
+const elementSelector=(element)=>{
+let selector="";
+for(let current=element,depth=0;current&&current!==root&&depth<6;current=current.parentElement,depth++){
+const tag=CSS.escape(current.localName),id=current.id;
+const uniqueId=id&&id.length<=${ELEMENT_LABEL_LIMIT}&&document.getElementById(id)===current;
+let index=1;
+for(let sibling=current.previousElementSibling;!uniqueId&&sibling;sibling=sibling.previousElementSibling){if(sibling.localName===current.localName)index++;}
+const part=uniqueId?"#"+CSS.escape(id):tag+":nth-of-type("+index+")";
+const next=selector?part+" > "+selector:part;
+if(next.length>${ELEMENT_SELECTOR_LIMIT})break;
+selector=next;
+if(uniqueId)break;
+}
+return selector||element.localName.slice(0,${ELEMENT_SELECTOR_LIMIT});
+};
+const pickElement=(event)=>{
+event.preventDefault();
+event.stopImmediatePropagation();
+const element=elementAt(event.target);
+if(!element)return;
+pickedElement?.removeAttribute("data-openbot-visual-picked");
+pickedElement=element;
+element.setAttribute("data-openbot-visual-picked","");
+const text=element.getAttribute("data-label")?.trim()||element.getAttribute("aria-label")||element.getAttribute("alt")||element.getAttribute("title")||element.innerText||element.querySelector("title")?.textContent||"";
+const label=text.trim().replace(/\\s+/g," ").slice(0,${ELEMENT_LABEL_LIMIT});
+send({method:"${CHAT_VISUAL_ELEMENT_PICKED}",params:{session:elementSession,selector:elementSelector(element),label}});
+};
+addEventListener("pointerover",(event)=>{if(elementSession&&event.isTrusted)setHoveredElement(elementAt(event.target));},true);
+addEventListener("pointerout",(event)=>{if(elementSession&&event.isTrusted&&!event.relatedTarget)setHoveredElement(null);},true);
+addEventListener("click",(event)=>{if(elementSession&&event.isTrusted&&event.button===0)pickElement(event);},true);
+for(const type of ["pointerdown","pointerup","mousedown","mouseup"])addEventListener(type,(event)=>{if(elementSession&&event.isTrusted)event.stopImmediatePropagation();},true);
+for(const type of ["auxclick","contextmenu"])addEventListener(type,(event)=>{if(elementSession&&event.isTrusted){event.preventDefault();event.stopImmediatePropagation();}},true);
+addEventListener("keydown",(event)=>{if(elementSession&&event.isTrusted&&!event.isComposing&&event.key==="Enter")pickElement(event);},true);
 let nextId=1,displayMode="inline";
 const pending=new Map();
 const request=(method,params)=>new Promise((resolve,reject)=>{const id=nextId++;pending.set(id,{resolve,reject});send({id,method,params});});
 addEventListener("message",(event)=>{
 const data=event.data;
 if(event.source!==parentWindow||!data||data.jsonrpc!=="2.0")return;
+if(data.method==="${CHAT_VISUAL_ELEMENT_PICKER}"){
+const session=data.params?.session;
+if(session===null||(typeof session==="string"&&session.length<=${INPUT_LIMITS.identifier}))setElementSession(session);
+return;
+}
 if(data.method==="${CHAT_VISUAL_HOST_CONTEXT_CHANGED}"){
 const params=data.params||{};
 apply(params.styles&&params.styles.variables);
@@ -479,16 +563,18 @@ addEventListener("DOMContentLoaded",report);
 addEventListener("load",report);
 addEventListener("focus",(event)=>{if(event.isTrusted)send({method:"${CHAT_VISUAL_FOCUSED}",params:{}});});
 const fields=new Set(["INPUT","TEXTAREA","SELECT"]);
+const sendKey=(event)=>send({method:"${CHAT_VISUAL_KEY_DOWN}",params:{key:event.key,code:event.code,metaKey:event.metaKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,altKey:event.altKey,modifierAltGraph:event.getModifierState("AltGraph")}});
 addEventListener("keydown",(event)=>{
 if(!event.isTrusted||event.isComposing||event.keyCode===229||event.key==="Process"||event.repeat)return;
 const escape=event.key==="Escape"&&displayMode==="fullscreen";
+if(event.key==="Escape"&&elementSession&&!event.metaKey&&!event.ctrlKey){event.preventDefault();event.stopImmediatePropagation();sendKey(event);return;}
 if(!escape&&!event.metaKey&&!event.ctrlKey)return;
 const target=event.composedPath()[0];
 if(!escape&&target instanceof Element&&(fields.has(target.tagName)||target.isContentEditable))return;
 const late=(next)=>{
 removeEventListener("keydown",late);
 if(next!==event||event.defaultPrevented)return;
-send({method:"${CHAT_VISUAL_KEY_DOWN}",params:{key:event.key,code:event.code,metaKey:event.metaKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,altKey:event.altKey,modifierAltGraph:event.getModifierState("AltGraph")}});
+sendKey(event);
 };
 addEventListener("keydown",late);
 setTimeout(()=>removeEventListener("keydown",late));

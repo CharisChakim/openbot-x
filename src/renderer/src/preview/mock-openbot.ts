@@ -87,6 +87,7 @@ import {
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
+  type BrowserSiteLogins,
   type BrowsingMemoryPreference,
   type BusyMessageModePreference,
   browserProxyAddressText,
@@ -251,6 +252,7 @@ import {
   WORKFLOW_BUILDER_AGENT_ID,
   type WorkspaceDirectory,
   withAgentVoiceChange,
+  withBrowserSiteLogin,
 } from "@openbot/contracts/ipc";
 import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
@@ -879,6 +881,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     server: null,
     agents: [...levels].map(([agentId, level]) => ({ agentId, level })),
   });
+  let siteLogins: BrowserSiteLogins = { sites: [] };
   let browserProfiles: { id: string; name: string; hue: AvatarHue }[] = [
     { id: "0a1b2c3d4e5f60718293a4b5c6d7e8f9", name: "Client A", hue: 215 },
     { id: "f9e8d7c6b5a4938271605f4e3d2c1b0a", name: "Client B", hue: 30 },
@@ -3103,6 +3106,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentFastMode(input.agentId);
       },
+      listBrowserSiteLogins: async () => siteLogins,
+      setBrowserSiteLogin: async (input) => {
+        siteLogins = withBrowserSiteLogin(siteLogins, input);
+        emitAgentEvent({ type: "browser-profiles-changed" });
+      },
       listBrowserProfiles: async () => ({
         profiles: browserProfiles.map(browserProfileSummary),
         sharedAgentIds: agents.filter((agent) => agentBrowserProfile(agent).kind === "shared").map((agent) => agent.id),
@@ -4483,6 +4491,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     browser: mockBrowser.browser,
     update: {
       getStatus: async () => clone(updateStatus),
+      checkOfficialRelease: async () => null,
+      getOfficialReleaseNotes: async () => null,
       check: async () => {
         updateStatus = { ...updateStatus, phase: "up-to-date", availableVersion: null };
         emit(updateListeners, updateStatus);

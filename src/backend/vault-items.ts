@@ -118,6 +118,7 @@ export interface VaultItems {
   ready(): boolean;
   status(): VaultStatus;
   reload(): Effect.Effect<VaultStatus>;
+  apiKeyMetadata(agentId: string): Omit<VaultAgentKey, "value">[];
   apiKeys(agentId: string): VaultAgentKey[];
   sharedApiKeys(): Omit<VaultAgentKey, "own">[];
   hasCards(agentId: string): boolean;

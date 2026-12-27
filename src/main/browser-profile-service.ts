@@ -9,6 +9,7 @@ import {
   type BrowserProxyComputer,
   type BrowserProxyList,
   type BrowserProxySummary,
+  type BrowserSiteLogins,
   type BrowserTabProfile,
   browserProxyAddressText,
   type ClearBrowserDataInput,
@@ -17,6 +18,7 @@ import {
   parseBrowserProxyAddress,
   type SaveBrowserProxyInput,
   type SetBrowserProfileProxyInput,
+  type SetBrowserSiteLoginInput,
   type UpdateAgentBrowserProfileInput,
   type UpdateBrowserProfileInput,
 } from "@openbot/contracts/ipc";
@@ -57,6 +59,8 @@ export interface BrowserProfileServiceDependencies {
   agents: Pick<AgentService, "listAgents" | "updateAgent">;
   browser: Pick<
     BrowserHost,
+    | "listSiteLogins"
+    | "setSiteLogin"
     | "tabIdsInSession"
     | "listTabSessions"
     | "close"
@@ -71,6 +75,8 @@ export interface BrowserProfileServiceDependencies {
 }
 
 export interface BrowserProfileService {
+  listSiteLogins(): BrowserSiteLogins;
+  setSiteLogin(input: SetBrowserSiteLoginInput): Effect.Effect<void, BrowserProfileFailure>;
   list(): BrowserProfileList;
   create(name: string): Effect.Effect<BrowserProfileSummary, BrowserProfileFailure>;
   update(input: UpdateBrowserProfileInput): Effect.Effect<BrowserProfileSummary, BrowserProfileFailure>;
@@ -384,6 +390,20 @@ export function createBrowserProfileService({
   });
 
   return {
+    listSiteLogins: () => {
+      const ids = new Set(agents.listAgents().map((agent) => agent.id));
+      return {
+        sites: browser
+          .listSiteLogins()
+          .sites.map((site) => ({ origin: site.origin, agentIds: site.agentIds.filter((id) => ids.has(id)) })),
+      };
+    },
+    setSiteLogin: (input) =>
+      serialized(
+        check(() => requireAgent(input.agentId)).pipe(
+          Effect.flatMap(() => browser.setSiteLogin(input).pipe(toBrowserProfileFailure)),
+        ),
+      ),
     list: () => {
       const agentList = agents.listAgents();
       return {
@@ -402,7 +422,7 @@ export function createBrowserProfileService({
     tabProfiles: () => {
       const profiles = new Map(store.list().map((profile) => [profile.id, profile]));
       return browser.listTabSessions().flatMap(({ tabId, tabSession }): BrowserTabProfile[] => {
-        if (tabSession.kind === "agent") return [{ tabId, name: null, hue: null }];
+        if (tabSession.kind !== "profile") return [{ tabId, name: null, hue: null }];
         const profile = profiles.get(tabSession.profileId);
         return profile === undefined ? [] : [{ tabId, name: profile.name, hue: profile.hue }];
       });

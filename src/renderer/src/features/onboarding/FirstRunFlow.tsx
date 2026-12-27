@@ -37,6 +37,7 @@ import { createSetupNext } from "./setup-next";
 
 export interface FirstRunFlowProps extends SetupProviderProps {
   state: AppSetupState;
+  telemetryDisabled?: boolean | undefined;
   initialName?: string;
   emailAvailable?: boolean;
   crmAvailable: boolean;
@@ -657,18 +658,20 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
             onJoinServer: joinServer,
             consent: () => (
               <>
-                <AnalyticsConsentRow
-                  compact
-                  checked={state.analytics}
-                  disabled={busy()}
-                  agents={team.slice(2, 5)}
-                  onChange={(enabled) =>
-                    setState((current) => {
-                      current.analytics = enabled;
-                      current.analyticsTouched = true;
-                    })
-                  }
-                />
+                <Show when={!props.telemetryDisabled}>
+                  <AnalyticsConsentRow
+                    compact
+                    checked={state.analytics}
+                    disabled={busy()}
+                    agents={team.slice(2, 5)}
+                    onChange={(enabled) =>
+                      setState((current) => {
+                        current.analytics = enabled;
+                        current.analyticsTouched = true;
+                      })
+                    }
+                  />
+                </Show>
                 <ConsentNotice onOpenTerms={openTerms} onOpenPrivacy={openPrivacy} />
               </>
             ),

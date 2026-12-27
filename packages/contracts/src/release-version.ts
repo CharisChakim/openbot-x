@@ -1,3 +1,5 @@
+import { isDynamicRecord, isString } from "./runtime-values";
+
 const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
 
@@ -48,4 +50,46 @@ export function isNewerRelease(candidate: string, current: string): boolean {
   const next = parseReleaseVersion(candidate);
   const now = parseReleaseVersion(current);
   return next !== null && now !== null && compareReleaseVersions(next, now) > 0;
+}
+
+export interface OfficialReleaseNotes {
+  version: string;
+  date: string;
+  notices: string[];
+  groups: { type: "added" | "changed" | "fixed"; items: string[] }[];
+}
+
+function noteLines(value: unknown): string[] {
+  if (
+    !Array.isArray(value) ||
+    value.length > 100 ||
+    !value.every((line) => isString(line) && line.length <= 2_000 && !/[\u202a-\u202e\u2066-\u2069]/u.test(line))
+  )
+    throw new Error("Invalid release note text.");
+  return value;
+}
+
+export function parseOfficialReleaseNotes(value: unknown): OfficialReleaseNotes {
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.version) ||
+    value.version.length > 64 ||
+    !/^\d+\.\d+\.\d+$/u.test(value.version) ||
+    !isValidSemver(value.version) ||
+    !isString(value.date) ||
+    !/^\d{4}-\d{2}-\d{2}$/u.test(value.date) ||
+    !Array.isArray(value.groups) ||
+    value.groups.length > 3
+  )
+    throw new Error("Invalid release notes.");
+  return {
+    version: value.version,
+    date: value.date,
+    notices: noteLines(value.notices),
+    groups: value.groups.map((group: unknown) => {
+      if (!isDynamicRecord(group) || (group.type !== "added" && group.type !== "changed" && group.type !== "fixed"))
+        throw new Error("Invalid release note group.");
+      return { type: group.type, items: noteLines(group.items) };
+    }),
+  };
 }

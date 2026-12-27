@@ -58,6 +58,85 @@ export interface BrowserProfileSummary {
   tabCount: number;
 }
 
+export interface BrowserSiteLogins {
+  sites: { origin: string; agentIds: string[] }[];
+}
+
+export interface SetBrowserSiteLoginInput {
+  origin: string;
+  agentId: string;
+  allowed: boolean;
+}
+
+export function browserLoginOrigin(input: string): string | null {
+  if (input.length > 512) return null;
+  const url = URL.parse(input);
+  if (
+    !url ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash ||
+    url.hostname.endsWith(".")
+  )
+    return null;
+  if (
+    url.protocol === "https:" ||
+    (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+  )
+    return url.origin;
+  return null;
+}
+
+export function decodeBrowserSiteLogins(value: unknown): BrowserSiteLogins {
+  if (!isDynamicRecord(value) || !Array.isArray(value.sites) || value.sites.length > BROWSER_PROFILE_LIMIT)
+    throw new Error("Invalid site sign-ins.");
+  const seen = new Set<string>();
+  const sites = value.sites.map((site) => {
+    if (
+      !isDynamicRecord(site) ||
+      !isString(site.origin) ||
+      browserLoginOrigin(site.origin) !== site.origin ||
+      seen.has(site.origin) ||
+      !Array.isArray(site.agentIds) ||
+      site.agentIds.length > 10000 ||
+      !site.agentIds.every(isIdentifier)
+    )
+      throw new Error("Invalid site sign-in.");
+    seen.add(site.origin);
+    return { origin: site.origin, agentIds: [...site.agentIds] };
+  });
+  return { sites };
+}
+
+export function parseSetBrowserSiteLogin(value: unknown): SetBrowserSiteLoginInput {
+  if (
+    !isDynamicRecord(value) ||
+    !isIdentifier(value.agentId) ||
+    typeof value.allowed !== "boolean" ||
+    !isString(value.origin) ||
+    browserLoginOrigin(value.origin) !== value.origin
+  )
+    throw new Error("Invalid site sign-in change.");
+  return { origin: value.origin, agentId: value.agentId, allowed: value.allowed };
+}
+
+export function withBrowserSiteLogin(
+  current: BrowserSiteLogins,
+  { origin, agentId, allowed }: SetBrowserSiteLoginInput,
+): BrowserSiteLogins {
+  const sites = current.sites.map((site) => {
+    if (site.origin !== origin) return site;
+    const ids = new Set(site.agentIds);
+    if (allowed) ids.add(agentId);
+    else ids.delete(agentId);
+    return { origin, agentIds: [...ids] };
+  });
+  if (allowed && !sites.some((site) => site.origin === origin)) sites.push({ origin, agentIds: [agentId] });
+  return decodeBrowserSiteLogins({ sites });
+}
+
 export interface BrowserProfileList {
   profiles: BrowserProfileSummary[];
   sharedAgentIds: string[];

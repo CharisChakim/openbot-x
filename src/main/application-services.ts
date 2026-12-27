@@ -11,6 +11,7 @@ import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { agentTemplateShareOrigin } from "@openbot/contracts/agent-template-links";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
 import { emailLinkWebOrigin } from "@openbot/contracts/email-links";
 import { type GameEngineStatus, isStudioProject } from "@openbot/contracts/game-studio";
@@ -880,6 +881,7 @@ export interface ApplicationServiceContext {
   appIconPath: string;
   appVariant: AppVariant;
   analyticsCaptureUrl: string | null;
+  telemetryDisabled: boolean;
   developmentRemoteRole: DevelopmentRemoteRole | null;
   developmentTestClientEnabled: boolean;
   hostedServer: HostedServerEnvironment | null;
@@ -952,6 +954,7 @@ export interface ApplicationServices extends RemoteSessionServices {
   describeRestartReadiness: () => RestartReadiness;
   describeStuckSetupRestartWork: () => string[];
   hostUpdateCoordinator: HostUpdateCoordinator;
+  hostRelease: HostReleaseService;
   requestedUpdate: RequestedUpdate;
   idleRestart: IdleRestart;
   requiredUpdate: RequiredUpdate | null;
@@ -1361,6 +1364,7 @@ export async function createApplicationServices({
   appIconPath,
   appVariant,
   analyticsCaptureUrl,
+  telemetryDisabled,
   developmentRemoteRole,
   developmentTestClientEnabled,
   hostedServer,
@@ -2301,9 +2305,9 @@ export async function createApplicationServices({
   const analyticsPreference = await Effect.runPromise(
     readAnalyticsPreference(analyticsPreferenceFile, setupState.completed),
   );
-  const telemetryPreference = await Effect.runPromise(
-    readTelemetryPreference(join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE)),
-  );
+  const telemetryPreference = telemetryDisabled
+    ? { off: true }
+    : await Effect.runPromise(readTelemetryPreference(join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE)));
   const analyticsOnAtStart = analyticsPreference.enabled && !telemetryPreference.off;
   teardown.push(TEARDOWN_ORDER.themePalettes, "the theme palette watch", palettesWatch);
   if (!rolesLoaded)
@@ -2396,9 +2400,13 @@ export async function createApplicationServices({
     ),
   );
   const secretCipher = safeStorageCipher("error.app.secretStorageUnavailable");
+  const isXVault = OPENBOT_X_BUILD || app.getName() === "OpenBot X";
+  const managedCredentialCipher = isXVault
+    ? safeStorageCipher("error.app.secretStorageUnavailable", { requireSystemKeyring: true })
+    : secretCipher;
   const customProviders = new CustomProviderStore({
     path: join(app.getPath("userData"), CUSTOM_PROVIDERS_FILE),
-    cipher: secretCipher,
+    cipher: managedCredentialCipher,
   });
   const modelReasoning = createModelReasoningSupport(() => customProviders.configs());
   const resolveCustomAgent = resolveCustomAgentCommand((command) => providerRuntimes.installedExecutableFor(command));
@@ -2431,7 +2439,7 @@ export async function createApplicationServices({
   );
   const providerCredentials = new ProviderCredentialStore(
     join(app.getPath("userData"), PROVIDER_CREDENTIAL_FILE),
-    secretCipher,
+    managedCredentialCipher,
   );
   performance.mark("openbot:services.provider-detection");
   const credentialLoadError = await Effect.runPromise(providerCredentials.load());
@@ -2593,8 +2601,8 @@ export async function createApplicationServices({
   });
 
   const vault = new VaultService({
-    store: new VaultStore(join(app.getPath("userData"), VAULT_FILE), secretCipher),
-    canPersist: secretCipher.canPersist,
+    store: new VaultStore(join(app.getPath("userData"), VAULT_FILE), managedCredentialCipher),
+    canPersist: managedCredentialCipher.canPersist,
   });
   await Effect.runPromise(vault.load());
 
@@ -2832,7 +2840,12 @@ export async function createApplicationServices({
   const providerTempDirectory = join(app.getPath("userData"), "provider-temp");
   performance.mark("openbot:services.computer-use");
   if (process.platform === "win32") await Effect.runPromise(sweepProviderTemp(providerTempDirectory));
-  const agentApiKeys = new AgentApiKeys(join(workspaceData, "agent-api-keys"), vault.items);
+  const agentApiKeys = new AgentApiKeys(
+    join(workspaceData, "agent-api-keys"),
+    vault.items,
+    undefined,
+    isXVault ? "vault-only" : "legacy-files",
+  );
   vault.guardPersonChanges((change) => agentApiKeys.guardVaultChange(change));
   await Effect.runPromise(agentApiKeys.registerSaved());
   await Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore));
@@ -2841,7 +2854,10 @@ export async function createApplicationServices({
     bundled: [...(await bundledPluginServers), ...catalogPluginServersOf(OUTLOOK_MCP_PLUGINS)],
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
-  const pluginCatalogRefresh = Effect.runFork(pluginCatalog.refreshLoop());
+  const refreshCatalog = pluginCatalog.refreshLoop();
+  const pluginCatalogRefresh = Effect.runFork(
+    OPENBOT_X_BUILD ? Effect.sleep(30_000).pipe(Effect.andThen(refreshCatalog)) : refreshCatalog,
+  );
   teardown.push(TEARDOWN_ORDER.pluginCatalog, "the plugin catalog refresh", () =>
     Effect.runPromise(Fiber.interrupt(pluginCatalogRefresh)),
   );
@@ -4635,23 +4651,24 @@ export async function createApplicationServices({
         (value) => value,
       ),
   });
-  const serverUsage = runsAsServer
-    ? new ServerUsageReporter({
-        path: join(app.getPath("userData"), "server-usage.json"),
-        analyticsOn: analyticsOnAtStart,
-        canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
-        send: (report) =>
-          centralAuth.requestAuthorized(
-            SERVER_USAGE_PATH,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
-            },
-            (value) => value,
-          ),
-      })
-    : null;
+  const serverUsage =
+    runsAsServer && !telemetryDisabled
+      ? new ServerUsageReporter({
+          path: join(app.getPath("userData"), "server-usage.json"),
+          analyticsOn: analyticsOnAtStart,
+          canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
+          send: (report) =>
+            centralAuth.requestAuthorized(
+              SERVER_USAGE_PATH,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ serverId: teamStore.getIdentity()?.serverId, ...report }),
+              },
+              (value) => value,
+            ),
+        })
+      : null;
   if (serverUsage) {
     Effect.runFork(
       serverUsage
@@ -5253,7 +5270,8 @@ export async function createApplicationServices({
     throw new Error(`Unsupported analytics platform: ${analyticsPlatform}`);
   }
   performance.mark("openbot:services.remote-desktop");
-  const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
+  const analyticsEnabled =
+    !telemetryDisabled && ((app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null);
   const analyticsInstallIdFile = join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE);
   const readInstallId = () =>
     analyticsEnabled ? readAnalyticsInstallId(analyticsInstallIdFile, Date.now()) : Effect.succeed(null);
@@ -5367,6 +5385,7 @@ export async function createApplicationServices({
   const telemetry = new TelemetrySwitch({
     path: join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE),
     off: telemetryPreference.off,
+    disabled: telemetryDisabled,
     analyticsWanted: analyticsPreference.enabled,
     installId: analyticsInstallId,
     readInstallId,
@@ -5383,6 +5402,7 @@ export async function createApplicationServices({
     path: analyticsPreferenceFile,
     account: centralAuth,
     server: runsAsServer,
+    disabled: telemetryDisabled,
     setTrackingEnabled: (enabled) => applyTelemetry(telemetry.wantAnalytics(enabled)),
     followed: (enabled) => {
       for (const window of BrowserWindow.getAllWindows())
@@ -5979,6 +5999,7 @@ export async function createApplicationServices({
   const updatesEnabled =
     !localServerChild &&
     app.isPackaged &&
+    app.getName() !== "OpenBot X" &&
     !isNixStoreInstall() &&
     (hostedInstaller || (supportsInstalledUpdates(process.platform) && updateMetadataAvailable)) &&
     isValidSemver(currentVersion);
@@ -6413,6 +6434,7 @@ export async function createApplicationServices({
     appBehavior,
     agentInitialization,
     hostUpdateCoordinator,
+    hostRelease,
     requestedUpdate: remoteUpdate,
     idleRestart,
     requiredUpdate,

@@ -207,6 +207,14 @@ export const messages = {
   "browser.httpSignIn.username": "Kullanıcı adı",
   "browser.httpSignIn.password": "Şifre",
   "browser.httpSignIn.submit": "Oturum aç",
+  "browser.siteLogins.title": "Site oturumları",
+  "browser.siteLogins.description":
+    "Bir ajana izin verin, siteyi o ajan için yeni bir sekmede açın ve bir kez oturum açın. Oturumu sadece izin verilen ajanlar paylaşır. İlk izin sitenin eski sekmelerini kapatır ve diğer profillerde alan adını engeller. İzni kaldırmak ajanın sekmelerini kapatır. Site korunmaya devam eder.",
+  "browser.siteLogins.address": "Site adresi",
+  "browser.siteLogins.invalid": "Yol içermeyen bir HTTPS adresi girin, örneğin https://example.com.",
+  "browser.siteLogins.manage": "Yönet",
+  "browser.siteLogins.allow": "İzin ver",
+  "browser.siteLogins.blocked": "Hiçbir ajanın erişimi yok",
   "browser.profiles.title": "Tarayıcı profilleri",
   "browser.profiles.subtitle":
     "Her profil kendi oturum açma bilgilerini, çerezlerini ve site verilerini OpenBot'u çalıştıran bilgisayarda tutar.",

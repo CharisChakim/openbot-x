@@ -99,6 +99,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "Adicione mais detalhes ou apenas envie",
   "dashboard.doc.ask.send": "Enviar",
   "dashboard.doc.ask.open": "Perguntar a {agent}",
+  "dashboard.doc.artifact.askChanges": "Pedir alterações",
+  "dashboard.doc.artifact.selectElement": "Selecione um elemento para editar.",
   "dashboard.doc.comment.placeholder": "Adicione um comentário",
   "dashboard.doc.comment.label": "Comentário sobre {part}",
   "dashboard.doc.comment.save": "Salvar comentário",

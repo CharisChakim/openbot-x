@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename } from "node:fs/promises";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   CustomProviderHarness,
@@ -108,12 +109,17 @@ const KEY_FOR_NEW_ADDRESS_MESSAGE = sourceText("error.provider.endpointKeyForNew
 
 const EMPTY_FILE: ProviderFile = { version: 1, providers: [] };
 
+function disabledXProvider(id: string): boolean {
+  return OPENBOT_X_BUILD && /^(?:gateway-|nougate(?:-|$)|x-relay(?:-|$))/iu.test(id);
+}
+
 const logger = createOpenBotLogger("custom-provider-store");
 
 export class CustomProviderStore {
   readonly #path: string;
   readonly #cipher: CustomProviderCipher;
   #entries: Entry[] = [];
+  #inactive: unknown[] = [];
   #unreadable: UnreadableEntry[] = [];
   readonly #fileKey = randomUUID();
   #lock: FileLock | null = null;
@@ -137,6 +143,7 @@ export class CustomProviderStore {
       if (file === "newer" || file === "unreadable") {
         this.#lock = file;
         this.#entries = [];
+        this.#inactive = [];
         this.#unreadable = [];
         logger.warn("The saved custom providers cannot be read. OpenBot keeps the file and does not change it.", {
           reason: file,
@@ -144,12 +151,21 @@ export class CustomProviderStore {
         return;
       }
       this.#lock = null;
-      const { readable, unreadable } = sortEntries(file.providers);
+      const inactive: unknown[] = [];
+      const { readable, unreadable } = sortEntries(
+        file.providers.filter((raw) => {
+          const id = labelSchema.safeParse(raw).data?.id;
+          if (!id || !disabledXProvider(id)) return true;
+          inactive.push(raw);
+          return false;
+        }),
+      );
       const entries = yield* Effect.forEach(readable, (stored) =>
         this.#openSecret(stored.secret).pipe(Effect.map((secret) => ({ stored, secret }))),
       );
       registerProviderSecrets(entries);
       this.#entries = entries;
+      this.#inactive = inactive;
       this.#unreadable = unreadable;
     });
   }
@@ -218,6 +234,7 @@ export class CustomProviderStore {
 
   save(input: SaveCustomProviderInput): Effect.Effect<CustomProviderSummary[], CustomProviderFailure> {
     return this.#mutate(() => {
+      if (disabledXProvider(input.id)) throw new Error(sourceText("error.provider.sessionSettingUnavailable"));
       if (
         this.#entries.some((entry) => entry.stored.id === input.id) ||
         this.#unreadable.some((entry) => entry.id === input.id)
@@ -345,7 +362,11 @@ export class CustomProviderStore {
     entries: readonly Entry[],
     unreadable: readonly UnreadableEntry[],
   ) {
-    const providers = [...entries.map((entry) => entry.stored), ...unreadable.map((entry) => entry.raw)];
+    const providers = [
+      ...entries.map((entry) => entry.stored),
+      ...unreadable.map((entry) => entry.raw),
+      ...this.#inactive,
+    ];
     const content = yield* providerSync(() => `${JSON.stringify({ version: 1, providers })}\n`);
     yield* writeFileAtomically(this.#path, content, { createDirectory: true }).pipe(
       Effect.mapError(({ cause }) => new CustomProviderFailure({ cause })),

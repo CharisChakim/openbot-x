@@ -1679,7 +1679,7 @@ export class AttentionRegistry {
           const saved = yield* vaultItems
             .saveApiKey({ name, key: value }, this.#vaultAgent(pending.agentId), false)
             .pipe(toAttentionOperationFailed);
-          yield* apiKeys.remove(pending.agentId, name).pipe(toAttentionOperationFailed);
+          if (!apiKeys.vaultOnly) yield* apiKeys.remove(pending.agentId, name).pipe(toAttentionOperationFailed);
           const keys = yield* apiKeys.list(pending.agentId).pipe(toAttentionOperationFailed);
           const key = keys.find((entry) => entry.name === name && entry.source === "vault");
           if (!key)

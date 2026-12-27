@@ -62,6 +62,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.browserSignInSitePrompt":
     "This site asks for its own username and password. OpenBot cannot send that kind of sign-in from this computer.",
   "error.backend.browserStopUnsupported": "This remote host cannot stop a page load.",
+  "error.backend.browserSiteLoginDenied":
+    "This site needs an allowed agent in a new tab without a profile proxy. Check Site sign-ins in Browser profiles.",
+  "error.backend.browserSiteLoginUnavailable":
+    "OpenBot cannot read or save the site sign-in rules. Browser access is blocked if the rules cannot be read.",
   "error.backend.browserSiteDataUnsupported": "This remote host cannot clear site data.",
   "error.backend.browserSiteDataUnavailable": "This tab does not show a website, so it has no site data to clear.",
   "error.backend.browserSiteDataMoved":

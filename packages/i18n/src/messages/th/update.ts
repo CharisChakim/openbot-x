@@ -11,6 +11,10 @@ export const messages = {
   "update.action.retryDownload": "ดาวน์โหลดอีกครั้ง",
   "update.managedByHost": "จัดการโดยโฮสต์",
   "update.upToDate": "เป็นเวอร์ชันล่าสุด",
+
+  "update.official.available": "OpenBot {version} พร้อมใช้งานแล้ว",
+  "update.official.skip": "ข้ามเวอร์ชันนี้",
+  "update.official.viewChangelog": "ดูรายการเปลี่ยนแปลง",
   "update.provider.update": "อัปเดต",
   "update.provider.upToDate": "{name} เป็นเวอร์ชันล่าสุด",
   "update.provider.checking": "กำลังตรวจหาอัปเดตของ {name}",

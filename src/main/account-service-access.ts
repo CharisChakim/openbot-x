@@ -8,6 +8,7 @@ import {
   SECRET_STORAGE_KEY_FILE,
   type SecretStorage,
   type SecretStorageCipher,
+  type SecretStorageCipherOptions,
 } from "./secret-storage-cipher";
 import { sessionFetch } from "./session-fetch";
 
@@ -24,8 +25,9 @@ function secretStorage(): SecretStorage {
 
 export function safeStorageCipher(
   unavailableKey: "error.app.secretStorageUnavailable" | "error.app.macSecureStorageUnavailable",
+  options?: SecretStorageCipherOptions,
 ): SecretStorageCipher {
-  return secretStorage().cipher(() => sourceText(unavailableKey));
+  return secretStorage().cipher(() => sourceText(unavailableKey), options);
 }
 
 export function centralAuthApiUrl(): string {

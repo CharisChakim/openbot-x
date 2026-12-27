@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { For } from "solid-js";
 import ballLilac from "./assets/plush/ball-lilac.webp";
 import ballMint from "./assets/plush/ball-mint.webp";
@@ -5,6 +6,8 @@ import ballPink from "./assets/plush/ball-pink.webp";
 import bodyLilac from "./assets/plush/body-lilac.webp";
 import eyeLeft from "./assets/plush/eye-left.webp";
 import eyeRight from "./assets/plush/eye-right.webp";
+import eyeXLeft from "./assets/plush/eye-x-left.svg";
+import eyeXRight from "./assets/plush/eye-x-right.svg";
 import { cx } from "./utils";
 
 export type PlushMascotFace = "idle" | "wide" | "wink" | "happy";
@@ -17,8 +20,20 @@ export function PlushMascot(props: { face?: PlushMascotFace; class?: string }) {
       <span class="ui-plush-body">
         <img class="ui-plush-body-image" src={bodyLilac} alt="" draggable={false} />
         <span class="ui-plush-eyes">
-          <img class="ui-plush-eye" data-side="left" src={eyeLeft} alt="" draggable={false} />
-          <img class="ui-plush-eye" data-side="right" src={eyeRight} alt="" draggable={false} />
+          <img
+            class="ui-plush-eye"
+            data-side="left"
+            src={OPENBOT_X_BUILD ? eyeXLeft : eyeLeft}
+            alt=""
+            draggable={false}
+          />
+          <img
+            class="ui-plush-eye"
+            data-side="right"
+            src={OPENBOT_X_BUILD ? eyeXRight : eyeRight}
+            alt=""
+            draggable={false}
+          />
         </span>
       </span>
     </span>

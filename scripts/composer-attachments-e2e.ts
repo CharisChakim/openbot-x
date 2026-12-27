@@ -337,4 +337,29 @@ await checkWorktreeApp("composer-attachments-e2e", { results }, async (page, out
   results.push("At the attachment limit, a long text paste shows the error and keeps the text in the message.");
   await capture("long-paste-limit");
   await clearTestDraft(longTarget);
+
+  await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  const newChat = page.getByRole("region", { name: "New chat", exact: true });
+  const newDraft = newChat.getByRole("textbox", { name: "Message Chief", exact: true });
+  await newDraft.fill("Compare these files ");
+  await caretAtEnd(newDraft);
+  await pasteImages(newDraft, pair);
+  const draftIds = await assertImages(newDraft, pair);
+  const draftText = await layout(newDraft);
+  await page.reload();
+  await newDraft.waitFor();
+  assert.deepEqual(await assertImages(newDraft, pair), draftIds);
+  assert.equal(await layout(newDraft), draftText);
+  results.push("New chat restores the draft text and both files with their original IDs and bytes after reload.");
+
+  await clearTestDraft(newDraft);
+  await newDraft.fill("Removed both files");
+  await page.reload();
+  await newDraft.waitFor();
+  assert.equal(await layout(newDraft), "Removed both files");
+  assert.equal(await newChat.getByRole("button", { name: "Remove image.png", exact: true }).count(), 0);
+  await newDraft.fill("");
+  await page.getByRole("tab", { name: /^New chat/u }).press("Delete");
+  await newChat.waitFor({ state: "detached" });
+  results.push("Removed draft files stay removed after reload.");
 });

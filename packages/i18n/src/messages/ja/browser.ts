@@ -205,6 +205,14 @@ export const messages = {
   "browser.httpSignIn.username": "ユーザー名",
   "browser.httpSignIn.password": "パスワード",
   "browser.httpSignIn.submit": "サインイン",
+  "browser.siteLogins.title": "サイトへのログイン",
+  "browser.siteLogins.description":
+    "エージェントを許可し、そのエージェントの新しいタブでサイトを開いて一度ログインします。許可したエージェントだけがログインを共有します。最初の許可時にサイトの古いタブが閉じ、他のプロファイルでこのドメインがブロックされます。許可を取り消すとそのエージェントのタブが閉じます。サイトの保護は続きます。",
+  "browser.siteLogins.address": "サイトのアドレス",
+  "browser.siteLogins.invalid": "https://example.com のようにパスのない HTTPS アドレスを入力してください。",
+  "browser.siteLogins.manage": "管理",
+  "browser.siteLogins.allow": "許可",
+  "browser.siteLogins.blocked": "アクセスできるエージェントはいません",
   "browser.profiles.title": "ブラウザープロファイル",
   "browser.profiles.subtitle":
     "各プロファイルは、専用のサインイン、Cookie、サイトデータを OpenBot を実行しているコンピューターに保持します。",

@@ -1,4 +1,5 @@
 import { AppLogo } from "@openbot/brand";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { AGENT_TEMPLATE_CARD, type AgentTemplatePreview } from "@openbot/contracts/ipc";
 import { avatarStyleForSeed, bloubAvatarProfile } from "@openbot/ui/bloub-avatar";
 import { render } from "@solidjs/web";
@@ -129,7 +130,7 @@ function drawByline(context: CanvasRenderingContext2D, x: number, y: number, mar
   context.fillText("by", x, textY);
   const markX = x + context.measureText("by").width + BYLINE.markGap;
   context.drawImage(mark, markX, y, BYLINE.mark, BYLINE.mark);
-  context.fillText("OpenBot", markX + BYLINE.mark + BYLINE.markGap, textY);
+  context.fillText(OPENBOT_X_BUILD ? "OpenBot X" : "OpenBot", markX + BYLINE.mark + BYLINE.markGap, textY);
 }
 
 function setNameFont(context: CanvasRenderingContext2D, size: number): void {

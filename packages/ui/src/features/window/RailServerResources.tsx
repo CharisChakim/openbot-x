@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { type MachineMetric, type MachineMetrics, machineMetricPercent } from "@openbot/contracts/ipc";
 import { buttonVariants, Gauge, Popover, SwitchField } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
@@ -77,6 +78,7 @@ function RailServerResourcesGauge(props: {
     const value = percent(metric);
     return value === null ? t("files.machine.unknown") : format.percent(value / 100);
   };
+  const machineLabel = () => t("usage.machine.label", { cpu: percentText("cpu"), memory: percentText("memory") });
   const openStorage = () => {
     props.onOpenChange(false);
     props.resources.onOpenStorage();
@@ -86,7 +88,8 @@ function RailServerResourcesGauge(props: {
     <Popover.Root open={props.open} placement="right-end" gutter={8} onOpenChange={props.onOpenChange}>
       <Popover.Trigger
         class={`${buttonVariants({ variant: "ghost" })} window-rail-button window-rail-usage window-rail-server`}
-        aria-label={t("usage.machine.label", { cpu: percentText("cpu"), memory: percentText("memory") })}
+        aria-label={machineLabel()}
+        title={OPENBOT_X_BUILD ? `${props.resources.title} — ${machineLabel()}` : undefined}
       >
         <svg class="window-rail-usage-ring" viewBox={`0 0 ${RING.size} ${RING.size}`} fill="none" aria-hidden="true">
           <For each={RAIL_METRICS}>

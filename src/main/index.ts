@@ -190,6 +190,8 @@ import {
   keepWindowsHidden,
   openWindowsInBackground,
   showMainWindow,
+  showStartupBar,
+  startWindowsShow,
   windowsOpenInBackground,
 } from "./main-window";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
@@ -332,6 +334,7 @@ try {
 }
 
 const commandLineUserDataDirectory = app.commandLine.getSwitchValue("user-data-dir").trim();
+const openBotX = process.platform === "win32" && app.isPackaged && app.getName() === "OpenBot X";
 const developmentProfile = !app.isPackaged ? readDevelopmentProfile(process.env.OPENBOT_DEV_PROFILE) : null;
 const developmentRemoteRole =
   !app.isPackaged &&
@@ -370,7 +373,9 @@ const inviteLinkOptions = {
 const developmentRemoteDebuggingPort = !app.isPackaged
   ? readDevelopmentRemoteDebuggingPort(process.env.OPENBOT_DEV_REMOTE_DEBUGGING_PORT)
   : null;
-const analyticsCaptureUrl = !app.isPackaged ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
+const telemetryDisabled = openBotX || process.env.OPENBOT_DISABLE_TELEMETRY === "1";
+const analyticsCaptureUrl =
+  !app.isPackaged && !telemetryDisabled ? readAnalyticsCaptureUrl(process.env.OPENBOT_ANALYTICS_CAPTURE_URL) : null;
 const disabledChromiumFeatures =
   process.platform === "darwin" ? "FedCm,RWHVMacHasFocusReturnsFalseForNonKeyWindow" : "FedCm";
 app.commandLine.appendSwitch("disable-features", disabledChromiumFeatures);
@@ -392,6 +397,8 @@ if (
 }
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
+} else if (openBotX) {
+  app.setPath("userData", join(app.getPath("appData"), "OpenBot X"));
 } else if (!app.isPackaged) {
   app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
@@ -412,13 +419,17 @@ if (launchWorkingDirectory === "moved") {
 }
 if (launchWorkingDirectory === "unusable")
   logger.warn("OpenBot could not open its start folder, the home folder or the temporary folder.");
-app.setName("OpenBot");
+app.setName(openBotX ? "OpenBot X" : "OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
     : localTimezone;
 app.enableSandbox();
-const WINDOWS_APP_USER_MODEL_ID = app.isPackaged ? "app.openbot.desktop" : "app.openbot.desktop.dev";
+const WINDOWS_APP_USER_MODEL_ID = openBotX
+  ? "app.openbot.desktop.x"
+  : app.isPackaged
+    ? "app.openbot.desktop"
+    : "app.openbot.desktop.dev";
 if (process.platform === "win32") app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
 if (
   app.isPackaged &&
@@ -533,6 +544,7 @@ const windowsGpu = configureWindowsGpu({
 const appVariant = readAppVariant(process.env.OPENBOT_APP_VARIANT, app.isPackaged);
 const appIconPath = resolveAppIconPath({
   variant: appVariant,
+  openBotX,
   platform: process.platform,
   isPackaged: app.isPackaged,
   resourcesPath: process.resourcesPath,
@@ -715,6 +727,7 @@ const windows = createMainWindowController({
   holder: windowHolder,
   statePath: join(app.getPath("userData"), MAIN_WINDOW_STATE_FILE),
   appIconPath,
+  titleOverride: openBotX ? app.getName() : undefined,
   developmentProfile,
   developmentRemoteRole,
   developmentTestClientEnabled,
@@ -750,6 +763,7 @@ let ownsLinuxDesktopEntry = false;
 function logoColorIconPath(color: AppLogoColor): string {
   return resolveLogoColorIconPath({
     color,
+    openBotX,
     platform: process.platform,
     isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
@@ -777,7 +791,7 @@ function applyAppIconColor(color: AppLogoColor, chosen: boolean): void {
   showAppIcon(icon);
   if (ownsLinuxDesktopEntry) Effect.runFork(updateLinuxLauncherIcon({ environment: process.env, iconPath }));
   if (process.platform === "win32" && app.isPackaged)
-    updateWindowsTaskbarIcon(color === DEFAULT_APP_LOGO_COLOR ? null : icon);
+    updateWindowsTaskbarIcon(openBotX || color === DEFAULT_APP_LOGO_COLOR ? null : icon);
 }
 
 const windowsTaskbarIconGate = Semaphore.makeUnsafe(1);
@@ -928,6 +942,7 @@ function registerIpcHandlers({
   analyticsPreferences,
   telemetry,
   updatePreferenceFile,
+  hostRelease,
   requestedUpdate,
   idleRestart,
   describeRestartReadiness,
@@ -1078,6 +1093,7 @@ function registerIpcHandlers({
       interfaceSize,
       initializeAgent: () => runCauseEffect(agentInitialization.start()),
       appVariant,
+      telemetryDisabled,
       analyticsCaptureUrl,
       telemetry,
       dynamicIslandAvailable: dynamicIsland.available,
@@ -1244,6 +1260,7 @@ function registerIpcHandlers({
     ...updateIpcHandlers({
       updater,
       updatePreferenceFile,
+      officialRelease: openBotX ? hostRelease : undefined,
       requestedUpdate,
       idleRestart,
       describeReadiness: describeRestartReadiness,
@@ -1536,7 +1553,7 @@ async function presentApplication(): Promise<void> {
     );
     ownsLinuxDesktopEntry = entryPath !== null;
   }
-  if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged) {
+  if ((process.platform === "darwin" || process.platform === "win32") && app.isPackaged && !openBotX) {
     if (!app.setAsDefaultProtocolClient("openbot")) {
       logger.warn("Unable to register the openbot:// scheme. Invitation links will not open OpenBot.");
     }
@@ -1784,6 +1801,7 @@ if (!hasSingleInstanceLock) {
   logger.warn(singleInstanceExitMessage(singleInstanceOwnerPid(app.getPath("userData"))));
   process.exit(0);
 } else {
+  let closeStartupBar: (() => void) | undefined;
   app.on("second-instance", (_event, argv) => {
     const deepLink = findDeepLink(argv, inviteLinkOptions);
     if (deepLink) acceptDeepLink(deepLink);
@@ -1859,6 +1877,18 @@ if (!hasSingleInstanceLock) {
           await runCauseEffect(readSavedAppearance(join(app.getPath("userData"), APPEARANCE_PREFERENCE_FILE))),
         );
       const mainWindow = windows.openMainWindow();
+      if (
+        openBotX &&
+        !localServerChild &&
+        !serverMode &&
+        !hostedServer &&
+        startWindowsShow(developmentRemoteRole, developmentTestClientEnabled)
+      ) {
+        closeStartupBar = showStartupBar(
+          mainWindow,
+          translateFor(resolveLocale("system", app.getLocale()))("common.loading"),
+        );
+      }
       recovery?.close();
       const loadsRendererEarly =
         !localServerChild && !serverMode && !hostedServer && !process.env.ELECTRON_RENDERER_URL;
@@ -1872,6 +1902,7 @@ if (!hasSingleInstanceLock) {
         windows,
         appIconPath,
         appVariant,
+        telemetryDisabled,
         analyticsCaptureUrl,
         developmentRemoteRole,
         developmentTestClientEnabled,
@@ -2472,6 +2503,7 @@ if (!hasSingleInstanceLock) {
       });
     })
     .catch((error) => {
+      closeStartupBar?.();
       if (shutdownStarted) {
         logger.warn("The quit stopped the start:", toLogValue(error));
         return;

@@ -98,6 +98,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "הוסף פרטים, או פשוט שלח",
   "dashboard.doc.ask.send": "שלח",
   "dashboard.doc.ask.open": "שאל את {agent}",
+  "dashboard.doc.artifact.askChanges": "בקשת שינויים",
+  "dashboard.doc.artifact.selectElement": "יש לבחור רכיב לעריכה.",
   "dashboard.doc.comment.placeholder": "הוסף תגובה",
   "dashboard.doc.comment.label": "תגובה על {part}",
   "dashboard.doc.comment.save": "שמור תגובה",

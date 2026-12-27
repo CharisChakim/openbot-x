@@ -113,6 +113,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "أضف مزيدًا من التفاصيل، أو أرسل مباشرة",
   "dashboard.doc.ask.send": "إرسال",
   "dashboard.doc.ask.open": "اسأل {agent}",
+  "dashboard.doc.artifact.askChanges": "اطلب تعديلًا",
+  "dashboard.doc.artifact.selectElement": "حدد عنصرًا لتعديله.",
   "dashboard.doc.comment.placeholder": "أضف تعليقًا",
   "dashboard.doc.comment.label": "تعليق على {part}",
   "dashboard.doc.comment.save": "احفظ التعليق",

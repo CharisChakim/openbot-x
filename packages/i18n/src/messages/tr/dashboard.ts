@@ -99,6 +99,8 @@ export const messages = {
   "dashboard.doc.ask.placeholderComments": "Daha fazla ayrıntı ekleyin ya da hemen gönderin",
   "dashboard.doc.ask.send": "Gönder",
   "dashboard.doc.ask.open": "{agent} adlı ajana sor",
+  "dashboard.doc.artifact.askChanges": "Değişiklik iste",
+  "dashboard.doc.artifact.selectElement": "Düzenlenecek bir öğe seçin.",
   "dashboard.doc.comment.placeholder": "Yorum ekle",
   "dashboard.doc.comment.label": "{part} hakkında yorum",
   "dashboard.doc.comment.save": "Yorumu kaydet",

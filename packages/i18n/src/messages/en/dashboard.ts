@@ -97,6 +97,8 @@ export const messages = defineMessages("dashboard", {
   "dashboard.doc.ask.placeholderComments": "Add more detail, or just send",
   "dashboard.doc.ask.send": "Send",
   "dashboard.doc.ask.open": "Ask {agent}",
+  "dashboard.doc.artifact.askChanges": "Ask for changes",
+  "dashboard.doc.artifact.selectElement": "Select an element to edit.",
   "dashboard.doc.comment.placeholder": "Add a comment",
   "dashboard.doc.comment.label": "Comment on {part}",
   "dashboard.doc.comment.save": "Save comment",

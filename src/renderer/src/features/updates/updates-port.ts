@@ -4,6 +4,8 @@ export interface UpdatesPort {
   update: Pick<
     OpenBotDesktopApi["update"],
     | "check"
+    | "checkOfficialRelease"
+    | "getOfficialReleaseNotes"
     | "download"
     | "getStatus"
     | "install"

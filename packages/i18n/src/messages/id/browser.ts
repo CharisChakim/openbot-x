@@ -210,6 +210,14 @@ export const messages = {
   "browser.httpSignIn.username": "Nama pengguna",
   "browser.httpSignIn.password": "Kata sandi",
   "browser.httpSignIn.submit": "Masuk",
+  "browser.siteLogins.title": "Login situs",
+  "browser.siteLogins.description":
+    "Izinkan agen, lalu buka situs di tab baru untuk agen itu dan login sekali. Hanya agen yang diizinkan yang berbagi login. Izin pertama menutup tab lama situs ini dan memblokir domainnya di profil lain. Pencabutan izin menutup tab agen itu. Situs tetap terlindungi.",
+  "browser.siteLogins.address": "Alamat situs",
+  "browser.siteLogins.invalid": "Masukkan alamat HTTPS tanpa jalur, misalnya https://example.com.",
+  "browser.siteLogins.manage": "Kelola",
+  "browser.siteLogins.allow": "Izinkan",
+  "browser.siteLogins.blocked": "Tidak ada agen yang memiliki akses",
   "browser.profiles.title": "Profil browser",
   "browser.profiles.subtitle":
     "Tiap profil menyimpan data masuk, cookie, dan data situs sendiri di komputer yang menjalankan OpenBot.",

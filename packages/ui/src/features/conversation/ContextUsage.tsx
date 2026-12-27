@@ -104,6 +104,7 @@ function meterLevel(usage: ContextUsageView): "quiet" | "normal" | RadialProgres
 
 export function ContextUsageMeter(props: {
   usage: ContextUsageView;
+  onNewChat?: (() => void) | undefined;
   newChat?:
     | {
         agent: Pick<AgentProfile, "name" | "avatarSeed" | "avatarHue" | "avatarUrl">;
@@ -251,7 +252,7 @@ export function ContextUsageMeter(props: {
                   </Show>
                 </Popover.Description>
               </Show>
-              <Show when={props.newChat && props.usage.compacted}>
+              <Show when={(props.newChat || props.onNewChat) && props.usage.compacted}>
                 <p class="context-meter-note">{t("composer.context.newChatHint")}</p>
               </Show>
             </Show>
@@ -262,7 +263,7 @@ export function ContextUsageMeter(props: {
                 </p>
               )}
             </Show>
-            <Show when={props.newChat || compact()}>
+            <Show when={props.newChat || props.onNewChat || compact()}>
               <footer class="context-meter-footer">
                 <Show when={compact()}>
                   {(start) => (
@@ -278,15 +279,16 @@ export function ContextUsageMeter(props: {
                     </Button>
                   )}
                 </Show>
-                <Show when={props.newChat}>
+                <Show when={props.newChat || props.onNewChat}>
                   <Button
                     variant="ghost"
                     type="button"
                     class="context-meter-action"
-                    aria-haspopup="dialog"
+                    aria-haspopup={props.onNewChat ? undefined : "dialog"}
                     disabled={props.usage.compacting}
                     onClick={() => {
                       setOpen(false);
+                      if (props.onNewChat) return props.onNewChat();
                       if (props.newChat?.working) {
                         toast.info(t("agentSettings.newChat.busy"), { id: "agent-new-chat-busy" });
                         return;

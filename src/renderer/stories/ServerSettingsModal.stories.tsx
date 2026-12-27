@@ -4,6 +4,7 @@ import {
   type BrowserProfileSummary,
   type BrowserProxyComputer,
   type BrowserProxySummary,
+  type BrowserSiteLogins,
   type ClientAgentModelOption,
   type ClientAgentSummary,
   type HostStatus,
@@ -12,6 +13,7 @@ import {
   parseBrowserProxyAddress,
   type ServerAuditEntry,
   type SidebarLayoutSnapshot,
+  withBrowserSiteLogin,
 } from "@openbot/contracts/ipc";
 import type { OwnerTransfer } from "@openbot/contracts/owner-transfer";
 import { sourceText } from "@openbot/i18n/source";
@@ -243,12 +245,14 @@ function storyBrowserProfiles(
 ): ServerBrowserProfilesOptions {
   const [state, setState] = createStore<{
     profiles: BrowserProfileSummary[] | undefined;
+    siteLogins: BrowserSiteLogins;
     sharedAgentIds: string[] | undefined;
     proxies: BrowserProxySummary[] | undefined;
     computers: BrowserProxyComputer[] | undefined;
     sharing: boolean | undefined;
   }>({
     profiles: initial.map((profile) => ({ ...profile, agentIds: [...profile.agentIds] })),
+    siteLogins: { sites: [] },
     proxies: initialProxies.map((proxy) => ({ ...proxy, profileIds: [...proxy.profileIds] })),
     computers: (initialComputers?.computers ?? []).map((computer) => ({
       ...computer,
@@ -273,6 +277,11 @@ function storyBrowserProfiles(
       state,
       refresh: async () => undefined,
       follow: () => () => undefined,
+      setSiteLogin: async (input) => {
+        setState((draft) => {
+          draft.siteLogins = withBrowserSiteLogin(draft.siteLogins, input);
+        });
+      },
       create: async (name) => {
         if (state.profiles?.some((profile) => profile.name.toLowerCase() === name.toLowerCase()))
           throw new Error(sourceText("error.backend.browserProfileNameTaken"));

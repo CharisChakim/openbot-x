@@ -14,11 +14,16 @@ function appIconFileName(variant: AppVariant, platform: NodeJS.Platform): string
 
 export function resolveAppIconPath(options: {
   variant: AppVariant;
+  openBotX?: boolean;
   platform: NodeJS.Platform;
   isPackaged: boolean;
   resourcesPath: string;
   sourceRoot: string;
 }): string {
+  if (options.openBotX)
+    return options.isPackaged
+      ? join(options.resourcesPath, "icons", "openbot-x", "icon.png")
+      : join(options.sourceRoot, "build", "openbot-x", "icon.png");
   return options.isPackaged
     ? join(options.resourcesPath, "icons", appIconFileName(options.variant, options.platform))
     : join(options.sourceRoot, "build", appIconFileName(options.variant, options.platform));
@@ -36,13 +41,15 @@ export function resolveMenuBarIconPath(options: {
 
 export function resolveLogoColorIconPath(options: {
   color: AppLogoColor;
+  openBotX?: boolean;
   platform: NodeJS.Platform;
   isPackaged: boolean;
   resourcesPath: string;
   sourceRoot: string;
 }): string {
   const { color, ...location } = options;
-  if (color === DEFAULT_APP_LOGO_COLOR) return resolveAppIconPath({ ...location, variant: "production" });
+  if (options.openBotX || color === DEFAULT_APP_LOGO_COLOR)
+    return resolveAppIconPath({ ...location, variant: "production" });
   const fileName = options.platform === "darwin" ? `icon-${color}-macos-safe-area.png` : `icon-${color}.png`;
   return options.isPackaged
     ? join(options.resourcesPath, "icons", "logo-colors", fileName)

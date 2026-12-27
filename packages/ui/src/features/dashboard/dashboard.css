@@ -1129,6 +1129,25 @@
   color: var(--openbot-text-secondary);
 }
 
+.dashboard-source-panel {
+  z-index: var(--openbot-layer-popover);
+  max-width: min(24rem, calc(100vw - var(--openbot-space-4)));
+  padding: var(--openbot-space-3);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-sheet);
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-source-panel ul {
+  display: grid;
+  gap: var(--openbot-space-1);
+  margin: var(--openbot-space-2) 0 0;
+  padding-inline-start: var(--openbot-space-4);
+}
+
 .dashboard-doc[data-html] .dashboard-doc-content {
   width: 100%;
   min-height: 100%;
@@ -1147,6 +1166,30 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+}
+
+.dashboard-visual-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  padding: var(--openbot-space-1) var(--openbot-space-2);
+  border-block-end: 1px solid var(--openbot-border-strong);
+}
+
+.dashboard-visual-mode[aria-pressed="true"] {
+  background: var(--openbot-bg-control-active);
+  color: var(--openbot-text-primary);
+}
+
+.dashboard-visual-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboard-doc-visual .chat-visual-stage[data-fill] {
@@ -1765,6 +1808,17 @@
   flex: none;
   width: 13px;
   height: 13px;
+}
+
+.dashboard-ask-element {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  max-width: max-content;
+  margin: var(--openbot-space-2) var(--openbot-space-3) 0;
+  padding-inline-start: var(--openbot-space-2);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-surface);
 }
 
 .dashboard-ask-input {

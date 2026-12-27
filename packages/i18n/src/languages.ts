@@ -1,4 +1,4 @@
-import { APP_LANGUAGES, type AppLanguage } from "@openbot/contracts/app-language";
+import { APP_LANGUAGES, type AppLanguage, OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 
 export interface AppLanguageOption {
   readonly id: AppLanguage;
@@ -30,9 +30,9 @@ const labels: Record<AppLanguage, string> = {
 
 const languageTags: Partial<Record<AppLanguage, string>> = { pt: "pt-BR", zh: "zh-CN", "zh-Hant": "zh-TW" };
 
-export const APP_LANGUAGE_OPTIONS: readonly AppLanguageOption[] = APP_LANGUAGES.map((id) =>
-  id === "system" ? { id, label: labels[id] } : { id, label: labels[id], lang: languageTags[id] ?? id },
-);
+export const APP_LANGUAGE_OPTIONS: readonly AppLanguageOption[] = APP_LANGUAGES.filter(
+  (id) => !OPENBOT_X_BUILD || id === "en" || id === "id",
+).map((id) => (id === "system" ? { id, label: labels[id] } : { id, label: labels[id], lang: languageTags[id] ?? id }));
 
 export function appLanguageOption(id: AppLanguage): AppLanguageOption {
   return APP_LANGUAGE_OPTIONS.find((option) => option.id === id) ?? { id: "system", label: labels.system };

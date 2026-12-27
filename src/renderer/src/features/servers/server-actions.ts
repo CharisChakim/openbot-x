@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import type { ServerActionCallbacks } from "@openbot/ui/features/servers/ServerActionItems";
@@ -25,6 +26,7 @@ export function useServerActions() {
     servers,
     setServerMuted,
     setJoinServerOpen,
+    setServerAddChoicesOpen,
     setAddServerOpen,
     setCreateLocalServerOpen,
     setInstallServerOpen,
@@ -85,8 +87,15 @@ export function useServerActions() {
     void selectServer(serverId).catch(selectFailed);
   }
 
+  const separateServerChoices = () => OPENBOT_X_BUILD || platform.appInfo()?.name === "OpenBot X";
+  const addCreatesServer = () => separateServerChoices() || hostedServersAvailable();
+
   function add(): void {
     if (platform.landingPreview) return;
+    if (separateServerChoices()) {
+      setServerAddChoicesOpen(true);
+      return;
+    }
     if (hostedServersAvailable()) setAddServerOpen(true, "server_rail");
     else setJoinServerOpen(true);
     void refreshHostedServersAvailable();
@@ -95,13 +104,13 @@ export function useServerActions() {
   const createLocal = platform.landingPreview ? undefined : () => setCreateLocalServerOpen(true);
 
   function addMenuCreateLocal(): (() => void) | undefined {
-    return hostedServersAvailable() ? undefined : createLocal;
+    return addCreatesServer() ? undefined : createLocal;
   }
 
   const installServer = platform.landingPreview ? undefined : () => setInstallServerOpen(true);
 
   function addMenuInstallServer(): (() => void) | undefined {
-    return hostedServersAvailable() ? undefined : installServer;
+    return addCreatesServer() ? undefined : installServer;
   }
 
   function hideFailed(server: ServerSummary, hidden: boolean, error: unknown): void {
@@ -199,7 +208,7 @@ export function useServerActions() {
     addMenuCreateLocal,
     installServer,
     addMenuInstallServer,
-    addCreatesServer: hostedServersAvailable,
+    addCreatesServer,
     hiddenServers,
     callbacks,
   };

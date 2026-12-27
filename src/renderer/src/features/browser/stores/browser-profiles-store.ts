@@ -4,6 +4,8 @@ import type {
   BrowserProfileSummary,
   BrowserProxyComputer,
   BrowserProxySummary,
+  BrowserSiteLogins,
+  SetBrowserSiteLoginInput,
 } from "@openbot/contracts/ipc";
 import { currentText } from "@openbot/ui/text";
 import { createStore } from "solid-js";
@@ -11,6 +13,7 @@ import type { BrowserProfileCalls } from "../browser-profiles-port";
 
 interface BrowserProfilesState {
   profiles: BrowserProfileSummary[] | undefined;
+  siteLogins: BrowserSiteLogins | undefined;
   sharedAgentIds: string[] | undefined;
   proxies: BrowserProxySummary[] | undefined;
   computers: BrowserProxyComputer[] | undefined;
@@ -20,6 +23,7 @@ interface BrowserProfilesState {
 export function createBrowserProfilesStore(calls: () => BrowserProfileCalls) {
   const [state, setState] = createStore<BrowserProfilesState>({
     profiles: undefined,
+    siteLogins: undefined,
     sharedAgentIds: undefined,
     proxies: undefined,
     computers: undefined,
@@ -35,20 +39,23 @@ export function createBrowserProfilesStore(calls: () => BrowserProfileCalls) {
       listed = target;
       setState((draft) => {
         draft.profiles = undefined;
+        draft.siteLogins = undefined;
         draft.sharedAgentIds = undefined;
         draft.proxies = undefined;
         draft.computers = undefined;
         draft.sharing = undefined;
       });
     }
-    const [list, proxies, sharing] = await Promise.all([
+    const [list, proxies, sharing, siteLogins] = await Promise.all([
       target.list(),
       target.proxies?.list().catch(() => null) ?? Promise.resolve(null),
       target.proxies?.computerSharing?.read().catch(() => null) ?? Promise.resolve(null),
+      target.listSiteLogins(),
     ]);
     if (current === request)
       setState((draft) => {
         draft.profiles = list.profiles;
+        draft.siteLogins = siteLogins ?? undefined;
         draft.sharedAgentIds = list.sharedAgentIds;
         draft.proxies = proxies?.proxies;
         draft.computers = proxies?.computers;
@@ -84,6 +91,7 @@ export function createBrowserProfilesStore(calls: () => BrowserProfileCalls) {
     },
     rename: (profileId: string, name: string) => change(() => calls().update({ profileId, name })),
     recolor: (profileId: string, hue: AvatarHue) => change(() => calls().update({ profileId, hue })),
+    setSiteLogin: (input: SetBrowserSiteLoginInput) => change(() => calls().setSiteLogin(input)),
     clear: (profileId: string) => change(() => calls().clear({ profileId })),
     remove: (profileId: string) => change(() => calls().remove(profileId)),
     saveProxy: async (input: {

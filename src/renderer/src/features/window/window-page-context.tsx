@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import {
   type CreditsMenu,
   createCreditsSummary,
@@ -54,17 +55,18 @@ const context = createSimpleContext({
     const settings = useSettings();
     const serverSettings = useServerSettings();
     const usage = useUsage();
-    const { activeServerId, hostStatus, servers } = useServers();
+    const { activeServer, activeServerId, hostStatus, servers } = useServers();
+    const creditsShown = () => !OPENBOT_X_BUILD || activeServer()?.hosted === true;
     const { signedInAccount } = useAuth();
     const credits = createCreditsSummary(
       () => appPort().credits,
-      () => signedInAccount()?.id ?? null,
+      () => (creditsShown() ? (signedInAccount()?.id ?? null) : null),
     );
     const serverPictures = creditServerPictures(servers, () => hostStatus().serverId);
     const [creditsChanges, setCreditsChanges] = createSignal(0);
     onCleanup(
       appPort().agent.onScopedEvent(({ event }) => {
-        if (event.type !== "openbot-credits-changed") return;
+        if (event.type !== "openbot-credits-changed" || !creditsShown()) return;
         credits.refresh();
         setCreditsChanges((count) => count + 1);
       }),
@@ -106,7 +108,7 @@ const context = createSimpleContext({
     });
     const page = createMemo<WindowPage>(() => {
       if (pricingLeave()) return "pricing";
-      return creditsOpen() ? "credits" : basePage();
+      return creditsShown() && creditsOpen() ? "credits" : basePage();
     });
 
     createEffect(basePage, (_next, previous) => {
@@ -188,6 +190,11 @@ const context = createSimpleContext({
     }
 
     function openCredits(serverId: string | null) {
+      if (
+        !creditsShown() ||
+        (OPENBOT_X_BUILD && serverId && !servers().some((server) => server.id === serverId && server.hosted))
+      )
+        return;
       leavePricing();
       usage.dismissUsage();
       if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
@@ -212,11 +219,12 @@ const context = createSimpleContext({
       leavePricing,
       creditsServerId: () => creditsOpen()?.serverId ?? null,
       creditServerPictures: serverPictures,
-      creditsAvailable: credits.available,
+      creditsShown,
+      creditsAvailable: () => creditsShown() && credits.available(),
       adoptCredits: credits.adopt,
       creditsChanges,
       creditsMenu: (): CreditsMenu => ({
-        state: credits.state(),
+        state: creditsShown() ? credits.state() : null,
         localServerId: hostStatus().serverId,
         serverPictures,
         onOpen: openCredits,

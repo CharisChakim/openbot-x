@@ -28,7 +28,8 @@ export interface WhatsNewDialogProps {
   previousVersion: string | null;
   notes: WhatsNewNotes;
   onRetry: () => void;
-  onOpenChangelog: () => void;
+  available?: boolean;
+  onOpenChangelog?: (() => void) | undefined;
 }
 
 export function WhatsNewDialog(props: WhatsNewDialogProps) {
@@ -69,7 +70,9 @@ export function WhatsNewDialog(props: WhatsNewDialogProps) {
             <header class="whats-new-header">
               <AppLogo variant="production" class="whats-new-logo" />
               <Dialog.Title as="h2" class="whats-new-title">
-                {t("update.whatsNew.title")}
+                {props.available
+                  ? t("update.official.available", { version: props.version })
+                  : t("update.whatsNew.title")}
               </Dialog.Title>
               <Text tone="muted" variant="body-sm">
                 <WhatsNewVersionLine
@@ -80,13 +83,17 @@ export function WhatsNewDialog(props: WhatsNewDialogProps) {
               </Text>
             </header>
 
-            <WhatsNewBody notes={props.notes} releases={releases()} onRetry={retry} />
+            <WhatsNewBody notes={props.notes} releases={releases()} onRetry={retry} showAll={props.available} />
 
             <footer class="whats-new-actions">
-              <Button type="button" variant="ghost" onClick={() => props.onOpenChangelog()}>
-                {t("update.whatsNew.changelog")}
-                <ExternalLink aria-hidden="true" />
-              </Button>
+              <Show when={props.onOpenChangelog}>
+                {(open) => (
+                  <Button type="button" variant="ghost" onClick={() => open()()}>
+                    {t("update.whatsNew.changelog")}
+                    <ExternalLink aria-hidden="true" />
+                  </Button>
+                )}
+              </Show>
               <Button
                 ref={(element: HTMLButtonElement) => {
                   doneButton = element;
@@ -109,6 +116,7 @@ export function WhatsNewBody(props: {
   notes: WhatsNewNotes;
   releases: readonly WhatsNewRelease[];
   onRetry: () => void;
+  showAll?: boolean;
 }) {
   const { t } = useText();
   const summary = createMemo(() => summarizeWhatsNew(props.releases));
@@ -163,7 +171,7 @@ export function WhatsNewBody(props: {
             </section>
           </Show>
           <For each={summary().groups}>
-            {(group) => <WhatsNewGroupSection group={group} onToggle={fades.remeasure} />}
+            {(group) => <WhatsNewGroupSection group={group} onToggle={fades.remeasure} showAll={props.showAll} />}
           </For>
         </Match>
       </Switch>
@@ -198,9 +206,9 @@ function WhatsNewVersionLine(props: { version: string; previousVersion: string |
   );
 }
 
-function WhatsNewGroupSection(props: { group: WhatsNewGroup; onToggle: () => void }) {
+function WhatsNewGroupSection(props: { group: WhatsNewGroup; onToggle: () => void; showAll?: boolean }) {
   const { t } = useText();
-  const collapsible = () => props.group.type === "fixed" && props.group.items.length > OPEN_FIX_LIMIT;
+  const collapsible = () => !props.showAll && props.group.type === "fixed" && props.group.items.length > OPEN_FIX_LIMIT;
   const [expanded, setExpanded] = createSignal(false);
   const listId = createUniqueId();
   const titleId = createUniqueId();

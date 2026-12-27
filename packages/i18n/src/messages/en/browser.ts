@@ -210,6 +210,14 @@ export const messages = defineMessages("browser", {
   "browser.httpSignIn.username": "Username",
   "browser.httpSignIn.password": "Password",
   "browser.httpSignIn.submit": "Sign in",
+  "browser.siteLogins.title": "Site sign-ins",
+  "browser.siteLogins.description":
+    "Allow an agent, then open the site in a new tab for that agent and sign in once. Only allowed agents share this login. The first grant closes old tabs for this site and blocks its domain in other profiles. Removing access closes that agent’s tabs. The site stays protected.",
+  "browser.siteLogins.address": "Site address",
+  "browser.siteLogins.invalid": "Enter an HTTPS address without a path, such as https://example.com.",
+  "browser.siteLogins.manage": "Manage",
+  "browser.siteLogins.allow": "Allow",
+  "browser.siteLogins.blocked": "No agents have access",
   "browser.profiles.title": "Browser profiles",
   "browser.profiles.subtitle":
     "Each profile keeps its own sign-ins, cookies and site data on the computer that runs OpenBot.",

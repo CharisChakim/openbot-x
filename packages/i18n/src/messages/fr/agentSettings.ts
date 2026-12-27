@@ -161,6 +161,18 @@ export const messages = {
   "agentSettings.avatar.shapeOption": "Forme {number}",
   "agentSettings.avatar.eyes": "Yeux",
   "agentSettings.avatar.eyesLabel": "Yeux de l’avatar",
+  "agentSettings.avatar.feltEyesRelaxed": "Détendus",
+  "agentSettings.avatar.feltEyesFocused": "Attentifs",
+  "agentSettings.avatar.feltEyesCurious": "Curieux",
+  "agentSettings.avatar.feltEyesCheerful": "Joyeux",
+  "agentSettings.avatar.collection": "Matières",
+  "agentSettings.avatar.collectionClassic": "Classique",
+  "agentSettings.avatar.collectionSky": "Sky Felt",
+  "agentSettings.avatar.collectionMoss": "Moss Knit",
+  "agentSettings.avatar.collectionEmber": "Ember Ceramic",
+  "agentSettings.avatar.collectionPhotoHint": "Supprimez la photo pour choisir une matière.",
+  "agentSettings.avatar.collectionLengthHint":
+    "L’identifiant enregistré de cet avatar est trop long pour utiliser une matière.",
   "agentSettings.avatar.eyesOption": "Yeux {number}",
   "agentSettings.avatar.color": "Couleur",
   "agentSettings.avatar.colorLabel": "Couleur de l’avatar",
@@ -200,14 +212,12 @@ export const messages = {
   "agentSettings.notificationLevel.server": "Par défaut du serveur ({level})",
   "agentSettings.notificationLevel.note": "Ce choix ne concerne que vous, sur tous vos appareils.",
 
-  "agentSettings.newChat.title": "Nouvelle discussion",
+  "agentSettings.newChat.title": "Réinitialiser le contexte de discussion",
   "agentSettings.newChat.description":
     "L’agent repart de zéro dans le chat principal et peut encore consulter les anciens messages au besoin. Les fils secondaires et sa configuration restent.",
   "agentSettings.newChat.button": "Commencer",
-  "agentSettings.newChat.confirmTitle": "Commencer une nouvelle discussion avec {name} ?",
   "agentSettings.newChat.confirmDescription":
     "L’agent repart de zéro dans le chat principal et peut encore consulter les anciens messages au besoin. Les messages restent visibles au-dessus d’un séparateur. Les fils secondaires, les instructions, le modèle, les outils, les souvenirs, l’espace de travail et le navigateur ne changent pas.",
-  "agentSettings.newChat.confirm": "Nouvelle discussion",
   "agentSettings.newChat.failed": "Impossible de commencer une nouvelle discussion.",
   "agentSettings.newChat.busy":
     "L’agent travaille. Pour commencer une nouvelle discussion, attendez qu’il termine ou arrêtez-le.",

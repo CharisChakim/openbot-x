@@ -58,6 +58,9 @@ export const messages = {
   "error.backend.browserSignInSitePrompt":
     "此網站要求輸入它自己的使用者名稱和密碼。OpenBot 無法從這台電腦傳送這種登入。",
   "error.backend.browserStopUnsupported": "此遠端主機無法停止頁面載入。",
+  "error.backend.browserSiteLoginDenied":
+    "請為獲准的智慧體開啟新分頁，不要使用設定檔代理。請檢查瀏覽器設定檔中的網站登入。",
+  "error.backend.browserSiteLoginUnavailable": "OpenBot 無法讀取或儲存網站登入規則。無法讀取規則時會阻止瀏覽器訪問。",
   "error.backend.browserSiteDataUnsupported": "此遠端主機無法清除網站資料。",
   "error.backend.browserSiteDataUnavailable": "此分頁沒有顯示網站，因此沒有可清除的網站資料。",
   "error.backend.browserSiteDataMoved": "此分頁現在顯示的是其他網站，因此沒有清除任何內容。請重新開啟分頁的選單。",
