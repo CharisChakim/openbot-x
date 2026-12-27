@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type {
   AgentModelChoice,
   AgentModelOption,
@@ -606,6 +607,8 @@ export class CustomEndpoints {
     agentIds?: ReadonlySet<string>,
     returnWhenListed = false,
   ) {
+    const keepClaudeSelection = OPENBOT_X_BUILD && provider === "claude";
+    if (keepClaudeSelection && !returnWhenListed) return;
     const models = this.available().filter((model) => model.provider === provider);
     if (models.length === 0) return;
     const candidates = this.#store
@@ -624,7 +627,7 @@ export class CustomEndpoints {
           ? listed.find((model) => sameCustomAgent(model.id, agent.model) && !isCustomAgentDefaultModel(model.id))
           : undefined);
       const backup = nearest || provider === "acp" ? null : this.#hooks.removedModelBackup(agent);
-      const fallback = nearest ?? (provider === "acp" ? undefined : providerFallback);
+      const fallback = nearest ?? (provider === "acp" || keepClaudeSelection ? undefined : providerFallback);
       const keptEffort =
         family && family.reasoningEffortConfigurable !== false
           ? ([effortInModelId(agent.model), agent.reasoningEffort].find(

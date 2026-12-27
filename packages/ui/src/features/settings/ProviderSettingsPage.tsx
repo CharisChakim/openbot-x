@@ -6,6 +6,7 @@ import {
   poolsProviderAccounts,
   suggestsNextMessage,
 } from "@openbot/contracts/agent-providers";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import {
   type AgentModelId,
   type AgentProviderId,
@@ -1273,6 +1274,9 @@ function AccountRow(
   const inPool = () => poolMember() && !props.pool?.leftOut.includes(props.account.id);
   const detail = () =>
     [
+      OPENBOT_X_BUILD && own() && props.option.id === "claude" && !props.account.usesApiKey
+        ? t("provider.account.claudeDefault")
+        : null,
       props.account.email && props.account.email !== name() ? props.account.email : null,
       sameEmailNote(),
       agents().length > 0 ? t("provider.account.usedBy", { agents: format.list(agents()) }) : null,
@@ -1332,7 +1336,9 @@ function AccountRow(
           <Badge variant="secondary">{t("provider.account.notInPool")}</Badge>
         </Show>
         <Show when={inPool() && props.pool?.inUse === props.account.id}>
-          <Badge variant="success-light">{t("provider.account.inUse")}</Badge>
+          <Badge variant="success-light">
+            {OPENBOT_X_BUILD ? t("provider.account.poolChoice") : t("provider.account.inUse")}
+          </Badge>
         </Show>
         <Show when={usage()}>
           {(reading) => <UsageBadge reading={reading()} name={name()} pace={props.usagePace} />}

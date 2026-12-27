@@ -11,13 +11,6 @@
   position: absolute;
 }
 
-.image-gallery-preview {
-  position: absolute;
-  right: 0.375rem;
-  bottom: 0.375rem;
-  z-index: 1;
-}
-
 .picture-menu-trigger {
   display: contents;
 }
@@ -80,6 +73,10 @@
 .ui-dialog-overlay.image-lightbox-backdrop {
   background: var(--openbot-bg-overlay);
   animation: none;
+}
+
+:root:has(.image-lightbox) .ui-toaster[data-sonner-toaster][data-y-position="top"] {
+  top: calc(var(--openbot-space-8) + var(--openbot-space-4));
 }
 
 .ui-dialog-content.image-lightbox {

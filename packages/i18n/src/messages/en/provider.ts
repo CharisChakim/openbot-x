@@ -275,6 +275,7 @@ export const messages = defineMessages("provider", {
   "provider.account.apiKey": "API key",
   "provider.account.listLabel": "{name} accounts",
   "provider.account.usedBy": "Used by {agents}",
+  "provider.account.claudeDefault": "Built-in Claude Code account. Disconnect also signs you out of Claude Code.",
   "provider.account.sameEmail": "Same email as {name}",
   "provider.account.failed": "Sign-in failed",
   "provider.account.moreActions": "More actions for {name}",
@@ -307,6 +308,7 @@ export const messages = defineMessages("provider", {
   "provider.account.poolSpreadDescription":
     "Agents spread over the accounts with the most usage left. An agent changes accounts only when another account has much more room.",
   "provider.account.inUse": "In use",
+  "provider.account.poolChoice": "Pool choice",
   "provider.account.notInPool": "Not in pool",
   "provider.account.leaveOutOfPool": "Leave out of pool",
   "provider.account.putBackInPool": "Put back in pool",

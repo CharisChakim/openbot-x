@@ -269,6 +269,7 @@ export const messages = {
   "provider.account.apiKey": "Kunci API",
   "provider.account.listLabel": "Akun {name}",
   "provider.account.usedBy": "Digunakan oleh {agents}",
+  "provider.account.claudeDefault": "Akun bawaan Claude Code. Memutus koneksi juga mengeluarkan Anda dari Claude Code.",
   "provider.account.sameEmail": "Email sama dengan {name}",
   "provider.account.failed": "Gagal masuk",
   "provider.account.moreActions": "Tindakan lainnya untuk {name}",
@@ -301,6 +302,7 @@ export const messages = {
   "provider.account.poolSpreadDescription":
     "Agen dibagi di antara akun dengan sisa kuota penggunaan terbanyak. Agen hanya berpindah jika akun lain memiliki sisa kuota jauh lebih banyak.",
   "provider.account.inUse": "Sedang digunakan",
+  "provider.account.poolChoice": "Pilihan pool",
   "provider.account.notInPool": "Di luar kumpulan",
   "provider.account.leaveOutOfPool": "Keluarkan dari kumpulan",
   "provider.account.putBackInPool": "Kembalikan ke kumpulan",

@@ -15,3 +15,5 @@
 - Read a summary of the official release in OpenBot X. Select Skip this version to dismiss that release.
 - Show CPU and memory use by default. Keep saved display settings and delay the first background marketplace refresh.
 - Keep managed agent keys in the Windows-backed vault even when the app name changes.
+- Keep the selected Claude model when the list changes at startup or during an account refresh. Identify the built-in Claude Code account and the account the pool selects.
+- Open chat images in the built-in viewer when you click them.
