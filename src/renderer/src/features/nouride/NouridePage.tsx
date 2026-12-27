@@ -154,7 +154,13 @@ export function NouridePage(props: {
                       })
                     }
                   >
-                    <For each={state.servers}>{(server) => <option value={server.id}>{server.name}</option>}</For>
+                    <For each={state.servers}>
+                      {(server) => (
+                        <option selected={state.serverId === server.id} value={server.id}>
+                          {server.name}
+                        </option>
+                      )}
+                    </For>
                   </NativeSelect>
                 </Field>
                 <Button variant="outline" size="sm" onClick={() => props.onConnectChange(true)}>

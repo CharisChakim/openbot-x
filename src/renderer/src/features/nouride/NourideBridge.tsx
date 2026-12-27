@@ -175,8 +175,16 @@ export function NourideBridge(props: {
                       })
                     }
                   >
-                    <option value="">{t("server.nouride.selectAgent")}</option>
-                    <For each={state.localAgents}>{(agent) => <option value={agent.id}>{agent.name}</option>}</For>
+                    <option selected={!state.localAgentId} value="">
+                      {t("server.nouride.selectAgent")}
+                    </option>
+                    <For each={state.localAgents}>
+                      {(agent) => (
+                        <option selected={state.localAgentId === agent.id} value={agent.id}>
+                          {agent.name}
+                        </option>
+                      )}
+                    </For>
                   </NativeSelect>
                 </Field>
                 <div class="nouride-actions">

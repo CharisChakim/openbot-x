@@ -301,7 +301,13 @@ export function NourideChat(props: { serverId: string; run: RunNouride }) {
             <Show when={!chat.agentId}>
               <option value="">{t("server.nouride.selectAgent")}</option>
             </Show>
-            <For each={chat.agents}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+            <For each={chat.agents}>
+              {(item) => (
+                <option selected={chat.agentId === item.id} value={item.id}>
+                  {item.name}
+                </option>
+              )}
+            </For>
           </NativeSelect>
         </Field>
         <Field label={t("server.nouride.chat")}>
@@ -310,8 +316,16 @@ export function NourideChat(props: { serverId: string; run: RunNouride }) {
             disabled={!chat.agentId || chat.sending}
             onChange={(event) => selectSession(event.currentTarget.value)}
           >
-            <option value="">{t("composer.newChat.action")}</option>
-            <For each={chat.sessions}>{(session) => <option value={session.id}>{session.title}</option>}</For>
+            <option selected={!chat.sessionId} value="">
+              {t("composer.newChat.action")}
+            </option>
+            <For each={chat.sessions}>
+              {(session) => (
+                <option selected={chat.sessionId === session.id} value={session.id}>
+                  {session.title}
+                </option>
+              )}
+            </For>
           </NativeSelect>
         </Field>
         <Button
