@@ -30,7 +30,13 @@ for (const file of [
 const output = join(root, ".openbot-build", "x-update-smoke");
 await mkdir(output, { recursive: true });
 const home = await mkdtemp(join(output, "run-"));
-const profile = join(home, "Roaming", "OpenBot X");
+const roaming = join(home, "AppData", "Roaming");
+const local = join(home, "AppData", "Local");
+const profile = join(roaming, "OpenBot X");
+for (const folder of ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]) {
+  await mkdir(join(home, folder));
+}
+await mkdir(local, { recursive: true });
 await mkdir(profile, { recursive: true });
 const server = createServer();
 server.listen(0, "127.0.0.1");
@@ -41,8 +47,8 @@ const endpoint = "http://127.0.0.1:" + port;
 const env = {
   HOME: home,
   USERPROFILE: home,
-  LOCALAPPDATA: join(home, "Local"),
-  APPDATA: join(home, "Roaming"),
+  LOCALAPPDATA: local,
+  APPDATA: roaming,
   OPENBOT_AUTH_API_URL: "http://127.0.0.1:1",
 };
 for (const name of ["SystemRoot", "WINDIR", "TEMP", "TMP", "PATH", "COMSPEC", "PATHEXT", "USERNAME"])
@@ -88,6 +94,10 @@ try {
   assert.equal(info.variant, "production");
   assert(info.telemetryOff && info.telemetryDisabled);
   await waitFor(async () => !(await targets()).some(({ id }) => id === bar.id), "startup bar dismissal");
+  await waitFor(async () => {
+    const state = JSON.parse(await readFile(join(profile, "openbot-start-attempts-v1.json"), "utf8"));
+    return state.lastGoodVersion === version && state.consecutiveFailures === 0;
+  }, "completed desktop startup");
   report.loadingBar = true;
   const update = await main.evaluate(() => window.openbot.update.getStatus());
   assert(!update.stagedVersion && update.phase !== "ready");
