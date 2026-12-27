@@ -11,7 +11,7 @@ import { speechTextFromMarkdown } from "@openbot/contracts/speech-text";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Button } from "@openbot/ui";
-import type { AgentMessage, ChatActionMarkerModel, MessageKind } from "@openbot/ui/data";
+import type { AgentMessage, AgentStep, ChatActionMarkerModel, MessageKind } from "@openbot/ui/data";
 import { ChannelActivityIndicator, type ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import {
   AgentActivityArrival,
@@ -20,7 +20,6 @@ import {
 } from "@openbot/ui/features/conversation/AgentActivity";
 import { AgentChatEmptyState } from "@openbot/ui/features/conversation/AgentChatEmptyState";
 import {
-  type AgentStep,
   AgentStepsDisclosure,
   type AgentStepsTrace,
   createAgentStepsControl,
@@ -200,6 +199,7 @@ export function ConversationTimeline() {
     chatSearchMatches,
     chatSearchOpen,
     chatSearchQuery,
+    chatSearchFailed,
     chatSearchTotal,
     clearNewMessages,
     closeChatSearch,
@@ -1046,6 +1046,7 @@ export function ConversationTimeline() {
           query={chatSearchQuery()}
           current={activeChatSearchIndex()}
           total={props.onSearchMessages ? chatSearchTotal() : chatSearchMatches().length}
+          failed={chatSearchFailed()}
           inputRef={setChatSearchInputElement}
           onQueryChange={setChatSearchQuery}
           onPrevious={() => moveChatSearch(-1)}
@@ -1797,6 +1798,16 @@ export function ConversationTimeline() {
                           : "none",
                       }}
                     >
+                      <Show when={message()?.id === compactionBefore()}>
+                        <CompactionMarker />
+                      </Show>
+                      <Show when={dayMarker()}>
+                        {(label) => (
+                          <div class="time-marker">
+                            <span>{label()}</span>
+                          </div>
+                        )}
+                      </Show>
                       <Show when={message()?.id === unreadBoundaryMessageId()}>
                         <UnreadMessagesDivider
                           animateIn={unreadDividerArrives}
@@ -1882,10 +1893,7 @@ export function ConversationTimeline() {
                   if (currentMessage?.reaction) {
                     return [{ emoji: currentMessage.reaction, actor: { kind: "user" as const } }];
                   }
-                  return (currentMessage?.reactionSummary?.emojis ?? []).map((emoji) => ({
-                    emoji,
-                    actor: { kind: "user" as const },
-                  }));
+                  return [];
                 });
                 const messageActions = {
                   onReact: (emoji: MessageReaction | null) => {
@@ -2034,6 +2042,7 @@ export function ConversationTimeline() {
                                   list={!channel && turnSteps.stepsAbove(message()?.id) !== undefined}
                                   onReveal={revealSteps}
                                   trace={stepsTrace()}
+                                  facts={turnSteps.factsAbove(message()?.id)}
                                 />
                               </Show>
                             }
@@ -2047,7 +2056,6 @@ export function ConversationTimeline() {
                             onOpenReference={openReference}
                             referenceState={replyJump.referenceState(message(), referencedMessage())}
                             reactions={channel ? undefined : displayedReactions()}
-                            reactionOverflowCount={message()?.reactionSummary?.overflowCount}
                             onRemoveReaction={() => {
                               const currentMessage = message();
                               if (currentMessage) void reactToMessage(currentMessage, null);
@@ -2183,7 +2191,7 @@ export function ConversationTimeline() {
                                   levels={player()?.levels}
                                   waiting={player()?.waiting}
                                   onToggle={() => player()?.onToggle()}
-                                  onSeek={(seconds) => player()?.onSeek?.(seconds)}
+                                  onSeek={(seconds) => player()?.onSeek(seconds)}
                                   speed={replySpeed()}
                                   onCycleSpeed={replySpeedChange()}
                                 />
@@ -2268,6 +2276,7 @@ export function ConversationTimeline() {
                   agentName={ask().agentName}
                   resetsAt={ask().resetsAt}
                   options={ask().options}
+                  rememberable={ask().rememberable}
                   workspaceOnlyNote={ask().workspaceOnlyNote}
                   onSend={ask().onSend}
                   onWait={ask().onWait}

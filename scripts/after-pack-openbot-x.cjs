@@ -6,6 +6,9 @@ module.exports = async function keepOneChromiumNotice({ appOutDir, electronPlatf
   const brandDirectory = join(appOutDir, "resources", "icons", "openbot-x");
   await mkdir(brandDirectory, { recursive: true });
   await copyFile(join(__dirname, "../build/openbot-x/icon.png"), join(brandDirectory, "icon.png"));
+  const updateDirectory = join(appOutDir, "resources", "openbot-x");
+  await mkdir(updateDirectory, { recursive: true });
+  await copyFile(join(__dirname, "../build/openbot-x/install-update.ps1"), join(updateDirectory, "install-update.ps1"));
   const notice = "LICENSES.chromium.html";
   const kept = join(appOutDir, "resources", "licenses", notice);
   const duplicate = join(appOutDir, notice);

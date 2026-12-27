@@ -5,6 +5,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, onCleanup } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { saveLocalStorageToDisk } from "../../local-storage-save";
 import { EMPTY_DRAFT } from "./composer-draft";
 import { composerDraftKey } from "./conversation-keys";
 import type { ComposerDraft } from "./conversation-types";
@@ -100,6 +101,7 @@ export function writeComposerDraftsOnChange(owner: ComposerDraftOwner, scope: st
           threads: storableThreadDrafts(threads),
         }),
       );
+      saveLocalStorageToDisk();
       saveFailed = false;
     } catch {
       if (!saveFailed) actionToast.error(currentText().t("composer.error.saveEditLocally"));

@@ -29,6 +29,8 @@ export interface WhatsNewDialogProps {
   notes: WhatsNewNotes;
   onRetry: () => void;
   available?: boolean;
+  customVersion?: string | null;
+  onInstallCustom?: () => void;
   onOpenChangelog?: (() => void) | undefined;
 }
 
@@ -70,9 +72,11 @@ export function WhatsNewDialog(props: WhatsNewDialogProps) {
             <header class="whats-new-header">
               <AppLogo variant="production" class="whats-new-logo" />
               <Dialog.Title as="h2" class="whats-new-title">
-                {props.available
-                  ? t("update.official.available", { version: props.version })
-                  : t("update.whatsNew.title")}
+                {props.customVersion
+                  ? t("update.custom.ready", { version: props.customVersion })
+                  : props.available
+                    ? t("update.official.available", { version: props.version })
+                    : t("update.whatsNew.title")}
               </Dialog.Title>
               <Text tone="muted" variant="body-sm">
                 <WhatsNewVersionLine
@@ -81,11 +85,21 @@ export function WhatsNewDialog(props: WhatsNewDialogProps) {
                   date={releases()[0]?.date ?? ""}
                 />
               </Text>
+              <Show when={props.available && !props.customVersion}>
+                <Text tone="muted" variant="body-sm">
+                  {t("update.custom.waiting")}
+                </Text>
+              </Show>
             </header>
 
             <WhatsNewBody notes={props.notes} releases={releases()} onRetry={retry} showAll={props.available} />
 
             <footer class="whats-new-actions">
+              <Show when={props.customVersion && props.onInstallCustom}>
+                <Button type="button" onClick={() => props.onInstallCustom?.()}>
+                  {t("update.custom.install")}
+                </Button>
+              </Show>
               <Show when={props.onOpenChangelog}>
                 {(open) => (
                   <Button type="button" variant="ghost" onClick={() => open()()}>

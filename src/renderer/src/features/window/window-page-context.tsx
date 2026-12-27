@@ -231,7 +231,6 @@ const context = createSimpleContext({
         onRefresh: credits.refresh,
       }),
       openCredits,
-      closeCredits,
       showAgents,
       toggleAgentList() {
         const listShown = page() === "agents" && layout.narrowPane() === "workspace";
@@ -273,10 +272,10 @@ const context = createSimpleContext({
         const serverId = activeServerId();
         if (serverId) usage.openGameStudio(serverId, source);
       },
-      openTables(source: HTMLElement | null, name?: string) {
+      openTables(name: string) {
         leavePricing();
         const serverId = activeServerId();
-        if (serverId) usage.openTables(serverId, source, name);
+        if (serverId) usage.openTables(serverId, name);
       },
       openEmail(source: HTMLElement | null) {
         leavePricing();

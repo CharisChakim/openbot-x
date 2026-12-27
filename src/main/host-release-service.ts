@@ -37,6 +37,7 @@ function releaseTarget(platform: NodeJS.Platform, arch: string): ReleaseTarget |
 }
 
 interface HostReleaseOptions {
+  fetch?: typeof fetch;
   currentVersion: string;
   packaged: boolean;
   platform: NodeJS.Platform;
@@ -44,7 +45,6 @@ interface HostReleaseOptions {
   environment: NodeJS.ProcessEnv;
   updateStatus: () => Pick<UpdateStatus, "phase" | "managedByHost">;
   installationMode: string | null;
-  fetch?: typeof fetch;
 }
 
 export const readInstallationMode = Effect.fn("HostRelease.readInstallationMode")(function* () {

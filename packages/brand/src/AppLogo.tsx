@@ -9,7 +9,7 @@ import {
   X_LOGO_STROKE,
 } from "./app-logo-shape";
 
-export type AppLogoAnimation = "none" | "blink" | "look-around" | "surprised";
+export type AppLogoAnimation = "none" | "blink" | "look-around";
 export type AppLogoVariant = "production" | "dev" | "preview";
 
 export interface AppLogoProps {

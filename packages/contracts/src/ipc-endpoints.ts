@@ -117,10 +117,10 @@ import type {
   AgentMemoryLimitPreference,
   AgentMemorySelectionState,
   ArchivedAgentMemory,
+  BrowsingMemoryPreference,
   CreateAgentMemoryInput,
   DeleteAgentMemoryInput,
   HostAgentMemoryLimit,
-  HostBrowsingMemory,
   HostMemoryReview,
   SetAgentMemoryInclusionInput,
   UpdateAgentMemoryInput,
@@ -567,10 +567,7 @@ import type { PinnedMessagesSnapshot, SetMessagePinnedInput } from "./ipc-messag
 import type {
   AddMessagingOrchestratorInput,
   AddMessagingOrchestratorResult,
-  AddSlackOrchestratorInput,
-  AddSlackOrchestratorResult,
   AddTelegramOrchestratorInput,
-  AddWhatsAppOrchestratorInput,
   AnswerWhatsAppRequestInput,
   ConnectTelegramChatInput,
   ConnectWhatsAppAgentInput,
@@ -584,7 +581,6 @@ import type {
   HostMessagingConnectInput,
   HostMessagingPlatformInput,
   HostMessagingWorkspaceInput,
-  HostSetDiscordAccessInput,
   HostSetMessagingEnabledInput,
   MessagingInstallFinished,
   MessagingOverview,
@@ -594,7 +590,6 @@ import type {
   RemoveWhatsAppSenderInput,
   SetDiscordAccessInput,
   SetMessagingEnabledInput,
-  SetSlackEnabledInput,
   SetTelegramEnabledInput,
   SetWhatsAppFailureNoticesInput,
   SetWhatsAppGroupEveryMessageInput,
@@ -602,12 +597,7 @@ import type {
   SetWhatsAppSenderReadOnlyInput,
   SetWhatsAppStatusReactionsInput,
   SetWhatsAppWorkingMessageInput,
-  SlackOverview,
-  SlackWorkspaceInput,
   StartWhatsAppLinkInput,
-  TelegramChatInput,
-  TelegramOverview,
-  WhatsAppAgentOverview,
   WhatsAppAgentWorkspaceInput,
   WhatsAppGroupList,
   WhatsAppLinkState,
@@ -666,7 +656,7 @@ import type {
   SteerQueuedMessageInput,
   UpdateQueuedMessageInput,
 } from "./ipc-queue";
-import type { HostRemoteChatContent, RemoteChatContentChange } from "./ipc-remote-chat-content";
+import type { RemoteChatContentChange, RemoteChatContentPreference } from "./ipc-remote-chat-content";
 import type {
   RemoteDesktopSetupAction,
   RemoteDesktopSetupStatus,
@@ -843,6 +833,7 @@ import type {
   VoiceServerSettings,
   VoiceSettings,
   VoiceSettingsState,
+  VoiceSpeechCheckInput,
   VoiceStream,
   VoiceStreamAudio,
   VoiceStreamTranscript,
@@ -867,10 +858,8 @@ import type {
 import type {
   CreateWorkflowInput,
   DecideWorkflowStepInput,
-  RemoveWorkflowQueuedInput,
   RenameWorkflowInput,
   RetryWorkflowStepInput,
-  RunWorkflowQueuedInput,
   RunWorkflowStepInput,
   SaveWorkflowGraphInput,
   SetWorkflowConcurrencyInput,
@@ -884,6 +873,7 @@ import type {
   WorkflowMediaPriceRequest,
   WorkflowMediaProviders,
   WorkflowQueueClearResult,
+  WorkflowQueuedInput,
   WorkflowQueueInput,
   WorkflowQueuePage,
   WorkflowRunDetail,
@@ -1059,6 +1049,7 @@ export const IPC_ENDPOINTS = {
     getSentMessageStats: request<undefined, SentMessageStats>()("app:get-sent-message-stats"),
     fileWindowsWork: request<undefined, boolean>()("app:file-windows-work"),
     openUrl: request<string, void>()("app:open-url"),
+    saveLocalStorage: request<undefined, void>()("app:save-local-storage"),
     getExternalLinkPreference: request<undefined, ExternalLinkPreference>()("app:get-external-link-preference"),
     setExternalLinkPreference: request<ExternalLinkPreference, ExternalLinkPreference>()(
       "app:set-external-link-preference",
@@ -1129,6 +1120,7 @@ export const IPC_ENDPOINTS = {
     getSettings: request<undefined, VoiceSettingsState>()("voice:get-settings"),
     setSettings: request<VoiceSettings, VoiceSettings>()("voice:set-settings"),
     transcribe: request<VoiceTranscriptionInput, VoiceTranscriptionResult>()("voice:transcribe"),
+    hasSpeech: request<VoiceSpeechCheckInput, boolean>()("voice:has-speech"),
     setApiKey: request<VoiceApiKeyInput, VoiceModelStatus>()("voice:set-api-key"),
     startStream: request<undefined, VoiceStream>()("voice:start-stream"),
     appendStream: request<VoiceStreamAudio, void>()("voice:append-stream"),
@@ -1433,12 +1425,12 @@ export const IPC_ENDPOINTS = {
     removeDownload: scopedRequest<ManagedProviderId, void, "required">()("provider-admin:remove-download"),
   },
   messaging: {
-    getSlackOverview: request<undefined, SlackOverview>()("messaging:get-slack-overview"),
+    getSlackOverview: request<undefined, MessagingOverview>()("messaging:get-slack-overview"),
     connectSlackWorkspace: request<undefined, void>()("messaging:connect-slack-workspace"),
-    disconnectSlackWorkspace: request<SlackWorkspaceInput, void>()("messaging:disconnect-slack-workspace"),
-    reconnectSlackWorkspace: request<SlackWorkspaceInput, void>()("messaging:reconnect-slack-workspace"),
-    setSlackEnabled: request<SetSlackEnabledInput, void>()("messaging:set-slack-enabled"),
-    addSlackOrchestrator: request<AddSlackOrchestratorInput, AddSlackOrchestratorResult>()(
+    disconnectSlackWorkspace: request<MessagingWorkspaceInput, void>()("messaging:disconnect-slack-workspace"),
+    reconnectSlackWorkspace: request<MessagingWorkspaceInput, void>()("messaging:reconnect-slack-workspace"),
+    setSlackEnabled: request<SetMessagingEnabledInput, void>()("messaging:set-slack-enabled"),
+    addSlackOrchestrator: request<AddMessagingOrchestratorInput, AddMessagingOrchestratorResult>()(
       "messaging:add-slack-orchestrator",
     ),
     finishMessagingInstall: request<FinishMessagingInstallInput, boolean>()("messaging:finish-install"),
@@ -1453,10 +1445,10 @@ export const IPC_ENDPOINTS = {
     getDiscordAccess: request<MessagingWorkspaceInput, DiscordAccess>()("messaging:get-discord-access"),
     listDiscordRoles: request<MessagingWorkspaceInput, DiscordRoleList>()("messaging:list-discord-roles"),
     setDiscordAccess: request<SetDiscordAccessInput, DiscordAccess>()("messaging:set-discord-access"),
-    getTelegramOverview: request<undefined, TelegramOverview>()("messaging:get-telegram-overview"),
+    getTelegramOverview: request<undefined, MessagingOverview>()("messaging:get-telegram-overview"),
     connectTelegramChat: request<ConnectTelegramChatInput, string | null>()("messaging:connect-telegram-chat"),
-    disconnectTelegramChat: request<TelegramChatInput, void>()("messaging:disconnect-telegram-chat"),
-    reconnectTelegramChat: request<TelegramChatInput, void>()("messaging:reconnect-telegram-chat"),
+    disconnectTelegramChat: request<MessagingWorkspaceInput, void>()("messaging:disconnect-telegram-chat"),
+    reconnectTelegramChat: request<MessagingWorkspaceInput, void>()("messaging:reconnect-telegram-chat"),
     setTelegramEnabled: request<SetTelegramEnabledInput, void>()("messaging:set-telegram-enabled"),
     addTelegramOrchestrator: request<AddTelegramOrchestratorInput, AddMessagingOrchestratorResult>()(
       "messaging:add-telegram-orchestrator",
@@ -1468,7 +1460,7 @@ export const IPC_ENDPOINTS = {
     disconnectWhatsAppNumber: request<DisconnectWhatsAppNumberInput, void>()("messaging:disconnect-whatsapp-number"),
     reconnectWhatsAppNumber: request<MessagingWorkspaceInput, void>()("messaging:reconnect-whatsapp-number"),
     setWhatsAppEnabled: request<SetMessagingEnabledInput, void>()("messaging:set-whatsapp-enabled"),
-    addWhatsAppOrchestrator: request<AddWhatsAppOrchestratorInput, AddMessagingOrchestratorResult>()(
+    addWhatsAppOrchestrator: request<AddTelegramOrchestratorInput, AddMessagingOrchestratorResult>()(
       "messaging:add-whatsapp-orchestrator",
     ),
     listWhatsAppGroups: request<MessagingWorkspaceInput, WhatsAppGroupList>()("messaging:list-whatsapp-groups"),
@@ -1495,7 +1487,7 @@ export const IPC_ENDPOINTS = {
     setWhatsAppGroupEveryMessage: request<SetWhatsAppGroupEveryMessageInput, void>()(
       "messaging:set-whatsapp-group-every-message",
     ),
-    getWhatsAppAgentOverview: request<undefined, WhatsAppAgentOverview>()("messaging:get-whatsapp-agent-overview"),
+    getWhatsAppAgentOverview: request<undefined, MessagingOverview>()("messaging:get-whatsapp-agent-overview"),
     connectWhatsAppAgent: request<ConnectWhatsAppAgentInput, ConnectWhatsAppAgentResult>()(
       "messaging:connect-whatsapp-agent",
     ),
@@ -1514,7 +1506,7 @@ export const IPC_ENDPOINTS = {
     hostListDiscordRoles: scopedRequest<HostDiscordAccessInput, DiscordRoleList, "required">()(
       "messaging:host-list-discord-roles",
     ),
-    hostSetDiscordAccess: scopedRequest<HostSetDiscordAccessInput, DiscordAccess, "required">()(
+    hostSetDiscordAccess: scopedRequest<SetDiscordAccessInput, DiscordAccess, "required">()(
       "messaging:host-set-discord-access",
     ),
     hostGetWhatsAppOverview: scopedQuery<WhatsAppOverview, "required">()("messaging:host-get-whatsapp-overview"),
@@ -1563,7 +1555,7 @@ export const IPC_ENDPOINTS = {
     hostSetWhatsAppGroupEveryMessage: scopedRequest<SetWhatsAppGroupEveryMessageInput, void, "required">()(
       "messaging:host-set-whatsapp-group-every-message",
     ),
-    hostGetWhatsAppAgentOverview: scopedQuery<WhatsAppAgentOverview, "required">()(
+    hostGetWhatsAppAgentOverview: scopedQuery<MessagingOverview, "required">()(
       "messaging:host-get-whatsapp-agent-overview",
     ),
     hostConnectWhatsAppAgent: scopedRequest<ConnectWhatsAppAgentInput, ConnectWhatsAppAgentResult, "required">()(
@@ -1627,10 +1619,10 @@ export const IPC_ENDPOINTS = {
     setMemoryReview: scopedRequest<number, HostMemoryReview, "required">()("host-admin:set-memory-review"),
     getSkillLearning: scopedQuery<HostSkillLearning, "required">()("host-admin:get-skill-learning"),
     setSkillLearning: scopedRequest<string, HostSkillLearning, "required">()("host-admin:set-skill-learning"),
-    getBrowsingMemory: scopedQuery<HostBrowsingMemory, "required">()("host-admin:get-browsing-memory"),
-    setBrowsingMemory: scopedRequest<boolean, HostBrowsingMemory, "required">()("host-admin:set-browsing-memory"),
-    getRemoteChatContent: scopedQuery<HostRemoteChatContent, "required">()("host-admin:get-remote-chat-content"),
-    setRemoteChatContent: scopedRequest<boolean, HostRemoteChatContent, "required">()(
+    getBrowsingMemory: scopedQuery<BrowsingMemoryPreference, "required">()("host-admin:get-browsing-memory"),
+    setBrowsingMemory: scopedRequest<boolean, BrowsingMemoryPreference, "required">()("host-admin:set-browsing-memory"),
+    getRemoteChatContent: scopedQuery<RemoteChatContentPreference, "required">()("host-admin:get-remote-chat-content"),
+    setRemoteChatContent: scopedRequest<boolean, RemoteChatContentPreference, "required">()(
       "host-admin:set-remote-chat-content",
     ),
     remoteChatContent: event<RemoteChatContentChange>()("host-admin:remote-chat-content"),
@@ -2180,8 +2172,8 @@ export const IPC_ENDPOINTS = {
     setPaused: scopedRequest<SetWorkflowPausedInput, WorkflowSummary>()("workflows:setPaused"),
     setConcurrency: scopedRequest<SetWorkflowConcurrencyInput, WorkflowSummary>()("workflows:set-concurrency"),
     queue: scopedRequest<WorkflowQueueInput, WorkflowQueuePage>()("workflows:queue"),
-    runQueued: scopedRequest<RunWorkflowQueuedInput, WorkflowRunDetail>()("workflows:run-queued"),
-    removeQueued: scopedRequest<RemoveWorkflowQueuedInput, boolean>()("workflows:remove-queued"),
+    runQueued: scopedRequest<WorkflowQueuedInput, WorkflowRunDetail>()("workflows:run-queued"),
+    removeQueued: scopedRequest<WorkflowQueuedInput, boolean>()("workflows:remove-queued"),
     clearQueue: scopedRequest<string, WorkflowQueueClearResult>()("workflows:clear-queue"),
     stopAllRuns: scopedRequest<string, WorkflowStopAllRunsResult>()("workflows:stop-all-runs"),
     exportFile: scopedRequest<string, WorkflowFileSaveResult>()("workflows:export-file"),

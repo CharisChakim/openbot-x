@@ -15,6 +15,11 @@ export const messages = defineMessages("update", {
   "update.official.skip": "Skip this version",
   "update.official.viewChangelog": "View summary",
   "update.official.check": "Check upstream releases",
+  "update.custom.confirm": "Back up your profile, install OpenBot X {version}, and restart the app?",
+  "update.custom.failed": "Could not start the OpenBot X update. Wait for work to finish, then check again.",
+  "update.custom.install": "Update OpenBot X",
+  "update.custom.ready": "OpenBot X {version} is ready to install",
+  "update.custom.waiting": "No verified OpenBot X package is ready yet.",
 
   "update.provider.update": "Update",
   "update.provider.upToDate": "{name} is up to date",

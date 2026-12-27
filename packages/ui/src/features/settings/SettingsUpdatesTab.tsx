@@ -145,7 +145,7 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
         <Item class="settings-modal-row settings-modal-update-row">
           <ItemContent>
             <ItemTitle>{t("settings.updates.version", { version: props.store.installedVersion() })}</ItemTitle>
-            <Show when={!managed()}>
+            <Show when={!managed() && !props.store.customDesktop()}>
               <ItemDescription>
                 {t(
                   props.value.earlyAccessUpdates
@@ -174,7 +174,7 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
             </ItemActions>
           </Show>
         </Item>
-        <Show when={!managed()}>
+        <Show when={!managed() && !props.store.customDesktop()}>
           <SwitchField
             data-settings-row="settings.updates.earlyAccess.title"
             checked={props.value.earlyAccessUpdates}
@@ -189,7 +189,7 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
             description={t("settings.updates.earlyAccess.description")}
           />
         </Show>
-        <Show when={props.store.idleRestartOffered()}>
+        <Show when={!props.store.customDesktop() && props.store.idleRestartOffered()}>
           <Item data-settings-row="settings.updates.idleRestart.title" class="settings-modal-row">
             <ItemContent>
               <ItemTitle>{t("settings.updates.idleRestart.title")}</ItemTitle>
@@ -215,40 +215,42 @@ export function SettingsUpdatesTab(props: SettingsUpdatesTabProps) {
             </ItemActions>
           </Item>
         </Show>
-        <Show
-          when={managed()}
-          fallback={
-            <>
-              <SwitchField
-                data-settings-row="settings.updates.autoDownload.title"
-                checked={props.value.autoDownloadUpdates}
-                onChange={(checked) => props.onUpdateSetting("autoDownloadUpdates", checked)}
-                label={t("settings.updates.autoDownload.title")}
-                description={t("settings.updates.autoDownload.description")}
-              />
-              <SwitchField
-                data-settings-row="settings.updates.autoInstall.title"
-                checked={props.value.autoInstallUpdates}
-                onChange={(checked) => props.onUpdateSetting("autoInstallUpdates", checked)}
-                label={t("settings.updates.autoInstall.title")}
-                description={t("settings.updates.autoInstall.description")}
-              />
-              <SwitchField
-                data-settings-row="settings.updates.allowRemote.title"
-                checked={props.value.allowRemoteUpdates}
-                onChange={(checked) => props.onUpdateSetting("allowRemoteUpdates", checked)}
-                label={t("settings.updates.allowRemote.title")}
-                description={t("settings.updates.allowRemote.description")}
-              />
-            </>
-          }
-        >
-          <Item data-settings-row="settings.updates.managed.title" class="settings-modal-row">
-            <ItemContent>
-              <ItemTitle>{t("settings.updates.managed.title")}</ItemTitle>
-              <ItemDescription>{t("settings.updates.managed.description")}</ItemDescription>
-            </ItemContent>
-          </Item>
+        <Show when={!props.store.customDesktop()}>
+          <Show
+            when={managed()}
+            fallback={
+              <>
+                <SwitchField
+                  data-settings-row="settings.updates.autoDownload.title"
+                  checked={props.value.autoDownloadUpdates}
+                  onChange={(checked) => props.onUpdateSetting("autoDownloadUpdates", checked)}
+                  label={t("settings.updates.autoDownload.title")}
+                  description={t("settings.updates.autoDownload.description")}
+                />
+                <SwitchField
+                  data-settings-row="settings.updates.autoInstall.title"
+                  checked={props.value.autoInstallUpdates}
+                  onChange={(checked) => props.onUpdateSetting("autoInstallUpdates", checked)}
+                  label={t("settings.updates.autoInstall.title")}
+                  description={t("settings.updates.autoInstall.description")}
+                />
+                <SwitchField
+                  data-settings-row="settings.updates.allowRemote.title"
+                  checked={props.value.allowRemoteUpdates}
+                  onChange={(checked) => props.onUpdateSetting("allowRemoteUpdates", checked)}
+                  label={t("settings.updates.allowRemote.title")}
+                  description={t("settings.updates.allowRemote.description")}
+                />
+              </>
+            }
+          >
+            <Item data-settings-row="settings.updates.managed.title" class="settings-modal-row">
+              <ItemContent>
+                <ItemTitle>{t("settings.updates.managed.title")}</ItemTitle>
+                <ItemDescription>{t("settings.updates.managed.description")}</ItemDescription>
+              </ItemContent>
+            </Item>
+          </Show>
         </Show>
       </ItemGroup>
     </SettingsSection>

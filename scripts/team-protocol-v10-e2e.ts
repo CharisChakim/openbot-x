@@ -1859,7 +1859,7 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
+  if (!process.argv.includes("--keep-fixture")) await rm(root, { recursive: true, force: true });
 }
 
 process.stdout.write(`Team API protocol 10 passed. Report: ${join(OUT, "report.json")}\n`);

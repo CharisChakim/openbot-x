@@ -1,9 +1,11 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
-import { needsManualDownload } from "@openbot/ui/features/updates/update-status";
+import { needsManualDownload, readyCustomVersion } from "@openbot/ui/features/updates/update-status";
+import { currentText } from "@openbot/ui/text";
 import { createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
 import { appPort } from "../../app-port";
+import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
 import { useSettings } from "../settings/settings-context";
 import { createIdleRestartToast } from "./idle-restart-toast";
@@ -13,16 +15,23 @@ import { idleRestartTarget, updatesPort } from "./updates-port";
 const Updates = createSimpleContext({
   name: "Updates",
   init: () => {
+    const platform = usePlatform();
     const [status, setStatus] = createSignal<UpdateStatus>(FALLBACK_UPDATE_STATUS);
+    const customDesktop = () => platform.appInfo()?.name === "OpenBot X";
+    const customVersion = () => (customDesktop() ? readyCustomVersion(status()) : null);
+    let installing = false;
+
+    async function refreshStatus() {
+      const next = await updatesPort().update.getStatus();
+      if (!installing) setStatus(next);
+      return next;
+    }
 
     onSettled(() => {
       const unsubscribe = updatesPort().update.onEvent((next) => {
         flush(() => setStatus(next));
       });
-      void updatesPort()
-        .update.getStatus()
-        .then(setStatus)
-        .catch(() => undefined);
+      void refreshStatus().catch(() => undefined);
       return unsubscribe;
     });
 
@@ -30,6 +39,22 @@ const Updates = createSimpleContext({
       const analytics = desktopAnalytics.scope();
       const current = status();
       if (current.managedByHost === true) return;
+      if (customDesktop()) {
+        if (installing) return;
+        if (!customVersion()) {
+          setStatus(await updatesPort().update.check());
+          return;
+        }
+        installing = true;
+        try {
+          const next = await updatesPort().update.install();
+          setStatus(next);
+          if (next.phase === "error") throw new Error(currentText().t("update.custom.failed"));
+        } finally {
+          installing = false;
+        }
+        return;
+      }
       const phase = current.phase;
       if (needsManualDownload(current)) {
         await appPort().openExternal("download");
@@ -107,6 +132,8 @@ const Updates = createSimpleContext({
 
     return {
       status,
+      customVersion,
+      refreshStatus,
       runAction,
       openUpdateSettings,
       cancelScheduledRestart,

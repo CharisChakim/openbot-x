@@ -4,7 +4,7 @@ productName: OpenBot X
 extraMetadata:
   name: openbot-x
   productName: OpenBot X
-  version: 0.96.5-x.1
+  version: 0.96.7-x.1
 win:
   icon: build/openbot-x/icon.ico
 protocols: []

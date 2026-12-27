@@ -2,6 +2,7 @@ import { isNewerRelease } from "@openbot/contracts/release-version";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { HostReleaseService } from "../host-release-service";
 import type { IdleRestart } from "../idle-restart";
+import type { windowsUpdates } from "../openbot-x-update";
 import type { RequestedUpdate } from "../requested-update";
 import { readUpdatePreference } from "../update-preference-store";
 import type { RestartReadiness } from "../update-readiness";
@@ -11,6 +12,7 @@ import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-gro
 
 export interface UpdateIpcDependencies {
   updater: UpdateService;
+  customUpdate?: ReturnType<typeof windowsUpdates>;
   updatePreferenceFile: string;
   officialRelease: Pick<HostReleaseService, "check" | "officialNotes"> | undefined;
   requestedUpdate: Pick<RequestedUpdate, "cancel" | "setPreference">;
@@ -29,6 +31,7 @@ function parseReleaseLocale(value: unknown): "en" | "id" {
 
 export function updateIpcHandlers({
   updater,
+  customUpdate,
   updatePreferenceFile,
   officialRelease,
   requestedUpdate,
@@ -37,8 +40,10 @@ export function updateIpcHandlers({
 }: UpdateIpcDependencies): Pick<IpcGroupHandlers, "update"> {
   return {
     update: {
-      getStatus: handler(() => updater.getStatus()),
-      check: handler(() => runCauseEffect(updater.checkForUpdates())),
+      getStatus: handler(() => (customUpdate ? runCauseEffect(customUpdate.check()) : updater.getStatus())),
+      check: handler(() =>
+        customUpdate ? runCauseEffect(customUpdate.check()) : runCauseEffect(updater.checkForUpdates()),
+      ),
       checkOfficialRelease: handler(async () => {
         if (!officialRelease) return null;
         const release = await runCauseEffect(officialRelease.check());
@@ -46,11 +51,14 @@ export function updateIpcHandlers({
         const upstreamVersion = release.currentVersion.replace(/-x\.\d+$/u, "");
         return isNewerRelease(release.latestVersion, upstreamVersion) ? release.latestVersion : null;
       }),
-      getOfficialReleaseNotes: payloadHandler(parseReleaseLocale, (locale) =>
-        officialRelease ? runCauseEffect(officialRelease.officialNotes(locale)) : null,
-      ),
+      getOfficialReleaseNotes: payloadHandler(parseReleaseLocale, async (locale) => {
+        const notes = customUpdate ? await runCauseEffect(customUpdate.notes(locale)) : null;
+        if (notes) return notes;
+        return officialRelease ? runCauseEffect(officialRelease.officialNotes(locale)) : null;
+      }),
       download: handler(() => runCauseEffect(updater.downloadUpdate())),
       install: handler(async () => {
+        if (customUpdate) return runCauseEffect(customUpdate.install());
         if (await runCauseEffect(updater.openDownloadPageIfInstallKeepsFailing())) return updater.getStatus();
         if (restartWouldStopWork(describeReadiness()))
           return idleRestart.request("update", { ignoreOpenQuestions: true });

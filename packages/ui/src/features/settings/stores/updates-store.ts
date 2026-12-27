@@ -3,7 +3,7 @@ import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { createMemo, createSignal } from "solid-js";
 import { currentText } from "../../../text";
-import { needsManualDownload, presentUpdateStatus } from "../../updates/update-status";
+import { needsManualDownload, presentUpdateStatus, readyCustomVersion } from "../../updates/update-status";
 import type { GeneralSettingsValue } from "../app-settings";
 
 interface UpdatesStoreProps {
@@ -21,6 +21,7 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   const [error, setError] = createSignal<string | null>(null);
 
   const presentation = createMemo(() => presentUpdateStatus(props.updateStatus));
+  const customDesktop = () => props.appInfo?.name === "OpenBot X" && !presentation().managed;
   const earlyAccess = () => props.value?.earlyAccessUpdates === true;
   const installedVersion = () =>
     props.updateStatus.currentVersion || props.appInfo?.version || currentText().t("settings.updates.versionUnknown");
@@ -47,6 +48,13 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   const message = () => {
     if (error()) return error();
     const { t, format, errorMessage, sourceText } = currentText();
+    if (customDesktop()) {
+      const version = readyCustomVersion(props.updateStatus);
+      if (version) return t("update.custom.ready", { version });
+      if (props.updateStatus.phase === "error") return t("update.custom.failed");
+      if (props.updateStatus.phase === "idle" || props.updateStatus.phase === "up-to-date")
+        return t("update.custom.waiting");
+    }
     if (presentation().managed) {
       const managedMessage = hostMessage();
       if (managedMessage) return managedMessage;
@@ -143,6 +151,7 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
 
   return {
     installedVersion,
+    customDesktop,
     message,
     messageClass,
     presentation,

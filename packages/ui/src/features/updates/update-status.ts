@@ -1,16 +1,28 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
-import { isUpdateActivePhase, isUpdateBusyPhase } from "@openbot/contracts/ipc";
+import { isUpdateBusyPhase } from "@openbot/contracts/ipc";
+import { isNewerRelease } from "@openbot/contracts/release-version";
 import type { AppTextKey } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source-english";
 import { currentText, type TextValue } from "../../text";
 
 export interface UpdateStatusPresentation {
   actionLabel: string;
-  available: boolean;
   busy: boolean;
   detail: string;
   supported: boolean;
   managed: boolean;
+}
+
+export function readyCustomVersion(status: UpdateStatus): string | null {
+  const version = status.stagedVersion;
+  return status.phase === "ready" &&
+    !status.managedByHost &&
+    version &&
+    /^\d+\.\d+\.\d+-x\.\d+$/u.test(version) &&
+    version === status.availableVersion &&
+    isNewerRelease(version, status.currentVersion)
+    ? version
+    : null;
 }
 
 export function needsManualDownload(status: UpdateStatus): boolean {
@@ -33,7 +45,6 @@ export function presentUpdateStatus(
   status: UpdateStatus,
   text: Pick<TextValue, "t" | "format"> = currentText(),
 ): UpdateStatusPresentation {
-  const available = isUpdateActivePhase(status.phase);
   const busy = isUpdateBusyPhase(status.phase);
   const managed = status.managedByHost === true;
   let actionLabel: AppTextKey = "update.action.check";
@@ -49,7 +60,7 @@ export function presentUpdateStatus(
       actionLabel = "update.action.downloading";
       break;
     case "ready":
-      actionLabel = "update.action.restart";
+      actionLabel = readyCustomVersion(status) ? "update.custom.install" : "update.action.restart";
       break;
     case "installing":
       actionLabel = "update.action.restarting";
@@ -69,7 +80,6 @@ export function presentUpdateStatus(
 
   return {
     actionLabel: text.t(managed ? "update.managedByHost" : actionLabel),
-    available,
     busy,
     detail,
     supported: status.phase !== "unsupported",

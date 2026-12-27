@@ -80,4 +80,9 @@ export const messages = {
   "update.official.skip": "Lewati versi ini",
   "update.official.viewChangelog": "Lihat ringkasan",
   "update.official.check": "Periksa rilis resmi OpenBot",
+  "update.custom.confirm": "Cadangkan profil Anda, pasang OpenBot X {version}, lalu mulai ulang aplikasi?",
+  "update.custom.failed": "Pembaruan OpenBot X gagal dimulai. Tunggu hingga pekerjaan selesai, lalu periksa lagi.",
+  "update.custom.install": "Perbarui OpenBot X",
+  "update.custom.ready": "OpenBot X {version} siap dipasang",
+  "update.custom.waiting": "Belum ada paket OpenBot X terverifikasi yang siap dipasang.",
 } as const satisfies PartialTranslation<typeof source>;

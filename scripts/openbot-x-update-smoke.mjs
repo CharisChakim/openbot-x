@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright-core";
+import { parse } from "yaml";
+
+assert(process.argv[2] && process.platform === "win32");
+const root = resolve(import.meta.dirname, "..");
+const folder = resolve(process.argv[2]);
+const version = parse(await readFile(join(root, "electron-builder.x.yml"), "utf8")).extraMetadata.version;
+const executable = join(folder, "OpenBot X.exe");
+assert.notEqual(
+  executable.toLowerCase(),
+  join(process.env.LOCALAPPDATA, "Programs", "OpenBot X", "OpenBot X.exe").toLowerCase(),
+);
+for (const file of [
+  "app.asar",
+  "openbot-x/install-update.ps1",
+  "voice/runtime/sherpa-onnx.node",
+  "cua-driver/win32/x64/cua-driver.exe",
+  "remote-desktop-runtime/win32/x64/sunshine.exe",
+]) {
+  await access(join(folder, "resources", file));
+}
+const output = join(root, ".openbot-build", "x-update-smoke");
+await mkdir(output, { recursive: true });
+const home = await mkdtemp(join(output, "run-"));
+const profile = join(home, "Roaming", "OpenBot X");
+await mkdir(profile, { recursive: true });
+const server = createServer();
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const { port } = server.address();
+await new Promise((accept) => server.close(accept));
+const endpoint = "http://127.0.0.1:" + port;
+const env = {
+  HOME: home,
+  USERPROFILE: home,
+  LOCALAPPDATA: join(home, "Local"),
+  APPDATA: join(home, "Roaming"),
+  OPENBOT_AUTH_API_URL: "http://127.0.0.1:1",
+};
+for (const name of ["SystemRoot", "WINDIR", "TEMP", "TMP", "PATH", "COMSPEC", "PATHEXT", "USERNAME"])
+  env[name] = process.env[name];
+const desktop = spawn(
+  executable,
+  ["--user-data-dir=" + profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=" + port],
+  { env, stdio: "ignore" },
+);
+const closed = once(desktop, "exit");
+const report = { version, passed: false };
+const deadline = Date.now() + 120000;
+async function waitFor(check, label) {
+  while (desktop.exitCode === null && Date.now() < deadline) {
+    const value = await check().catch(() => null);
+    if (value) return value;
+    await delay(30);
+  }
+  throw new Error("Could not verify " + label);
+}
+const targets = async () => (await fetch(endpoint + "/json/list", { signal: AbortSignal.timeout(1000) })).json();
+let browser;
+try {
+  const bar = await waitFor(
+    async () =>
+      (await targets()).find(
+        ({ url }) => url.startsWith("data:text/html") && decodeURIComponent(url).includes('role="progressbar"'),
+      ),
+    "startup bar",
+  );
+  await waitFor(
+    async () => (await targets()).some(({ url }) => url.startsWith("openbot-app://app/index.html")),
+    "main window",
+  );
+  browser = await chromium.connectOverCDP(endpoint);
+  const main = browser
+    .contexts()
+    .flatMap((context) => context.pages())
+    .find((page) => page.url().startsWith("openbot-app://app/index.html"));
+  const info = await waitFor(() => main.evaluate(() => window.openbot?.getAppInfo()), "app identity");
+  assert.equal(info.name, "OpenBot X");
+  assert.equal(info.version, version);
+  assert.equal(info.variant, "production");
+  assert(info.telemetryOff && info.telemetryDisabled);
+  await waitFor(async () => !(await targets()).some(({ id }) => id === bar.id), "startup bar dismissal");
+  report.loadingBar = true;
+  const update = await main.evaluate(() => window.openbot.update.getStatus());
+  assert(!update.stagedVersion && update.phase !== "ready");
+  const db = new DatabaseSync(join(profile, "openbot.db"), { readOnly: true });
+  try {
+    assert.equal(db.prepare("PRAGMA quick_check").get().quick_check, "ok");
+    report.schema = db.prepare("SELECT max(version) AS version FROM schema_migrations").get().version;
+    assert(report.schema >= 91);
+  } finally {
+    db.close();
+  }
+  report.passed = true;
+} finally {
+  await browser?.close();
+  if (desktop.exitCode === null) desktop.kill();
+  await closed;
+  await writeFile(join(home, "report.json"), JSON.stringify(report, null, 2));
+  process.stdout.write(join(home, "report.json") + "\n");
+}

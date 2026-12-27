@@ -45,9 +45,6 @@ import {
   serverSettingsArgs,
 } from "./server-settings-story";
 
-const localServer = STORY_LOCAL_SERVER;
-const remoteServer = STORY_REMOTE_SERVER;
-
 const meta = {
   title: "Settings/ServerSettingsModal",
   component: ServerSettingsModal,
@@ -84,7 +81,7 @@ type Story = StoryObj<typeof meta>;
 
 export const LocalFirstSetup: Story = {
   args: {
-    server: { ...localServer, name: "Local", state: "online", apiUrl: null },
+    server: { ...STORY_LOCAL_SERVER, name: "Local", state: "online", apiUrl: null },
     hostStatus: {
       ...STORY_HOST_STATUS,
       phase: "unconfigured",
@@ -104,13 +101,6 @@ export const LocalFirstSetup: Story = {
     },
     members: [],
     invites: [],
-  },
-};
-
-export const FirstSetupInvalidNameSmallViewport: Story = {
-  args: LocalFirstSetup.args,
-  parameters: {
-    viewport: { defaultViewport: "serverMobile" },
   },
 };
 
@@ -150,7 +140,7 @@ export const LocalOnline: Story = {
 };
 
 export const EmailSetting: Story = {
-  args: { initialSection: "general", email: desktopEmailHost(localServer.id) },
+  args: { initialSection: "general", email: desktopEmailHost(STORY_LOCAL_SERVER.id) },
 };
 
 export const ActionError: Story = {
@@ -161,7 +151,7 @@ export const ActionError: Story = {
 
 export const RemoteOwnerInBrowser: Story = {
   args: {
-    server: remoteServer,
+    server: STORY_REMOTE_SERVER,
     hostStatus: null,
     initialSection: "members",
     onDownloadDesktopApp: fn(),
@@ -176,14 +166,14 @@ export const RemoteOwnerInBrowser: Story = {
 
 export const RemoteAdministrator: Story = {
   args: {
-    server: { ...remoteServer, role: "admin" },
+    server: { ...STORY_REMOTE_SERVER, role: "admin" },
     hostStatus: null,
   },
 };
 
 export const RemoteMember: Story = {
   args: {
-    server: { ...remoteServer, role: "member" },
+    server: { ...STORY_REMOTE_SERVER, role: "member" },
     hostStatus: null,
     invites: [],
   },
@@ -466,7 +456,7 @@ export const BrowserProfilesEmpty: Story = {
 export const SitesForMember: Story = {
   args: {
     ...Sites.args,
-    server: { ...remoteServer, role: "member" },
+    server: { ...STORY_REMOTE_SERVER, role: "member" },
     hostStatus: null,
   },
 };
@@ -484,7 +474,7 @@ const STORY_HOST_UPDATE: HostUpdateStatus = {
 };
 
 const remoteUpdateArgs = {
-  server: { ...remoteServer, role: "admin" as const },
+  server: { ...STORY_REMOTE_SERVER, role: "admin" as const },
   hostStatus: null,
   hostUpdate: {},
   initialSection: "updates" as const,
@@ -549,9 +539,7 @@ export const RemoteUpdateDisabled: Story = {
 };
 
 export const SmallViewport: Story = {
-  parameters: {
-    viewport: { defaultViewport: "serverMobile" },
-  },
+  globals: { viewport: "serverMobile" },
 };
 
 export const HostedReleaseAvailable: Story = {
@@ -720,8 +708,8 @@ export const MembersEmpty: Story = {
 
 const STORY_OWNER_TRANSFER: OwnerTransfer = {
   transferId: "transfer-story",
-  hostId: remoteServer.id,
-  hostName: remoteServer.name,
+  hostId: STORY_REMOTE_SERVER.id,
+  hostName: STORY_REMOTE_SERVER.name,
   fromEmail: "person@example.com",
   fromName: "Norbert",
   toEmail: "ada@example.com",
@@ -745,7 +733,7 @@ function storyOwnerTransfer(pending: OwnerTransfer | null): OwnerTransferCalls {
 
 export const OwnerTransferStart: Story = {
   args: {
-    server: { ...remoteServer, role: "owner" },
+    server: { ...STORY_REMOTE_SERVER, role: "owner" },
     hostStatus: null,
     initialSection: "members",
     ownerTransfer: storyOwnerTransfer(null),
@@ -754,7 +742,7 @@ export const OwnerTransferStart: Story = {
 
 export const OwnerTransferPending: Story = {
   args: {
-    server: { ...remoteServer, role: "owner" },
+    server: { ...STORY_REMOTE_SERVER, role: "owner" },
     hostStatus: null,
     initialSection: "members",
     ownerTransfer: storyOwnerTransfer(STORY_OWNER_TRANSFER),
@@ -763,7 +751,7 @@ export const OwnerTransferPending: Story = {
 
 export const OwnerTransferPendingForAdministrator: Story = {
   args: {
-    server: { ...remoteServer, role: "admin" },
+    server: { ...STORY_REMOTE_SERVER, role: "admin" },
     hostStatus: null,
     initialSection: "members",
     ownerTransfer: storyOwnerTransfer(STORY_OWNER_TRANSFER),
