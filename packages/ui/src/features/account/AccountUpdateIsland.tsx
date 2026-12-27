@@ -5,7 +5,7 @@ import { createEffect, createMemo, createSignal, For, Match, Show, Switch, untra
 import { createDigitRoll } from "../../digit-roll";
 import { useText } from "../../text";
 import { rendererDuration } from "../conversation/activity-timing";
-import { needsManualDownload, waitsForIdleInstall } from "../updates/update-status";
+import { customUpdateVersion, needsManualDownload, waitsForIdleInstall } from "../updates/update-status";
 
 function islandCloseDuration(): number {
   return rendererDuration("--openbot-duration-slow", 200) + rendererDuration("--openbot-duration-normal", 160);
@@ -68,7 +68,15 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
     () => isUpdateActivePhase(phase()) || (failed() && props.updateStatus.errorCode !== "check_failed"),
   );
   const downloading = createMemo(() => phase() === "downloading");
-  const busy = createMemo(() => !waiting() && (actionPending() || isUpdateBusyPhase(phase())));
+  const customDetails = () =>
+    !props.updateStatus.managedByHost &&
+    /-x\.\d+$/u.test(props.updateStatus.currentVersion) &&
+    (downloading() || failed());
+  const availableText = () =>
+    customDetails() && downloading()
+      ? props.updateStatus.message || t("update.custom.preparing")
+      : t("account.update.available");
+  const busy = createMemo(() => !waiting() && !customDetails() && (actionPending() || isUpdateBusyPhase(phase())));
   const managed = createMemo(() => props.updateStatus.managedByHost === true);
   const ready = createMemo(() => !failed() && (phase() === "ready" || phase() === "installing"));
   const notInstalledMessage = createMemo(() =>
@@ -82,7 +90,8 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   });
   const actionLabel = createMemo(() => {
     if (managed()) return t("account.update.managedByHost");
-    if (waiting()) return t("account.update.details");
+    if (waiting() || customDetails()) return t("account.update.details");
+    if (customUpdateVersion(props.updateStatus)) return t("update.provider.update");
     if (manualDownload()) return t("common.download");
     if (failed()) return t("common.retry");
     return ready() ? t("account.update.restart") : t("common.download");
@@ -97,6 +106,8 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   const accessibleActionLabel = createMemo(() => {
     if (managed()) return t("account.update.managedByHostLabel");
     if (waiting()) return t("account.update.detailsLabel");
+    if (customDetails()) return t("update.idleRestart.openSettings");
+    if (customUpdateVersion(props.updateStatus)) return t("update.custom.install");
     if (manualDownload()) return t("update.required.download");
     if (actionPending() && failed()) return t("account.update.retryingLabel");
     const percent = progress();
@@ -141,7 +152,7 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
 
   async function runUpdateAction(button: HTMLButtonElement): Promise<void> {
     if (!open() || busy() || managed()) return;
-    if (waiting()) {
+    if (waiting() || customDetails()) {
       props.onOpenUpdateSettings(button);
       return;
     }
@@ -168,8 +179,12 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
           role="status"
           aria-live="polite"
         >
-          <strong data-text="available" aria-hidden={ready() || failed() ? "true" : undefined}>
-            {t("account.update.available")}
+          <strong
+            data-text="available"
+            title={customDetails() ? availableText() : undefined}
+            aria-hidden={ready() || failed() ? "true" : undefined}
+          >
+            {availableText()}
           </strong>
           <strong data-text="ready" aria-hidden={ready() ? undefined : "true"} title={notInstalledMessage()}>
             {readyText()}
@@ -195,7 +210,7 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
               <span class="account-update-island__icon t-icon-swap" data-state={busy() ? "b" : "a"}>
                 <span class="t-icon" data-icon="a" aria-hidden="true">
                   <Switch fallback={<Download />}>
-                    <Match when={waiting()}>
+                    <Match when={waiting() || customDetails()}>
                       <Clock3 />
                     </Match>
                     <Match when={!manualDownload() && (failed() || ready())}>

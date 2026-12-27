@@ -19,7 +19,21 @@ export const messages = defineMessages("update", {
   "update.custom.failed": "Could not start the OpenBot X update. Wait for work to finish, then check again.",
   "update.custom.install": "Update OpenBot X",
   "update.custom.ready": "OpenBot X {version} is ready to install",
-  "update.custom.waiting": "No verified OpenBot X package is ready yet.",
+  "update.custom.build": "Building OpenBot X…",
+  "update.custom.busy": "OpenBot X is ready. Finish your work, then select Update OpenBot X to install it.",
+  "update.custom.merge": "Combining the official release with your OpenBot X changes…",
+  "update.custom.nouride": "Nouride {version} is available",
+  "update.custom.nourideBody": "Review the changes before you add features to OpenBot X.",
+  "update.custom.offer": "OpenBot X will merge the release and run checks before installation.",
+  "update.custom.prepareConfirm":
+    "Build OpenBot X from OpenBot {version}? If checks pass and the app is idle, it will back up your profile, install and restart. If work is active, you can install later.",
+  "update.custom.preparing": "Preparing update…",
+  "update.custom.review":
+    "Review required. Check the local source and the merge report in %LOCALAPPDATA%\\OpenBot X Builds. The installed app is unchanged.",
+  "update.custom.setup": "OpenBot X needs its source code and build tools to prepare this update.",
+  "update.custom.stage": "Verifying the Windows package…",
+  "update.custom.test": "Testing OpenBot X features…",
+  "update.custom.waiting": "No OpenBot X update is available yet.",
 
   "update.provider.update": "Update",
   "update.provider.upToDate": "{name} is up to date",

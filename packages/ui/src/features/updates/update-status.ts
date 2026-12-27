@@ -13,13 +13,14 @@ export interface UpdateStatusPresentation {
   managed: boolean;
 }
 
-export function readyCustomVersion(status: UpdateStatus): string | null {
-  const version = status.stagedVersion;
+export function customUpdateVersion(status: UpdateStatus): string | null {
+  const version = status.availableVersion;
+  if (!version || status.managedByHost || !/-x\.\d+$/u.test(status.currentVersion)) return null;
+  if (status.phase === "available" && !status.stagedVersion && /^\d+\.\d+\.\d+$/u.test(version))
+    return isNewerRelease(version, status.currentVersion.replace(/-x\.\d+$/u, "")) ? version : null;
   return status.phase === "ready" &&
-    !status.managedByHost &&
-    version &&
-    /^\d+\.\d+\.\d+-x\.\d+$/u.test(version) &&
-    version === status.availableVersion &&
+    /^\d+\.\d+\.\d+-x\.[1-9]\d*$/u.test(version) &&
+    version === status.stagedVersion &&
     isNewerRelease(version, status.currentVersion)
     ? version
     : null;
@@ -54,13 +55,13 @@ export function presentUpdateStatus(
       actionLabel = "update.action.checking";
       break;
     case "available":
-      actionLabel = "update.action.download";
+      actionLabel = customUpdateVersion(status) ? "update.custom.install" : "update.action.download";
       break;
     case "downloading":
-      actionLabel = "update.action.downloading";
+      actionLabel = /-x\.\d+$/u.test(status.currentVersion) ? "update.custom.preparing" : "update.action.downloading";
       break;
     case "ready":
-      actionLabel = readyCustomVersion(status) ? "update.custom.install" : "update.action.restart";
+      actionLabel = customUpdateVersion(status) ? "update.custom.install" : "update.action.restart";
       break;
     case "installing":
       actionLabel = "update.action.restarting";

@@ -3,7 +3,7 @@ import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import { createMemo, createSignal } from "solid-js";
 import { currentText } from "../../../text";
-import { needsManualDownload, presentUpdateStatus, readyCustomVersion } from "../../updates/update-status";
+import { customUpdateVersion, needsManualDownload, presentUpdateStatus } from "../../updates/update-status";
 import type { GeneralSettingsValue } from "../app-settings";
 
 interface UpdatesStoreProps {
@@ -49,8 +49,11 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
     if (error()) return error();
     const { t, format, errorMessage, sourceText } = currentText();
     if (customDesktop()) {
-      const version = readyCustomVersion(props.updateStatus);
-      if (version) return t("update.custom.ready", { version });
+      const { phase, message } = props.updateStatus;
+      if (message && (phase === "error" || phase === "downloading" || phase === "ready")) return message;
+      const version = customUpdateVersion(props.updateStatus);
+      if (version) return t(phase === "ready" ? "update.custom.ready" : "update.official.available", { version });
+      if (phase === "downloading") return t("update.custom.preparing");
       if (props.updateStatus.phase === "error") return t("update.custom.failed");
       if (props.updateStatus.phase === "idle" || props.updateStatus.phase === "up-to-date")
         return t("update.custom.waiting");

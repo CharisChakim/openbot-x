@@ -38,18 +38,26 @@ export function updateIpcHandlers({
   idleRestart,
   describeReadiness,
 }: UpdateIpcDependencies): Pick<IpcGroupHandlers, "update"> {
+  const latest = async () => {
+    if (!officialRelease) return null;
+    const release = await runCauseEffect(officialRelease.check());
+    if (release.phase !== "available" || !release.latestVersion) return null;
+    const upstreamVersion = release.currentVersion.replace(/-x\.\d+$/u, "");
+    return isNewerRelease(release.latestVersion, upstreamVersion) ? release.latestVersion : null;
+  };
   return {
     update: {
       getStatus: handler(() => (customUpdate ? runCauseEffect(customUpdate.check()) : updater.getStatus())),
-      check: handler(() =>
-        customUpdate ? runCauseEffect(customUpdate.check()) : runCauseEffect(updater.checkForUpdates()),
-      ),
+      check: handler(async () => {
+        if (!customUpdate) return runCauseEffect(updater.checkForUpdates());
+        const local = await runCauseEffect(customUpdate.check());
+        if (local.phase === "ready" || local.phase === "downloading" || local.phase === "installing") return local;
+        return runCauseEffect(customUpdate.offer(await latest(), true));
+      }),
       checkOfficialRelease: handler(async () => {
-        if (!officialRelease) return null;
-        const release = await runCauseEffect(officialRelease.check());
-        if (release.phase !== "available" || !release.latestVersion) return null;
-        const upstreamVersion = release.currentVersion.replace(/-x\.\d+$/u, "");
-        return isNewerRelease(release.latestVersion, upstreamVersion) ? release.latestVersion : null;
+        const version = await latest();
+        if (customUpdate) await runCauseEffect(customUpdate.offer(version, false));
+        return version;
       }),
       getOfficialReleaseNotes: payloadHandler(parseReleaseLocale, async (locale) => {
         const notes = customUpdate ? await runCauseEffect(customUpdate.notes(locale)) : null;

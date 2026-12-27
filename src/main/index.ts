@@ -126,6 +126,7 @@ import {
 import { secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
 import { recoverFromBlockedWindow, recoverFromNewerDatabase } from "./newer-database-recovery";
+import { checkNourideRelease } from "./nouride-release";
 import { confirmWindowsStartup, windowsUpdateDirectory, windowsUpdates } from "./openbot-x-update";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
 import { forwardOwnerTransferReloads } from "./owner-transfer-reloads";
@@ -1282,7 +1283,12 @@ async function registerIpcHandlers({
       updater,
       updatePreferenceFile,
       customUpdate: xUpdateDirectory
-        ? windowsUpdates(xUpdateDirectory, language.translate, () => describeRestartReadiness().safeToRestart)
+        ? windowsUpdates(
+            xUpdateDirectory,
+            language.translate,
+            () => describeRestartReadiness().safeToRestart,
+            forwardUpdateStatus,
+          )
         : undefined,
       officialRelease: openBotX ? hostRelease : undefined,
       requestedUpdate,
@@ -2432,6 +2438,15 @@ if (!hasSingleInstanceLock) {
       if (mainWindow && xUpdateDirectory && updateDigest)
         await Effect.runPromise(confirmWindowsStartup(xUpdateDirectory, updateDigest));
       Effect.runFork(built.prewarmAgentDatabase);
+      if (mainWindow && xUpdateDirectory) {
+        const checkNouride = () => {
+          if (built.notificationPreference.get().desktopNotifications)
+            Effect.runFork(checkNourideRelease(xUpdateDirectory, built.language.translate));
+        };
+        checkNouride();
+        const timer = setInterval(checkNouride, 6 * 60 * 60 * 1000);
+        teardown.push(0, "Nouride release check", () => clearInterval(timer));
+      }
       if (remoteServers) await Effect.runPromise(remoteServers.startEventConnections());
       screen.on("display-added", reconcileDynamicIsland);
       screen.on("display-removed", reconcileDynamicIsland);

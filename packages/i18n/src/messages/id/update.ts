@@ -84,5 +84,20 @@ export const messages = {
   "update.custom.failed": "Pembaruan OpenBot X gagal dimulai. Tunggu hingga pekerjaan selesai, lalu periksa lagi.",
   "update.custom.install": "Perbarui OpenBot X",
   "update.custom.ready": "OpenBot X {version} siap dipasang",
-  "update.custom.waiting": "Belum ada paket OpenBot X terverifikasi yang siap dipasang.",
+  "update.custom.build": "Membuat aplikasi OpenBot X…",
+  "update.custom.busy":
+    "OpenBot X siap dipasang. Selesaikan pekerjaan Anda, lalu pilih Perbarui OpenBot X untuk memasangnya.",
+  "update.custom.merge": "Menggabungkan rilis resmi dengan perubahan OpenBot X Anda…",
+  "update.custom.nouride": "Nouride {version} tersedia",
+  "update.custom.nourideBody": "Tinjau perubahan sebelum menambahkan fitur ke OpenBot X.",
+  "update.custom.offer": "OpenBot X akan menggabungkan rilis dan menjalankan pemeriksaan sebelum pemasangan.",
+  "update.custom.prepareConfirm":
+    "Buat OpenBot X dari OpenBot {version}? Jika pemeriksaan berhasil dan aplikasi sedang tidak digunakan, aplikasi akan mencadangkan profil, memasang pembaruan, dan memulai ulang. Jika masih ada pekerjaan, Anda dapat memasang pembaruan nanti.",
+  "update.custom.preparing": "Menyiapkan pembaruan…",
+  "update.custom.review":
+    "Perlu ditinjau. Periksa kode lokal dan laporan penggabungan di %LOCALAPPDATA%\\OpenBot X Builds. Aplikasi yang terpasang tetap sama.",
+  "update.custom.setup": "OpenBot X memerlukan kode sumber dan alat kompilasi untuk menyiapkan pembaruan ini.",
+  "update.custom.stage": "Memverifikasi paket Windows…",
+  "update.custom.test": "Menguji fitur OpenBot X…",
+  "update.custom.waiting": "Belum ada pembaruan OpenBot X yang tersedia.",
 } as const satisfies PartialTranslation<typeof source>;

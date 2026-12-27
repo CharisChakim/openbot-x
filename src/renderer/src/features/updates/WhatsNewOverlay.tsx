@@ -15,6 +15,21 @@ export function WhatsNewOverlay(props: { ready: boolean }) {
     const version = updates.customVersion();
     return version?.replace(/-x\.\d+$/u, "") === whatsNew.state.officialVersion ? version : null;
   };
+  const customMessage = () => {
+    const status = updates.status();
+    if (!whatsNew.state.officialVersion || !whatsNew.supportsOfficial()) return null;
+    if (status.phase === "error") return status.message || t("update.custom.failed");
+    if (status.phase === "downloading") return status.message || t("update.custom.preparing");
+    if (status.phase === "ready" && customVersion()) return status.message;
+    if (status.phase === "available" && customVersion()) return t("update.custom.offer");
+    return null;
+  };
+  createEffect(
+    () => whatsNew.state.open && whatsNew.state.officialVersion,
+    (version) => {
+      if (version) void updates.refreshStatus().catch(() => undefined);
+    },
+  );
   const installCustom = (version: string | null) => {
     if (!version || updates.customVersion() !== version) return;
     void updates.runAction().catch((error: unknown) => {
@@ -48,6 +63,7 @@ export function WhatsNewOverlay(props: { ready: boolean }) {
       version={whatsNew.state.officialVersion || whatsNew.state.version}
       available={!!whatsNew.state.officialVersion}
       customVersion={customVersion()}
+      customMessage={customMessage()}
       onInstallCustom={() => installCustom(customVersion())}
       previousVersion={whatsNew.state.officialVersion === null ? whatsNew.state.previousVersion : null}
       notes={whatsNew.state.notes}

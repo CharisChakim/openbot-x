@@ -1,6 +1,6 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
-import { needsManualDownload, readyCustomVersion } from "@openbot/ui/features/updates/update-status";
-import { currentText } from "@openbot/ui/text";
+import { isUpdateBusyPhase } from "@openbot/contracts/ipc";
+import { customUpdateVersion, needsManualDownload } from "@openbot/ui/features/updates/update-status";
 import { createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
@@ -18,12 +18,14 @@ const Updates = createSimpleContext({
     const platform = usePlatform();
     const [status, setStatus] = createSignal<UpdateStatus>(FALLBACK_UPDATE_STATUS);
     const customDesktop = () => platform.appInfo()?.name === "OpenBot X";
-    const customVersion = () => (customDesktop() ? readyCustomVersion(status()) : null);
+    const customVersion = () => (customDesktop() ? customUpdateVersion(status()) : null);
     let installing = false;
 
     async function refreshStatus() {
+      const previous = status();
       const next = await updatesPort().update.getStatus();
-      if (!installing) setStatus(next);
+      if (installing || status() !== previous) return status();
+      setStatus(next);
       return next;
     }
 
@@ -40,16 +42,23 @@ const Updates = createSimpleContext({
       const current = status();
       if (current.managedByHost === true) return;
       if (customDesktop()) {
-        if (installing) return;
-        if (!customVersion()) {
-          setStatus(await updatesPort().update.check());
-          return;
-        }
+        if (installing || isUpdateBusyPhase(current.phase)) return;
+        const expected = customVersion();
         installing = true;
         try {
-          const next = await updatesPort().update.install();
-          setStatus(next);
-          if (next.phase === "error") throw new Error(currentText().t("update.custom.failed"));
+          const api = updatesPort().update;
+          if (!expected) {
+            setStatus(await api.check());
+            return;
+          }
+          if (current.phase === "available") {
+            const confirmed = await api.getStatus();
+            if (customUpdateVersion(confirmed) !== expected || customVersion() !== expected) {
+              setStatus(confirmed);
+              return;
+            }
+          }
+          setStatus(await api.install());
         } finally {
           installing = false;
         }

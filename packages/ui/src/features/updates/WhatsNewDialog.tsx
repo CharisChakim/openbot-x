@@ -30,6 +30,7 @@ export interface WhatsNewDialogProps {
   onRetry: () => void;
   available?: boolean;
   customVersion?: string | null;
+  customMessage?: string | null;
   onInstallCustom?: () => void;
   onOpenChangelog?: (() => void) | undefined;
 }
@@ -72,7 +73,7 @@ export function WhatsNewDialog(props: WhatsNewDialogProps) {
             <header class="whats-new-header">
               <AppLogo variant="production" class="whats-new-logo" />
               <Dialog.Title as="h2" class="whats-new-title">
-                {props.customVersion
+                {props.customVersion && props.customVersion !== props.version
                   ? t("update.custom.ready", { version: props.customVersion })
                   : props.available
                     ? t("update.official.available", { version: props.version })
@@ -85,9 +86,9 @@ export function WhatsNewDialog(props: WhatsNewDialogProps) {
                   date={releases()[0]?.date ?? ""}
                 />
               </Text>
-              <Show when={props.available && !props.customVersion}>
-                <Text tone="muted" variant="body-sm">
-                  {t("update.custom.waiting")}
+              <Show when={props.available && props.customMessage}>
+                <Text tone="muted" variant="body-sm" role="status">
+                  {props.customMessage}
                 </Text>
               </Show>
             </header>

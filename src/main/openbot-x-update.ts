@@ -8,6 +8,7 @@ import { isNewerRelease, parseOfficialReleaseNotes } from "@openbot/contracts/re
 import type { AppTranslate } from "@openbot/i18n";
 import { Effect, Schema } from "effect";
 import { app, dialog } from "electron";
+import { type BuildStep, buildWindowsUpdate } from "./openbot-x-builder";
 
 const hash = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
 const manifest = Schema.Struct({
@@ -53,15 +54,27 @@ export const confirmWindowsStartup = Effect.fn("WindowsUpdate.confirmStartup")(f
   }).pipe(Effect.ignore);
 });
 
-export function windowsUpdates(directory: string, translate: AppTranslate, idle: () => boolean) {
+export function windowsUpdates(
+  directory: string,
+  translate: AppTranslate,
+  idle: () => boolean,
+  notify: (update: UpdateStatus) => void,
+) {
   const currentVersion = app.getVersion();
   let offered: string | undefined;
   let installing = false;
+  let official: string | null = null;
+  let active: UpdateStatus | undefined;
+  const publish = (next: UpdateStatus) => {
+    active = next;
+    notify(next);
+    return next;
+  };
   const status = (phase: UpdateStatus["phase"], version?: string): UpdateStatus => ({
     phase,
     currentVersion,
     availableVersion: version ?? null,
-    stagedVersion: version,
+    stagedVersion: phase === "ready" || phase === "installing" ? version : undefined,
     progress: null,
     message: null,
     errorCode: null,
@@ -86,30 +99,68 @@ export function windowsUpdates(directory: string, translate: AppTranslate, idle:
     }).pipe(Effect.catch(() => Effect.succeed(null)));
   });
   const check = Effect.fn("WindowsUpdate.check")(function* () {
+    if (active && (installing || active.phase === "error" || active.phase === "installing")) return active;
     const plan = yield* read();
+    if (active && (installing || active.phase === "error" || active.phase === "installing")) return active;
     offered = plan?.digest;
-    return plan ? status("ready", plan.version) : status("idle");
+    if (plan) return status("ready", plan.version);
+    return official ? status("available", official) : status("idle");
   });
+  const offer = Effect.fn("WindowsUpdate.offer")(function* (version: string | null, retry: boolean) {
+    if (installing || active?.phase === "installing") return active ?? status("idle");
+    if (retry || version !== official) active = undefined;
+    official = version;
+    const next = yield* check();
+    notify(next);
+    return next;
+  });
+  const failure = (reason: "review" | "setup" | "failed" = "failed") =>
+    publish({ ...status("error", official ?? undefined), message: translate(`update.custom.${reason}`) });
   const install = Effect.fn("WindowsUpdate.install")(function* () {
-    if (installing || !offered || !idle()) return status("error");
-    const digest = offered;
+    if (installing || active?.phase === "installing") return active ?? status("idle");
+    let digest = offered;
+    const target = official;
+    if (!digest && !target) return failure();
     installing = true;
     try {
-      const plan = yield* read();
-      if (!plan || plan.digest !== digest) return status("error");
+      let plan = yield* read();
+      if (plan?.digest !== digest) return failure();
+      const version = plan?.version ?? target;
+      if (!version) return failure();
+      if (plan && !idle()) return publish({ ...status("ready", version), message: translate("update.custom.busy") });
       const answer = yield* Effect.tryPromise(() =>
         dialog.showMessageBox({
           type: "question",
           title: app.getName(),
-          message: translate("update.custom.confirm", { version: plan.version }),
+          message: plan
+            ? translate("update.custom.confirm", { version })
+            : translate("update.custom.prepareConfirm", { version }),
           buttons: [translate("common.cancel"), translate("update.custom.install")],
           defaultId: 0,
           cancelId: 0,
         }),
       ).pipe(Effect.catch(() => Effect.succeed({ response: 0 })));
-      if (answer.response !== 1) return yield* check();
+      if (answer.response !== 1) return plan ? status("ready", version) : status("available", version);
+      if (!plan) {
+        if (!/^\d+\.\d+\.\d+$/u.test(version) || !isNewerRelease(version, currentVersion.split("-x.")[0] ?? ""))
+          return failure();
+        const progress = (step: BuildStep) =>
+          publish({
+            ...status("downloading", version),
+            message: translate(`update.custom.${step}`),
+          });
+        progress("merge");
+        const result = yield* buildWindowsUpdate(version, currentVersion, progress);
+        if (typeof result === "string") return failure(result);
+        plan = yield* read();
+        if (!plan || plan.version !== `${version}-x.1` || plan.digest !== result.digest) return failure();
+        digest = plan.digest;
+        offered = digest;
+      }
       const system = process.env.SystemRoot;
-      if (!system || (yield* read())?.digest !== digest || !idle()) return status("error");
+      if (!system || !digest || (yield* read())?.digest !== digest) return failure();
+      if (!idle()) return publish({ ...status("ready", plan.version), message: translate("update.custom.busy") });
+      const expectedDigest = digest;
       const started = yield* Effect.tryPromise(
         () =>
           new Promise<boolean>((resolve, reject) => {
@@ -125,7 +176,7 @@ export function windowsUpdates(directory: string, translate: AppTranslate, idle:
                 "-WaitPid",
                 String(process.pid),
                 "-ExpectedDigest",
-                digest,
+                expectedDigest,
               ],
               { cwd: directory, detached: true, windowsHide: true, stdio: "ignore" },
             );
@@ -136,10 +187,11 @@ export function windowsUpdates(directory: string, translate: AppTranslate, idle:
             });
           }),
       ).pipe(Effect.catch(() => Effect.succeed(false)));
-      if (!started) return status("error");
+      if (!started) return failure();
       offered = undefined;
+      const final = publish(status("installing", plan.version));
       app.quit();
-      return status("installing", plan.version);
+      return final;
     } finally {
       installing = false;
     }
@@ -148,5 +200,5 @@ export function windowsUpdates(directory: string, translate: AppTranslate, idle:
     const plan = yield* read();
     return plan && plan.digest === offered ? plan.notes[locale] : null;
   });
-  return { check, install, notes };
+  return { check, offer, install, notes };
 }

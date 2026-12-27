@@ -1,6 +1,6 @@
 import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
 import { toast } from "@openbot/ui";
-import { readyCustomVersion } from "@openbot/ui/features/updates/update-status";
+import { customUpdateVersion } from "@openbot/ui/features/updates/update-status";
 import { currentText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect } from "solid-js";
@@ -9,6 +9,7 @@ import { useUpdates } from "./updates-context";
 import { updatesPort } from "./updates-port";
 
 const TOAST_ID = "official-openbot-release";
+const UPDATE_PROGRESS_ID = "openbot-x-update-progress";
 const SKIPPED_VERSION_KEY = "openbot.x.skippedOfficialRelease";
 const SKIPPED_CUSTOM_KEY = "openbot.x.skippedCustomRelease";
 const INITIAL_CHECK_DELAY_MS = 15_000;
@@ -23,6 +24,28 @@ export function createOfficialReleaseToast(
   if (platform.secondaryWindow || platform.landingPreview) return;
 
   createEffect(
+    () => (platform.appInfo()?.name === "OpenBot X" ? updates.status() : null),
+    (status) => {
+      if (!status) return;
+      const { phase, message } = status;
+      const { t } = currentText();
+      const options = { id: UPDATE_PROGRESS_ID, duration: Number.POSITIVE_INFINITY, closeButton: true };
+      if (phase === "downloading" || phase === "error") {
+        toast.dismiss(TOAST_ID);
+        if (phase === "error") toast.error(message || t("update.custom.failed"), options);
+        else toast(message || t("update.custom.preparing"), options);
+      } else if (phase === "ready" && message) {
+        toast(message, {
+          ...options,
+          action: { label: t("update.idleRestart.openSettings"), onClick: () => updates.openUpdateSettings() },
+        });
+      } else {
+        toast.dismiss(UPDATE_PROGRESS_ID);
+      }
+    },
+  );
+
+  createEffect(
     () => platform.appInfo()?.name === "OpenBot X",
     (enabled) => {
       if (!enabled) return;
@@ -30,14 +53,19 @@ export function createOfficialReleaseToast(
       let shownVersion: string | null = null;
 
       const check = async () => {
-        const status = await updates.refreshStatus().catch(() => null);
+        let status = await updates.refreshStatus().catch(() => null);
+        if (disposed || status?.phase === "downloading" || status?.phase === "installing" || status?.phase === "error")
+          return;
+        const staged = status?.phase === "ready" ? customUpdateVersion(status) : null;
+        const official = staged
+          ? null
+          : await updatesPort()
+              .update.checkOfficialRelease()
+              .catch(() => null);
         if (disposed) return;
-        const custom = status && readyCustomVersion(status);
-        const version =
-          custom ??
-          (await updatesPort()
-            .update.checkOfficialRelease()
-            .catch(() => null));
+        if (official) status = await updates.refreshStatus().catch(() => null);
+        const custom = status?.phase === "ready" ? customUpdateVersion(status) : null;
+        const version = custom ?? official;
         if (disposed || version === shownVersion) return;
         if (!version) {
           shownVersion = null;
@@ -56,7 +84,7 @@ export function createOfficialReleaseToast(
         const { t } = currentText();
         toast(t(custom ? "update.custom.ready" : "update.official.available", { version }), {
           id: TOAST_ID,
-          description: custom ? () => installButton(custom) : undefined,
+          description: () => installButton(version),
           duration: Number.POSITIVE_INFINITY,
           closeButton: true,
           cancel: {
@@ -76,6 +104,7 @@ export function createOfficialReleaseToast(
         disposed = true;
         clearTimeout(initial);
         clearInterval(interval);
+        toast.dismiss(UPDATE_PROGRESS_ID);
         toast.dismiss(TOAST_ID);
       };
     },

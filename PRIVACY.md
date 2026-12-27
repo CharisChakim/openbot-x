@@ -427,6 +427,10 @@ and incomplete billing inputs remain marked as unavailable or partial.
 
 OpenBot X reads the public Windows release manifest from the official OpenBot repository on GitHub at startup, every six hours while the main window is open, and when you check for a release. When you open a summary of a newer release, OpenBot X reads the public notes for that version from GitHub in English or Indonesian. These requests send no OpenBot account or installation identifier. GitHub receives the usual connection information, such as the IP address. The skipped version stays in the local OpenBot X profile. The notice check does not download or install app updates.
 
+When desktop notifications are on, the Windows app checks the public Nouride release feed on GitHub at startup and every six hours. It saves the last version it announced on this computer. Selecting a notice opens the public release notes. No Nouride code is installed.
+
+When you confirm an OpenBot X update, Git reads the official OpenBot tag. The local build downloads dependencies and runtime files from their configured sources and runs tests with temporary data. The updater keeps the build checkout, the package, and a backup on this computer. It sends no chats or profile files to a build service or a language model.
+
 ## Product analytics
 
 The production website records anonymous page views using only fixed paths: `/`, `/join`, the

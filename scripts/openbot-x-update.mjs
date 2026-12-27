@@ -1,45 +1,87 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { cp, lstat, mkdir, mkdtemp, open, readdir, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "yaml";
 
 const root = resolve(import.meta.dirname, "..");
 const upstream = "https://github.com/openbot-hub/openbot.git";
 const build = join(root, ".openbot-build");
 const versionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+const xVersion = /^ {2}version: (\d+\.\d+\.\d+-x\.[1-9]\d*)$/m;
 const env = { ...process.env, OPENBOT_X_BUILD: "1", CSC_IDENTITY_AUTO_DISCOVERY: "false" };
+const automated = process.argv[2] === "--auto";
+const gitPath = automated ? process.env.OPENBOT_X_GIT : "git";
+const bun = automated ? process.env.OPENBOT_X_BUN : "bun";
+const stdio = automated ? "ignore" : "inherit";
+
+function progress(step) {
+  if (automated) process.stdout.write(`OPENBOT_X:${step}\n`);
+}
 
 function run(command, ...args) {
-  execFileSync(command, args, { cwd: root, env, stdio: "inherit" });
+  execFileSync(command, args, { cwd: root, env, stdio, windowsHide: true });
 }
 
 function git(...args) {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  return execFileSync(gitPath, args, {
+    cwd: root,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", automated ? "ignore" : "inherit"],
+  }).trim();
 }
 
 function officialCommit(tag) {
   assert(tag.startsWith("v") && versionPattern.test(tag.slice(1)), "Specify an official tag such as v0.96.7.");
-  const ref = "refs/tags/" + tag;
+  assert.equal(git("ls-remote", "--get-url", upstream), upstream);
+  const ref = `refs/tags/${tag}`;
   const refs = new Map(
-    git("ls-remote", "--exit-code", upstream, ref, ref + "^{}")
+    git("ls-remote", "--exit-code", upstream, ref, `${ref}^{}`)
       .split(/\r?\n/)
       .map((line) => line.split("\t").reverse()),
   );
-  const commit = refs.get(ref + "^{}") ?? refs.get(ref);
+  const commit = refs.get(`${ref}^{}`) ?? refs.get(ref);
   assert.match(commit, /^[0-9a-f]{40}$/);
-  git("fetch", "--no-tags", "--no-write-fetch-head", upstream, ref);
-  assert.equal(git("rev-parse", "--verify", commit + "^{commit}"), commit);
+  git("fetch", "--no-tags", "--no-write-fetch-head", upstream, commit);
+  assert.equal(git("rev-parse", "--verify", `${commit}^{commit}`), commit);
   return commit;
+}
+
+export function mergeRelease(repository, checkout, source, commit) {
+  git("-C", repository, "worktree", "add", "--detach", checkout, source);
+  const merge = spawnSync(
+    gitPath,
+    ["-c", "rerere.enabled=false", "merge", "--no-ff", "--no-commit", "--no-rerere-autoupdate", commit],
+    {
+      cwd: checkout,
+      windowsHide: true,
+      stdio,
+    },
+  );
+  if (merge.error) throw merge.error;
+  const conflicts = git("-C", checkout, "diff", "--name-only", "--diff-filter=U", "-z").split("\0").filter(Boolean);
+  assert(merge.status === 0 || conflicts.length, "The merge failed.");
+  return conflicts;
+}
+
+function setVersion(checkout, tag) {
+  const path = join(checkout, "electron-builder.x.yml");
+  const config = readFileSync(path, "utf8");
+  const version = `${tag.slice(1)}-x.1`;
+  const updated = config.replace(xVersion, `  version: ${version}`);
+  assert.equal(xVersion.exec(updated)?.[1], version);
+  writeFileSync(path, updated);
 }
 
 function prepare(mode, tag, commit) {
   const source = git("rev-parse", "HEAD");
   mkdirSync(build, { recursive: true });
-  const work = mkdtempSync(join(build, "openbot-x-" + tag + "-"));
+  const work = mkdtempSync(join(build, `openbot-x-${tag}-`));
   const report = { tag, source, commit, conflicts: [] };
   if (mode === "--check") {
     const result = spawnSync(
@@ -56,42 +98,108 @@ function prepare(mode, tag, commit) {
     assert.equal(result.status === 1, report.conflicts.length > 0);
   } else {
     report.checkout = join(work, "checkout");
-    git("worktree", "add", "--detach", report.checkout, source);
-    const merge = spawnSync("git", ["merge", "--no-ff", "--no-commit", commit], {
-      cwd: report.checkout,
-      stdio: "inherit",
-    });
-    if (merge.error) throw merge.error;
-    report.conflicts = git("-C", report.checkout, "diff", "--name-only", "--diff-filter=U", "-z")
-      .split("\0")
-      .filter(Boolean);
-    assert(merge.status === 0 || report.conflicts.length, "The merge failed.");
-    if (!report.conflicts.length) {
-      const path = join(report.checkout, "electron-builder.x.yml");
-      const config = readFileSync(path, "utf8");
-      const version = tag.slice(1) + "-x.1";
-      const updated = config.replace(/^ {2}version: \d+\.\d+\.\d+-x\.\d+\r?$/m, "  version: " + version);
-      assert.equal(parse(updated).extraMetadata.version, version);
-      writeFileSync(path, updated);
-    }
+    report.conflicts = mergeRelease(root, report.checkout, source, commit);
+    if (!report.conflicts.length) setVersion(report.checkout, tag);
   }
   const path = join(work, "merge.json");
   writeFileSync(path, JSON.stringify(report, null, 2));
-  process.stdout.write(path + "\n" + JSON.stringify(report, null, 2) + "\n");
+  process.stdout.write(`${path}\n${JSON.stringify(report, null, 2)}\n`);
   if (report.conflicts.length) process.exitCode = 1;
+}
+
+export function reviewPaths(checkout, source, commit) {
+  const shared = git("-C", checkout, "merge-base", source, commit);
+  const paths = (...args) =>
+    git("-C", checkout, "diff", "--no-renames", "--name-only", "-z", ...args)
+      .split("\0")
+      .filter(Boolean);
+  const customized = new Set(paths(shared, source, "--", "src", "scripts", "packages", "build"));
+  const distinct = new Set(paths("--cached", commit));
+  const schema = [
+    "src/backend/migrations",
+    "src/backend/openbot-database-schema.ts",
+    "src/backend/openbot-database-schema-history.json",
+  ];
+  const blocked = new Set([
+    ...paths("--cached", source, "--", ...schema),
+    ...paths("--cached", commit, "--", ...schema),
+  ]);
+  for (const file of paths("--cached", source)) {
+    if (
+      file.includes("openbot-x") ||
+      file === "electron-builder.x.yml" ||
+      file.startsWith(".githooks/") ||
+      file === "scripts/install-git-hooks.ts" ||
+      file === "src/backend/browser-site-logins.ts" ||
+      (customized.has(file) && !distinct.has(file))
+    )
+      blocked.add(file);
+  }
+  return [...blocked];
+}
+
+function review() {
+  progress("review");
+  process.exitCode = 2;
+}
+
+async function automatic(tag, from, source) {
+  progress("merge");
+  assert.match(source, /^[0-9a-f]{40}$/);
+  assert.match(from, /^\d+\.\d+\.\d+-x\.[1-9]\d*$/);
+  if (
+    git("rev-parse", "HEAD") !== source ||
+    git("status", "--porcelain") ||
+    xVersion.exec(readFileSync(join(root, "electron-builder.x.yml"), "utf8"))?.[1] !== from ||
+    tag.slice(1).localeCompare(from.split("-x.")[0], "en", { numeric: true }) <= 0
+  )
+    return review();
+  const commit = officialCommit(tag);
+  const builds = join(process.env.LOCALAPPDATA, "OpenBot X Builds");
+  mkdirSync(builds, { recursive: true });
+  assert(lstatSync(builds).isDirectory());
+  const work = mkdtempSync(join(builds, "x-"));
+  const checkout = join(work, "src");
+  const conflicts = mergeRelease(root, checkout, source, commit);
+  const blocked = conflicts.length ? [] : reviewPaths(checkout, source, commit);
+  writeFileSync(join(work, "merge.json"), JSON.stringify({ tag, source, commit, conflicts, blocked }, null, 2));
+  if (
+    conflicts.length ||
+    blocked.length ||
+    JSON.parse(readFileSync(join(checkout, "package.json"), "utf8")).version !== tag.slice(1)
+  )
+    return review();
+  setVersion(checkout, tag);
+  git("-C", checkout, "add", "--", "electron-builder.x.yml");
+  const tree = git("-C", checkout, "write-tree");
+  progress("test");
+  execFileSync(bun, ["install", "--frozen-lockfile"], { cwd: checkout, env, stdio, windowsHide: true });
+  if (git("-C", checkout, "write-tree") !== tree || git("-C", checkout, "diff", "--name-only")) return review();
+  run(gitPath, "-C", checkout, "commit", "-m", `Merge OpenBot ${tag} into OpenBot X`);
+  const head = git("-C", checkout, "rev-parse", "HEAD");
+  if (
+    git("-C", checkout, "show", "-s", "--format=%P", head) !== `${source} ${commit}` ||
+    git("-C", checkout, "rev-parse", "HEAD^{tree}") !== tree ||
+    git("-C", checkout, "status", "--porcelain")
+  )
+    return review();
+  const pipeline = await import(pathToFileURL(join(checkout, "scripts/openbot-x-update.mjs")).href);
+  const digest = await pipeline.stage(tag, commit, from, head);
+  progress(`ready:${digest}`);
 }
 
 function candidate(from) {
   assert.equal(process.platform, "win32");
   assert.equal(process.arch, "x64");
   assert.equal(git("status", "--porcelain"), "", "Commit the reviewed changes before staging.");
+  const { parse } = createRequire(import.meta.url)("yaml");
   const config = parse(readFileSync(join(root, "electron-builder.x.yml"), "utf8"));
   const base = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   const version = config.extraMetadata.version;
   assert.equal(config.productName, "OpenBot X");
   assert.equal(config.appId, "app.openbot.desktop.x");
   assert.equal(config.publish, null);
-  assert(versionPattern.test(base) && version.startsWith(base + "-x."));
+  assert(versionPattern.test(base) && version.startsWith(`${base}-x.`));
   for (const value of [from, version]) {
     const [release, revision, ...rest] = value.split("-x.");
     assert(!rest.length && versionPattern.test(release) && /^[1-9]\d*$/.test(revision));
@@ -112,7 +220,7 @@ async function inventory(directory, prefix = "", files = []) {
     const path = prefix + name;
     const info = await lstat(full);
     if (info.isDirectory()) {
-      await inventory(full, path + "/", files);
+      await inventory(full, `${path}/`, files);
     } else {
       assert(info.isFile() && name.toLowerCase() !== "app-update.yml", "Unsafe package entry.");
       const hash = createHash("sha256");
@@ -153,11 +261,29 @@ export async function stagePackage(folder, from, expected = candidate(from)) {
   const packagePath = join(incoming, "package");
   await cp(folder, packagePath, { recursive: true, filter: regular, force: false, errorOnExist: true });
   const files = await inventory(packagePath);
-  for (const required of ["OpenBot X.exe", "resources/app.asar", "resources/openbot-x/install-update.ps1"]) {
+  for (const required of [
+    "OpenBot X.exe",
+    "resources/app.asar",
+    "resources/openbot-x/install-update.ps1",
+    "resources/openbot-x/builder.json",
+  ]) {
     assert(
       files.some((file) => file.path === required),
-      "Missing " + required,
+      `Missing ${required}`,
     );
+  }
+  const pin = JSON.parse(readFileSync(join(packagePath, "resources/openbot-x/builder.json"), "utf8"));
+  assert.equal(pin.source, expected.source);
+  assert.equal(resolve(pin.root).toLowerCase(), root.toLowerCase());
+  assert.equal(
+    pin.sha256,
+    createHash("sha256")
+      .update(readFileSync(import.meta.filename))
+      .digest("hex"),
+  );
+  for (const key of ["node", "bun", "git", "bunx"]) {
+    assert(lstatSync(pin[key]).isFile());
+    if (automated) assert.equal(pin[key], process.env[`OPENBOT_X_${key.toUpperCase()}`]);
   }
   run(process.execPath, "scripts/openbot-x-update-smoke.mjs", packagePath);
   assert.deepEqual(await inventory(packagePath), files, "The package changed during the smoke test.");
@@ -174,36 +300,42 @@ export async function stagePackage(folder, from, expected = candidate(from)) {
   await writeFile(join(incoming, "ready.json"), bytes, { flag: "wx" });
   await publish(updates, incoming);
   await rmdir(incoming);
-  process.stdout.write(JSON.stringify({ ...expected, digest }) + "\n");
+  if (!automated) process.stdout.write(`${JSON.stringify({ ...expected, digest })}\n`);
   return digest;
 }
 
-async function stage(tag, commit, from) {
+export async function stage(tag, commit, from, head) {
   const expected = candidate(from);
-  assert(expected.version.startsWith(tag.slice(1) + "-x."));
+  if (head) assert.equal(expected.source, head);
+  assert(expected.version.startsWith(`${tag.slice(1)}-x.`));
   git("merge-base", "--is-ancestor", commit, expected.source);
-  run("bun", "scripts/openbot-x-vault-e2e.mjs");
-  run("bun", "scripts/openbot-x-release-notes-e2e.ts");
-  run("bun", "scripts/browser-site-logins-e2e.ts");
-  run("bun", "run", "test:desktop", "--", "src/backend/thread-context-usage-migration.test.ts", "--maxWorkers=1");
+  git("diff", "--exit-code", "--quiet", commit, expected.source, "--", "src/backend/migrations");
+  run(process.execPath, "scripts/openbot-x-merge-e2e.mjs");
+  run(bun, "scripts/openbot-x-one-click-e2e.mjs");
+  run(bun, "scripts/openbot-x-vault-e2e.mjs");
+  run(bun, "scripts/openbot-x-release-notes-e2e.ts");
+  run(bun, "scripts/browser-site-logins-e2e.ts");
+  run(bun, "run", "test:desktop", "--", "src/backend/thread-context-usage-migration.test.ts", "--maxWorkers=1");
   await mkdir(build, { recursive: true });
   const fixtures = await mkdtemp(join(build, "x-team-"));
   try {
     for (const script of ["team-protocol-v10-e2e", "team-api-legacy-clients-e2e"]) {
-      execFileSync("bun", ["scripts/" + script + ".ts", "--keep-fixture"], {
+      execFileSync(bun, [`scripts/${script}.ts`, "--keep-fixture"], {
         cwd: root,
         env: { ...env, TEMP: fixtures, TMP: fixtures, TMPDIR: fixtures },
-        stdio: "inherit",
+        stdio,
+        windowsHide: true,
       });
     }
   } finally {
     await rm(fixtures, { recursive: true, force: true, maxRetries: 5 });
   }
-  run("bun", "run", "voice:prepare-runtime");
-  run("bun", "scripts/prepare-remote-desktop-runtime.ts", "win32", "x64");
-  run("bun", "run", "verify:remote-desktop-runtime", "--windows");
-  run("bun", "scripts/install-cua-driver.ts", "win32", "x64");
-  run("bun", "run", "build");
+  progress("build");
+  run(bun, "run", "voice:prepare-runtime");
+  run(bun, "scripts/prepare-remote-desktop-runtime.ts", "win32", "x64");
+  run(bun, "run", "verify:remote-desktop-runtime", "--windows");
+  run(bun, "scripts/install-cua-driver.ts", "win32", "x64");
+  run(bun, "run", "build");
   const output = mkdtempSync(join(build, "x-package-"));
   run(
     process.execPath,
@@ -215,17 +347,27 @@ async function stage(tag, commit, from) {
     "--dir",
     "--publish",
     "never",
-    "--config.directories.output=" + output,
+    `--config.directories.output=${output}`,
     "--config.electronDist=node_modules/electron/dist",
   );
-  await stagePackage(join(output, "win-unpacked"), from, expected);
+  progress("stage");
+  return stagePackage(join(output, "win-unpacked"), from, expected);
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const [mode, tag, option, from, ...rest] = process.argv.slice(2);
-  assert(["--check", "--prepare", "--stage"].includes(mode) && tag && !rest.length);
-  assert(mode === "--stage" ? option === "--from" && from : !option);
-  const commit = officialCommit(tag);
-  if (mode === "--stage") await stage(tag, commit, from);
-  else prepare(mode, tag, commit);
+  if (automated) {
+    try {
+      assert(option === "--from" && rest.length === 2 && rest[0] === "--source");
+      await automatic(tag, from, rest[1]);
+    } catch {
+      process.exitCode = 1;
+    }
+  } else {
+    assert(["--check", "--prepare", "--stage"].includes(mode) && tag && !rest.length);
+    assert(mode === "--stage" ? option === "--from" && from : !option);
+    const commit = officialCommit(tag);
+    if (mode === "--stage") await stage(tag, commit, from);
+    else prepare(mode, tag, commit);
+  }
 }
