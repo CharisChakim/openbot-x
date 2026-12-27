@@ -212,6 +212,23 @@ try {
   await run(download);
   assert(!seen.some((item) => item.endsWith("/files/1")));
   cancelled = false;
+  const sessionEnd = new AbortController();
+  const openDialog = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<string>();
+  const interrupted = createNourideControl(directory, {
+    ...desktop,
+    choosePath: () => {
+      openDialog.resolve();
+      return answer.promise;
+    },
+  });
+  const pending = Effect.runPromise(interrupted.run("alice", download), { signal: sessionEnd.signal });
+  await openDialog.promise;
+  sessionEnd.abort();
+  answer.resolve(join(directory, "interrupted.txt"));
+  await assert.rejects(pending);
+  assert(!seen.some((item) => item.endsWith("/files/1")));
+  await assert.rejects(readFile(join(directory, "interrupted.txt")), { code: "ENOENT" });
   await run(download);
   assert.equal(await readFile(join(directory, "result.txt"), "utf8"), "result");
   const send = { action: "send", serverId, agentId, text: "Test message" } as const;

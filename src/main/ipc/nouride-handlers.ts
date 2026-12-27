@@ -1,5 +1,4 @@
 import type { NourideBridgeRequest, NourideRequest, NourideResult } from "@openbot/contracts/ipc";
-import { isOneOf } from "@openbot/contracts/runtime-values";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
@@ -93,13 +92,24 @@ export function nourideIpcHandlers({
     } catch (error) {
       if (signal.aborted || owner !== getOwner()) return denied();
       const code = error instanceof Error ? error.message : "failed";
-      const safe = isOneOf(
-        ["auth", "network", "invalid", "unsupported", "storage", "attachment", "denied"] as const,
-        code,
-      )
-        ? code
-        : "failed";
-      return { error: translate(`error.nouride.${safe}`) };
+      switch (code) {
+        case "auth":
+          return { error: translate("error.nouride.auth") };
+        case "network":
+          return { error: translate("error.nouride.network") };
+        case "unsupported":
+          return { error: translate("error.nouride.unsupported") };
+        case "storage":
+          return { error: translate("error.nouride.storage") };
+        case "invalid":
+          return { error: translate("error.nouride.invalid") };
+        case "attachment":
+          return { error: translate("error.nouride.attachment") };
+        case "denied":
+          return denied();
+        default:
+          return { error: translate("error.nouride.failed") };
+      }
     }
   };
   return {
