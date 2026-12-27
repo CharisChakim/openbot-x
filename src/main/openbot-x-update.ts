@@ -118,6 +118,8 @@ export function windowsUpdates(directory: string, translate: AppTranslate, idle:
               [
                 "-NoProfile",
                 "-NonInteractive",
+                "-ExecutionPolicy",
+                "RemoteSigned",
                 "-File",
                 join(process.resourcesPath, "openbot-x", "install-update.ps1"),
                 "-WaitPid",
