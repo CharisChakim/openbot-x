@@ -3,6 +3,7 @@ import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-t
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "@openbot/contracts/team-protocol/machine-resources-v1";
 import { STORAGE_USER_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/storage-user-files-v1";
+import { Button, LabelTooltip, LabelTooltipTrigger, Plug } from "@openbot/ui";
 import { createRailCreditMove, creditsRailMenu, serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsDialog";
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
@@ -204,7 +205,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         serverSettingsShownSection() === "providers" && serverSettingsTarget()?.id === activeServer()?.id;
       return providers ? "providers" : null;
     }
-    return page === "pricing" || page === "tables" ? null : page;
+    return page === "pricing" || page === "tables" || page === "nouride" ? null : page;
   };
   return (
     <PageRail
@@ -291,6 +292,20 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
               wrapped={wrapped.entry()}
               {...serverActions.callbacks}
             />
+          </Show>
+          <Show when={platform.openBotX() && !platform.landingPreview}>
+            <LabelTooltip content={text.t("server.nouride.title")} placement="right">
+              <LabelTooltipTrigger
+                as={Button}
+                variant="ghost"
+                class="window-rail-button"
+                aria-label={text.t("server.nouride.title")}
+                aria-current={windowPage.page() === "nouride" ? "page" : undefined}
+                onClick={() => windowPage.openNouride()}
+              >
+                <Plug aria-hidden="true" />
+              </LabelTooltipTrigger>
+            </LabelTooltip>
           </Show>
           <Show when={creditMove.current()}>
             {(move) => (

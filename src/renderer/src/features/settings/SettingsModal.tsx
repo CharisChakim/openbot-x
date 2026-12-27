@@ -202,6 +202,7 @@ export function SettingsModal(props: SettingsModalProps) {
     },
   );
   const hostedServers = createSettingsHostedServersStore(props, () => activeTab() === "billing");
+  const hostedServersPanel = () => (props.hostedServersApi ? hostedServers : undefined);
   const voice = createSettingsVoiceStore(() => props.open && (activeTab() === "voice" || activeTab() === "read-aloud"));
   const notificationLevels = createNotificationLevelsStore({
     visible: () => props.open && activeTab() === "notifications",
@@ -476,7 +477,7 @@ export function SettingsModal(props: SettingsModalProps) {
           <BillingPanel
             store={billing}
             available={Boolean(props.billingApi)}
-            hostedServers={hostedServers}
+            hostedServers={hostedServersPanel()}
             onAddServer={hostedServers.state.available ? props.onAddHostedServer : undefined}
             license={
               <LicenseSection

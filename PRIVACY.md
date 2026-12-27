@@ -423,6 +423,14 @@ is not available.
 Costs are API-equivalent estimates in USD, not subscription charges. Missing usage, unknown prices,
 and incomplete billing inputs remain marked as unavailable or partial.
 
+## Nouride connections in OpenBot X for Windows
+
+When you add a Nouride server, OpenBot X sends the control token to the server address you enter. It uses HTTPS, or HTTP on the loopback interface only. The token is stored in the local OpenBot X profile with Windows encryption. Disconnect the server to remove its saved connection. Revoke a token on the Nouride server to invalidate it.
+
+The desktop requests agents, conversations, messages and live turn information from the selected server. The server receives the messages and files you choose to send. It controls retention and can use its own tools and model providers. Files you download stay where you save them.
+
+When you link agents, the desktop checks the selected Nouride conversation and the local agent's main chat for requests. Requests from an agent need your approval. Sending a task and returning its result are separate actions. The desktop does not copy the two conversation histories, file attachments or saved sign-ins between agents. A link and its pending requests stay in memory until you unlink, sign out or quit. A task that has already started can continue on the destination server.
+
 ## OpenBot X release notices
 
 OpenBot X reads the public Windows release manifest from the official OpenBot repository on GitHub at startup, every six hours while the main window is open, and when you check for a release. When you open a summary of a newer release, OpenBot X reads the public notes for that version from GitHub in English or Indonesian. These requests send no OpenBot account or installation identifier. GitHub receives the usual connection information, such as the IP address. The skipped version stays in the local OpenBot X profile. The notice check does not download or install app updates.

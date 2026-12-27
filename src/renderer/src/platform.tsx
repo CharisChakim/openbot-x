@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { AppInfo } from "@openbot/contracts/ipc";
 import { getHotkeyManager } from "@tanstack/solid-hotkeys";
 import { createSignal, flush, onSettled } from "solid-js";
@@ -44,6 +45,7 @@ const Platform = createSimpleContext({
 
     return {
       appInfo,
+      openBotX: () => OPENBOT_X_BUILD || appInfo()?.name === "OpenBot X",
       appFocused,
       appInfoLoadedFromHost: () => infoFromHost,
       landingPreview: props.landingPreview === true,

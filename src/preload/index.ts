@@ -453,6 +453,7 @@ import {
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
 } from "./messaging-decoding";
+import { decodeNourideResult } from "./nouride-decoding";
 import { decodePasswordManagerResponse, decodePasswordManagerResponses } from "./password-manager-decoding";
 import { decodeProviderRuntimeSnapshot } from "./provider-runtime";
 import { decodeRoutineModelChoice, decodeRoutineModelEntries, decodeThreadModelChoice } from "./routine-model-decoding";
@@ -2028,6 +2029,7 @@ const openbotApi: OpenBotDesktopApi = {
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),
   },
+  nouride: bridgeGroup(IPC_ENDPOINTS.nouride, { run: decodeNourideResult }),
   update: bridgeGroup(IPC_ENDPOINTS.update, {
     getStatus: decodeUpdateStatus,
     check: decodeUpdateStatus,

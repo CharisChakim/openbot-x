@@ -126,6 +126,8 @@ import {
 import { secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
 import { recoverFromBlockedWindow, recoverFromNewerDatabase } from "./newer-database-recovery";
+import { createNourideBridge } from "./nouride-bridge";
+import { createNourideClient } from "./nouride-client";
 import { checkNourideRelease } from "./nouride-release";
 import { confirmWindowsStartup, windowsUpdateDirectory, windowsUpdates } from "./openbot-x-update";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
@@ -1080,6 +1082,7 @@ async function registerIpcHandlers({
     t3CodeIpcHandlers,
     teamIpcHandlers,
     terminalIpcHandlers,
+    nourideIpcHandlers,
     updateIpcHandlers,
     vaultIpcHandlers,
     voiceIpcHandlers,
@@ -1088,6 +1091,32 @@ async function registerIpcHandlers({
   const getDialogParent = () =>
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
+  const nourideOwner = () => (openBotX ? centralAuthPrincipalId(centralAuth.getState()) : null);
+  const nourideClient = createNourideClient(app.getPath("userData"));
+  const nourideBridge = createNourideBridge({
+    service,
+    client: nourideClient,
+    getOwner: nourideOwner,
+    sender: () => host.conversationSender(),
+    canUse: (agentId) => host.channelPersonAgentLevel(host.channelActor().id, agentId) === "manage",
+  });
+  let nourideSession = new AbortController();
+  let linkedOwner = nourideOwner();
+  const clearNourideLinks = () => {
+    const current = nourideOwner();
+    if (linkedOwner !== current) {
+      nourideSession.abort();
+      nourideSession = new AbortController();
+      nourideBridge.dispose();
+    }
+    linkedOwner = current;
+  };
+  centralAuth.on("changed", clearNourideLinks);
+  teardown.push(0, "Nouride links", () => {
+    centralAuth.off("changed", clearNourideLinks);
+    nourideSession.abort();
+    nourideBridge.dispose();
+  });
   setLocalServerAvailable(() => !localServers?.defaultServerDeleted);
   registerIpcGroups({
     ...appIpcHandlers({
@@ -1278,6 +1307,14 @@ async function registerIpcHandlers({
       translate: language.translate,
       reportUploadProgress: forwardInstanceTransferUploadProgress,
       reportDownloadProgress: forwardInstanceTransferDownloadProgress,
+    }),
+    ...nourideIpcHandlers({
+      client: nourideClient,
+      bridge: nourideBridge,
+      sessionSignal: () => nourideSession.signal,
+      getOwner: nourideOwner,
+      isMain: (sender) => windowHolder.current?.webContents === sender,
+      translate: language.translate,
     }),
     ...updateIpcHandlers({
       updater,

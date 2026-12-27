@@ -1,6 +1,6 @@
 import { defineMessages } from "../../../message";
 
-export const messages = defineMessages("error.app", {
+const app = defineMessages("error.app", {
   "error.app.externalLinkProtocol": "Only HTTP(S) links can open in the external browser.",
   "error.app.notificationsUnsupported": "This system does not support desktop notifications.",
   "error.app.notificationSettingsMissing": "This system has no notification settings page.",
@@ -15,3 +15,16 @@ export const messages = defineMessages("error.app", {
   "error.app.fileWindowUnavailable":
     "OpenBot cannot open a file window, because this Linux desktop cannot load pictures for it. Install or repair bubblewrap, and install a desktop portal with a file chooser, for example xdg-desktop-portal-gtk. Then restart OpenBot.",
 });
+
+const nouride = defineMessages("error.nouride", {
+  "error.nouride.auth": "Nouride refused the control token. Check the token and connect again.",
+  "error.nouride.network": "Could not reach the Nouride server. Check its URL and connection.",
+  "error.nouride.invalid": "Enter a valid Nouride server URL and control token. Use HTTPS, or HTTP on this computer.",
+  "error.nouride.unsupported": "This server does not support the Nouride controls required by OpenBot X.",
+  "error.nouride.storage": "Could not save the Nouride connection in this computer’s secure storage.",
+  "error.nouride.attachment": "Attach up to 4 files of 8 MiB each.",
+  "error.nouride.denied": "This Nouride action is not permitted.",
+  "error.nouride.failed": "Could not complete the Nouride action. Try again.",
+});
+
+export const messages = { ...app, ...nouride };

@@ -22,6 +22,7 @@
 @import "@openbot/ui/features/account/app-loading-layers.css";
 @import "@openbot/ui/features/account/language-wheel.css";
 @import "./features/onboarding/onboarding.css";
+@import "./features/nouride/nouride.css";
 @import "./features/onboarding/first-run-chat.css";
 @import "./features/onboarding/first-run-scene.css";
 @import "@openbot/ui/features/agents/first-agent-setup.css";

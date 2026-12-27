@@ -127,6 +127,7 @@ export function reviewPaths(checkout, source, commit) {
   for (const file of paths("--cached", source)) {
     if (
       file.includes("openbot-x") ||
+      file.toLowerCase().includes("nouride") ||
       file === "electron-builder.x.yml" ||
       file.startsWith(".githooks/") ||
       file === "scripts/install-git-hooks.ts" ||
@@ -313,6 +314,10 @@ export async function stage(tag, commit, from, head) {
   run(process.execPath, "scripts/openbot-x-merge-e2e.mjs");
   run(bun, "scripts/openbot-x-one-click-e2e.mjs");
   run(bun, "scripts/openbot-x-vault-e2e.mjs");
+  run(bun, "scripts/nouride-client-e2e.ts");
+  run(process.execPath, "--import", "tsx", "scripts/nouride-bridge-e2e.ts");
+  run(bun, "run", "test:desktop", "--", "src/main/ipc/nouride-inputs.test.ts", "--maxWorkers=1");
+  run(bun, "run", "test:desktop", "--", "src/preload/nouride-decoding.test.ts", "--maxWorkers=1");
   run(bun, "scripts/openbot-x-release-notes-e2e.ts");
   run(bun, "scripts/browser-site-logins-e2e.ts");
   run(bun, "run", "test:desktop", "--", "src/backend/thread-context-usage-migration.test.ts", "--maxWorkers=1");

@@ -495,6 +495,8 @@ function InstallServer() {
 }
 
 function ChooseServerType() {
+  const windowPage = useWindowPage();
+  const platform = usePlatform();
   const {
     serverAddChoicesOpen,
     setServerAddChoicesOpen,
@@ -509,6 +511,7 @@ function ChooseServerType() {
     close();
     action();
   };
+  const connectNouride = () => (platform.openBotX() ? pick(() => windowPage.openNouride("connect")) : undefined);
   return (
     <Show when={serverAddChoicesOpen()}>
       <ServerAddChoices
@@ -518,12 +521,14 @@ function ChooseServerType() {
         onInstall={pick(() => setInstallServerOpen(true))}
         hostedAvailable={hostedServersAvailable()}
         onHosted={pick(() => setAddServerOpen(true, "server_rail"))}
+        onNouride={connectNouride()}
       />
     </Show>
   );
 }
 
 function AddServer() {
+  const platform = usePlatform();
   const { servers, addServerOpen, addServerEntryPoint, setAddServerOpen, setJoinServerOpen } = useServers();
   const { select, createLocal, installServer } = useServerActions();
   const { openAppSettings, setAppSettingsOpen } = useSettings();
@@ -543,7 +548,7 @@ function AddServer() {
 
   return (
     <AddServerOverlay
-      open={addServerOpen()}
+      open={!platform.openBotX() && addServerOpen()}
       entryPoint={addServerEntryPoint() ?? undefined}
       calls={appPort().hostedServers}
       license={appPort().license}
@@ -1330,6 +1335,7 @@ function AppSettings(props: AccountProps) {
     setTelemetryOff,
   } = useSettings();
   const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
+  const hostedServersApi = () => (platform.openBotX() ? undefined : appPort().hostedServers);
   const [appSettingsMounted, setAppSettingsMounted] = createSignal(!platform.landingPreview);
   createEffect(appSettingsVisible, (visible) => {
     if (visible) setAppSettingsMounted(true);
@@ -1402,7 +1408,7 @@ function AppSettings(props: AccountProps) {
           onBuyCredits={windowPage.creditsShown() ? windowPage.openCredits : undefined}
           creditServerPictures={windowPage.creditServerPictures}
           onContactUs={() => void appPort().openExternal("hosted-server-contact")}
-          hostedServersApi={appPort().hostedServers}
+          hostedServersApi={hostedServersApi()}
           onAddHostedServer={() => {
             setAppSettingsOpen(false);
             setAddServerOpen(true, "settings_billing");

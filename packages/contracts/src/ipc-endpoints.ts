@@ -899,6 +899,7 @@ import type {
 import type { MarketplaceListingLink } from "./marketplace-links";
 import type { McpInstallRequest } from "./mcp-install-links";
 import type { AccountSession, MobileConnectedDevice, MobileConnectLink, MobileConnectTicket } from "./mobile-connect";
+import type { NourideRequest, NourideResult } from "./nouride";
 import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
@@ -1923,6 +1924,7 @@ export const IPC_ENDPOINTS = {
     ownerTransfersChanged: event<undefined>()("auth:owner-transfers-changed"),
     extensionSignInRequestsChanged: event<undefined>()("auth:extension-sign-in-requests-changed"),
   },
+  nouride: { run: request<NourideRequest, NourideResult>()("nouride:run") },
   update: {
     getStatus: request<undefined, UpdateStatus>()("update:get-status"),
     check: request<undefined, UpdateStatus>()("update:check"),
@@ -2716,6 +2718,7 @@ export const IPC_GROUP_PATHS = {
   marketplaceAgents: "marketplaceAgents",
   agentTemplates: "agentTemplates",
   auth: "auth",
+  nouride: "nouride",
   update: "update",
   notifications: "notifications",
   agent: "agent",

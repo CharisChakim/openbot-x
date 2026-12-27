@@ -50,7 +50,7 @@ function readLocalServerHidden(): boolean {
 const Servers = createSimpleContext({
   name: "Servers",
   init: () => {
-    const { secondaryWindow } = usePlatform();
+    const { secondaryWindow, openBotX } = usePlatform();
     const [serversLoaded, setServersLoaded] = createSignal(false);
     const [serversLoadFailed, setServersLoadFailed] = createSignal(false);
     const [servers, writeServers] = createSignal<ServerSummary[]>([]);
@@ -78,8 +78,9 @@ const Servers = createSimpleContext({
     const [addServerEntryPoint, setAddServerEntryPoint] = createSignal<HostedServerEntryPoint | null>(null);
     const addServerOpen = () => addServerEntryPoint() !== null;
     const setAddServerOpen = (...args: [open: false] | [open: true, entryPoint: HostedServerEntryPoint]) =>
-      setAddServerEntryPoint(args[0] ? args[1] : null);
-    const [hostedServersAvailable, setHostedServersAvailable] = createSignal(false);
+      setAddServerEntryPoint(args[0] && !openBotX() ? args[1] : null);
+    const [accountHostedServersAvailable, setHostedServersAvailable] = createSignal(false);
+    const hostedServersAvailable = () => !openBotX() && accountHostedServersAvailable();
     const [hostedServerIds, setHostedServerIds] = createSignal<ReadonlySet<string>>(new Set());
     const [hostedServersLoaded, setHostedServersLoaded] = createSignal(false);
     const [planDeletesAtById, setPlanDeletesAtById] = createSignal<ReadonlyMap<string, number>>(new Map());

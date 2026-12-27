@@ -32,6 +32,7 @@ import { serverHasDashboard } from "./features/dashboard/dashboard-access";
 import { serverHasEmail } from "./features/email/email-access";
 import { serverHasStorage } from "./features/files/storage-usage";
 import { createDesktopFollowUps } from "./features/follow-ups/desktop-follow-ups";
+import { NouridePage } from "./features/nouride/NouridePage";
 import { WorkspaceServerOnboarding } from "./features/onboarding/WorkspaceServerOnboarding";
 import { useRemoteDesktop } from "./features/remote-desktop/remote-desktop-context";
 import { createRoutineTimezonePrompt, desktopRoutineZoneTargets } from "./features/schedule/routine-timezone-prompt";
@@ -89,6 +90,7 @@ export function WorkspaceShell(props: {
   const channels = useChannels();
   const channelOpen = () => channels.state.selectedId !== null;
   const windowPage = useWindowPage();
+  const nouridePageOpen = () => windowPage.page() === "nouride";
   const followUps = createDesktopFollowUps();
   const usage = useUsage();
   useAccountUsagePolling();
@@ -296,6 +298,8 @@ export function WorkspaceShell(props: {
   const hostUnavailable = () =>
     remote() && activeServer()?.issue?.reference === "signal/host_unavailable" && !ownerSignedOutHere();
   const offlineUpsell = createHostedUpsellOffline(hostUnavailable);
+  const manageHostedServer = () =>
+    platform.openBotX() ? undefined : () => settings.openAppSettings(null, "hosted-servers");
   const connectionFailure = () => {
     if (activeServer()?.hostRestart?.state === "restarting") return null;
     const issue = activeServer()?.issue;
@@ -470,7 +474,7 @@ export function WorkspaceShell(props: {
         (activeServer()?.state === "online" && scope.connection.recovery.phase === "connecting")
       }
       onRetry={retry}
-      onManage={() => settings.openAppSettings(null, "hosted-servers")}
+      onManage={manageHostedServer()}
       onSwitchAccount={ownerSignedOutHere() ? switchAccount : undefined}
       upsell={offlineUpsell()}
       barRef={setConnectionBar}
@@ -538,10 +542,12 @@ export function WorkspaceShell(props: {
         remoteContent={serversLoaded() && servers().every((server) => remoteChatContent.enabled(server.id))}
       />
       <div class="app-window">
-        <WorkspacePageRail hidden={secondaryWindow || remoteDesktopWorkspaceVisible() || noServers()} />
+        <WorkspacePageRail
+          hidden={secondaryWindow || remoteDesktopWorkspaceVisible() || (noServers() && !nouridePageOpen())}
+        />
         <WorkspaceFrame
           class={frameClass()}
-          empty={emptyWorkspace() ? <WorkspaceServerChoices /> : undefined}
+          empty={emptyWorkspace() && !nouridePageOpen() ? <WorkspaceServerChoices /> : undefined}
           compact={layout.leftPanelCompact()}
           narrowPane={frameNarrowPane()}
           narrowEdge={!secondaryWindow}
@@ -587,7 +593,15 @@ export function WorkspaceShell(props: {
               </Show>
             </Show>
           }
-          page={<WindowPageView followUps={followUps.search()} />}
+          page={
+            <Show when={nouridePageOpen()} fallback={<WindowPageView followUps={followUps.search()} />}>
+              <NouridePage
+                connecting={windowPage.nourideMode() === "connect"}
+                onConnectChange={(connecting) => windowPage.openNouride(connecting ? "connect" : "chat")}
+                onClose={windowPage.showAgents}
+              />
+            </Show>
+          }
           after={
             <>
               <WorkspaceOverlays account={props.account} followUpSettings={followUps.settings()} />
@@ -635,14 +649,18 @@ export function WorkspaceShell(props: {
 }
 
 function WorkspaceServerChoices() {
+  const platform = usePlatform();
+  const windowPage = useWindowPage();
   const { setCreateLocalServerOpen, setJoinServerOpen, hostedServersAvailable, setAddServerOpen } = useServers();
   const { openAppSettings } = useSettings();
+  const connectNouride = () => (platform.openBotX() ? () => windowPage.openNouride("connect") : undefined);
   return (
     <EmptyWorkspace
       onCreate={() => setCreateLocalServerOpen(true)}
       onJoin={() => setJoinServerOpen(true)}
       hostedAvailable={hostedServersAvailable()}
       onHosted={() => setAddServerOpen(true, "server_rail")}
+      onNouride={connectNouride()}
       onSettings={() => openAppSettings(null)}
       recovery={<DefaultServerRecovery compact />}
     />

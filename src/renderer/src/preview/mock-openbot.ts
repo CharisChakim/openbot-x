@@ -4460,6 +4460,17 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onSyncChanged: () => () => undefined,
     },
     browser: mockBrowser.browser,
+    nouride: {
+      run: async (input) => {
+        if (input.action === "list")
+          return { servers: [{ id: "preview", name: "Nouride", url: "https://nouride.example" }] };
+        if (input.action === "agents") return { agents: [{ id: "nouva", name: "Nouva" }] };
+        if (input.action === "sessions") return { sessions: [{ id: "preview", title: "Nouride" }] };
+        if (input.action === "history") return { messages: [], busy: false, writable: false };
+        if (input.action === "bridge") return { localAgents: [], tasks: [] };
+        return { error: sourceText("error.nouride.unsupported") };
+      },
+    },
     update: {
       getStatus: async () => clone(updateStatus),
       checkOfficialRelease: async () => null,

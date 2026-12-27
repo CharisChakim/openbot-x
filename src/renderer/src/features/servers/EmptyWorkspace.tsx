@@ -7,6 +7,7 @@ import {
   History,
   Link2,
   Monitor,
+  Plug,
   Server,
   ServerPlushLogo,
   Settings,
@@ -20,6 +21,7 @@ interface ServerChoicesProps {
   onJoin: () => void;
   hostedAvailable: boolean;
   onHosted: () => void;
+  onNouride?: (() => void) | undefined;
 }
 
 interface EmptyWorkspaceProps extends ServerChoicesProps {
@@ -50,6 +52,15 @@ function ServerChoices(props: ServerChoicesProps & { onInstall?: () => void }) {
       <Show when={props.onInstall}>
         {(install) => (
           <ServerChoice icon={<Server aria-hidden="true" />} label={t("server.install.title")} onClick={install()} />
+        )}
+      </Show>
+      <Show when={props.onNouride}>
+        {(connect) => (
+          <ServerChoice
+            icon={<Plug aria-hidden="true" />}
+            label={t("server.nouride.connectTitle")}
+            onClick={connect()}
+          />
         )}
       </Show>
       <Show when={props.hostedAvailable}>

@@ -45,6 +45,7 @@ export { memoryIpcHandlers } from "./memory-handlers";
 export { messagingIpcHandlers } from "./messaging-handlers";
 export { nearWalletIpcHandlers } from "./near-wallet-handlers";
 export { notificationIpcHandlers } from "./notification-handlers";
+export { nourideIpcHandlers } from "./nouride-handlers";
 export { onePasswordConnectorIpcHandlers } from "./onepassword-connector-handlers";
 export { passwordManagersIpcHandlers } from "./password-managers-handlers";
 export { pluginIpcHandlers } from "./plugin-handlers";

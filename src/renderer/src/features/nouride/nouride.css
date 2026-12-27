@@ -1,0 +1,144 @@
+.nouride-page {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--openbot-bg-canvas);
+  pointer-events: auto;
+}
+
+.nouride-header {
+  display: flex;
+  min-height: var(--left-header-height);
+  flex: none;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  padding-inline: var(--openbot-space-3);
+  border-bottom: 1px solid var(--openbot-border);
+  -webkit-app-region: drag;
+}
+
+.nouride-header .ui-button {
+  -webkit-app-region: no-drag;
+}
+
+.nouride-connect {
+  display: grid;
+  width: min(100%, 30rem);
+  align-self: center;
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-6) var(--openbot-space-4);
+}
+
+.nouride-workspace,
+.nouride-chat {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.nouride-bar,
+.nouride-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--openbot-space-2);
+}
+
+.nouride-bar {
+  flex: none;
+  padding: var(--openbot-space-2) var(--openbot-space-4);
+  border-bottom: 1px solid var(--openbot-border);
+}
+
+.nouride-bar .ui-field {
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: 20rem;
+}
+
+.nouride-bar .ui-native-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.nouride-history,
+.nouride-bridge {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--openbot-space-3);
+  overflow: auto;
+  padding: var(--openbot-space-4);
+}
+
+.nouride-message,
+.nouride-task {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--openbot-space-2);
+}
+
+.nouride-message[data-align="end"] {
+  align-self: end;
+}
+
+.nouride-message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.nouride-file {
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.nouride-file span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nouride-task {
+  padding: var(--openbot-space-3);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-grouped);
+}
+
+.nouride-bridge-controls,
+.nouride-composer {
+  display: grid;
+  width: 100%;
+  gap: var(--openbot-space-2);
+}
+
+.nouride-bridge-controls {
+  max-width: 42rem;
+}
+
+.nouride-composer {
+  flex: none;
+  padding: var(--openbot-space-3) var(--openbot-space-4);
+  border-top: 1px solid var(--openbot-border);
+}
+
+.nouride-composer .ui-textarea,
+.nouride-bridge .ui-textarea {
+  min-height: 0;
+  resize: vertical;
+}
+
+.nouride-notice {
+  padding: var(--openbot-space-2) var(--openbot-space-4);
+}
+
+.nouride-error {
+  color: var(--openbot-danger-text);
+}

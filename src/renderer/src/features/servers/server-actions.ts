@@ -1,4 +1,3 @@
-import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
 import type { ServerActionCallbacks } from "@openbot/ui/features/servers/ServerActionItems";
@@ -85,12 +84,11 @@ export function useServerActions() {
     void selectServer(serverId).catch(selectFailed);
   }
 
-  const separateServerChoices = () => OPENBOT_X_BUILD || platform.appInfo()?.name === "OpenBot X";
-  const addCreatesServer = () => separateServerChoices() || hostedServersAvailable();
+  const addCreatesServer = () => platform.openBotX() || hostedServersAvailable();
 
   function add(): void {
     if (platform.landingPreview) return;
-    if (separateServerChoices()) {
+    if (platform.openBotX()) {
       setServerAddChoicesOpen(true);
       return;
     }
@@ -182,7 +180,7 @@ export function useServerActions() {
     canRemove: (serverId) => hostedServersLoaded() && !hostedServerIds().has(serverId) && !onThisComputer(serverId),
     onDelete: (serverId, trigger) =>
       onThisComputer(serverId) ? requestLeaveServer(serverId, trigger) : openHostedServerDelete(serverId, trigger),
-    canDelete: (serverId) => hostedServerIds().has(serverId) || onThisComputer(serverId),
+    canDelete: (serverId) => onThisComputer(serverId) || (!platform.openBotX() && hostedServerIds().has(serverId)),
     onRestart: requestRestartServer,
     canRestart: (serverId) => {
       if (onThisComputer(serverId)) return true;

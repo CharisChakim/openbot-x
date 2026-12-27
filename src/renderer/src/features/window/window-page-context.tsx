@@ -33,9 +33,11 @@ export type WindowPage =
   | "credits"
   | "pricing";
 
+export type DesktopWindowPage = WindowPage | "nouride";
+
 export type WindowPageKind = "agents" | "settings" | "titled";
 
-export function windowPageKind(page: WindowPage): WindowPageKind {
+export function windowPageKind(page: DesktopWindowPage): WindowPageKind {
   if (page === "settings" || page === "server-settings") return "settings";
   return page === "agents" || page === "tasks" ? "agents" : "titled";
 }
@@ -85,6 +87,7 @@ const context = createSimpleContext({
       leave();
     }
     const [creditsOpen, setCreditsOpen] = createSignal<{ serverId: string | null } | null>(null);
+    const [nourideMode, setNourideMode] = createSignal<"chat" | "connect" | null>(null);
     function closeCredits() {
       if (untrack(creditsOpen)) setCreditsOpen(null);
     }
@@ -106,13 +109,16 @@ const context = createSimpleContext({
       if (settings.skillsMarketplaceOpen()) return "marketplace";
       return usage.state.serverId ? usage.state.view : "agents";
     });
-    const page = createMemo<WindowPage>(() => {
+    const page = createMemo<DesktopWindowPage>(() => {
       if (pricingLeave()) return "pricing";
-      return creditsShown() && creditsOpen() ? "credits" : basePage();
+      if (creditsShown() && creditsOpen()) return "credits";
+      const base = basePage();
+      return base === "agents" && nourideMode() ? "nouride" : base;
     });
 
-    createEffect(basePage, (_next, previous) => {
+    createEffect(basePage, (next, previous) => {
       if (previous !== undefined) leavePricing();
+      if (next !== "agents") setNourideMode(null);
     });
 
     createEffect(settings.appSettingsOpenRequest, (request, previous) => {
@@ -154,6 +160,7 @@ const context = createSimpleContext({
 
     createEffect(activeServerId, (serverId, previous) => {
       if (previous === undefined || serverId === previous || !serverId) return;
+      setNourideMode(null);
       if (previous) closeCredits();
       if (untrack(serverSettings.serverSettingsOpen)) untrack(() => serverSettings.openServerSettings(serverId, null));
     });
@@ -180,6 +187,7 @@ const context = createSimpleContext({
     }
 
     function showAgents() {
+      setNourideMode(null);
       leavePricing();
       closeCredits();
       settings.setAppSettingsOpen(false);
@@ -195,6 +203,7 @@ const context = createSimpleContext({
         (OPENBOT_X_BUILD && serverId && !servers().some((server) => server.id === serverId && server.hosted))
       )
         return;
+      setNourideMode(null);
       leavePricing();
       usage.dismissUsage();
       if (untrack(settings.appSettingsOpen)) settings.setAppSettingsOpen(false);
@@ -231,6 +240,11 @@ const context = createSimpleContext({
         onRefresh: credits.refresh,
       }),
       openCredits,
+      nourideMode,
+      openNouride(mode: "chat" | "connect" = "chat") {
+        showAgents();
+        setNourideMode(mode);
+      },
       showAgents,
       toggleAgentList() {
         const listShown = page() === "agents" && layout.narrowPane() === "workspace";
