@@ -1000,14 +1000,15 @@ export function ComposerEditor(props: ComposerEditorProps) {
       : null;
   }
 
-  function acceptSuggestion(suggestion: string) {
-    if (!editor) return;
+  function acceptSuggestion(suggestion: string): boolean {
+    if (!editor || editorText(editor) || shownSuggestion() !== suggestion) return false;
     setAttachmentTooltip(null);
     renderEditorValue(editor, suggestion, tagSources(), attachmentTokenActions);
     editor.focus({ preventScroll: true });
     placeCaretAtEnd(editor);
     emitValue();
     updateMention();
+    return true;
   }
 
   function acceptShownSuggestion() {
@@ -1017,10 +1018,20 @@ export function ComposerEditor(props: ComposerEditorProps) {
 
   function handleSuggestionKeyDown(event: KeyboardEvent): boolean {
     const suggestion = shownSuggestion();
-    if (!suggestion || mention() || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+    if (
+      !suggestion ||
+      !editor ||
+      document.activeElement !== editor ||
+      mention() ||
+      event.shiftKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey
+    )
+      return false;
     if (event.key === "Tab" || event.key === "ArrowRight") {
+      if (!acceptSuggestion(suggestion)) return false;
       event.preventDefault();
-      acceptSuggestion(suggestion);
       return true;
     }
     if (event.key === "Escape" && props.onDismissSuggestion) {

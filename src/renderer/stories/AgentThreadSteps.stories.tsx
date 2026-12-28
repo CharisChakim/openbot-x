@@ -86,3 +86,22 @@ export const StepsBecomeAnswer: Story = {
     stepsOpen: true,
   },
 };
+
+export const CompletedWithoutPrediction: Story = {
+  args: {
+    messages: [
+      { id: "ask", author: "you", kind: "text", time: "10:00", body: "Check the release plan." },
+      {
+        id: "answer",
+        author: "agent",
+        kind: "text",
+        time: "10:01",
+        body: "The plan is checked. Reference https://example.com",
+      },
+    ],
+    steps: [],
+    answerId: "answer",
+    running: false,
+    stepsOpen: false,
+  },
+};

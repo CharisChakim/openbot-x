@@ -61,7 +61,6 @@ import {
   type ComposerSelection,
   type QuoteRequest,
 } from "@openbot/ui/features/conversation/ComposerEditor";
-import { ComposerFollowUps } from "@openbot/ui/features/conversation/ComposerFollowUps";
 import { ComposerNotice } from "@openbot/ui/features/conversation/ComposerNotice";
 import { ComposerReplyPreview } from "@openbot/ui/features/conversation/ComposerReplyPreview";
 import {
@@ -1136,23 +1135,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
       (props.pendingImages?.length ?? 0) > 0 ||
       (props.uploads?.length ?? 0) > 0);
   const draftEmpty = () => props.draft.trim().length === 0 && (props.rowAttachments?.length ?? 0) === 0;
-  const showFollowUps = () =>
-    canSend() &&
-    !props.channel &&
-    props.task?.state === "idle" &&
-    !props.task.activeTurnId &&
-    !failed() &&
-    !props.newerMessages &&
-    !props.waitsForAnswer &&
-    !props.approval &&
-    !props.replyTo &&
-    !props.queue?.editingDeliveryId &&
-    !queueOpen() &&
-    !sending() &&
-    !props.draft &&
-    !props.draftAttachments?.length &&
-    !hasRow() &&
-    voicePhase() === "idle";
   const sendButton = () => (
     <ComposerSendControl
       stop={active() && draftEmpty() && !recording()}
@@ -1537,14 +1519,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
             <h2 class="agent-thread-draft-title">{t("conversation.threads.view.greeting")}</h2>
           </div>
         </Show>
-        <ComposerFollowUps
-          enabled={showFollowUps()}
-          messages={props.messages}
-          onChoose={(text) => {
-            props.onDraftChange(text);
-            setReplyFocus((current) => current + 1);
-          }}
-        />
         <div class="composer-stack">
           <ComposerStackCard when={failed()}>
             {(task) => {

@@ -31,6 +31,7 @@ import { ConversationView } from "../src/features/conversation/ConversationView"
 import { ConversationControllerProvider } from "../src/features/conversation/conversation-controller-context";
 import { composerDraftKey } from "../src/features/conversation/conversation-keys";
 import type { ConversationThreads } from "../src/features/conversation/conversation-types";
+import { createPromptSuggestionTracker } from "../src/features/conversation/prompt-suggestions";
 import { createMockOpenBot } from "../src/preview/mock-openbot";
 import browserTakeoverPreviewUrl from "./assets/browser-takeover-preview.svg";
 import {
@@ -1065,6 +1066,7 @@ function MockedConversation(props: {
   args: Parameters<typeof Conversation>[0];
   messages?: RendererAgentMessage[];
   initialAttachments?: DraftAttachment[];
+  predictionFixture?: { turnId: string; text: string } | undefined;
   voiceModelProgress?: number;
   voiceLive?: { draft: string; animate: boolean };
   voicePhase?: VoicePhase;
@@ -1091,6 +1093,20 @@ function MockedConversation(props: {
   let storyFrameElement: HTMLDivElement | undefined;
   let takeoverGalleryScrollTimer: number | undefined;
   const initialAgentId = props.args.agent?.id;
+  const prediction = props.predictionFixture;
+  if (initialAgentId && prediction) {
+    const track = createPromptSuggestionTracker(controller);
+    const serverId = props.args.server?.id ?? "local";
+    const threadId = props.args.agent?.threadId ?? "story-prediction-thread";
+    const target = { agentId: initialAgentId, threadId, turnId: prediction.turnId };
+    const isMainThread = (agentId: string, id: string) => agentId === initialAgentId && id === threadId;
+    onSettled(() => {
+      const completed = { type: "turn-completed", ...target, status: "completed" };
+      track(completed, serverId, isMainThread);
+      const suggested = { type: "prompt-suggestion", ...target, text: prediction.text };
+      track(suggested, serverId, isMainThread);
+    });
+  }
   if (initialAgentId && props.initialAttachments?.length) {
     onSettled(() => {
       controller.setDrafts({
@@ -1274,6 +1290,47 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const RichConversation: Story = {};
+const predictionMessages: RendererAgentMessage[] = [
+  {
+    id: "prediction-question",
+    author: "you",
+    kind: "text",
+    body: "Review this example",
+    time: "11:00",
+    turnId: "prediction-current",
+  },
+  {
+    id: "prediction-answer",
+    author: "agent",
+    kind: "text",
+    body: "The review is complete. Reference: https://example.com",
+    time: "11:01",
+    turnId: "prediction-current",
+  },
+];
+function predictionStory(storyArgs: Parameters<typeof Conversation>[0], predictedTurn?: string) {
+  document.documentElement.dataset.predictionSends = "0";
+  return (
+    <MockedConversation
+      args={{
+        ...storyArgs,
+        onSendMessage: (...args) => {
+          document.documentElement.dataset.predictionSends = String(
+            Number(document.documentElement.dataset.predictionSends ?? "0") + 1,
+          );
+          return storyArgs.onSendMessage(...args);
+        },
+      }}
+      messages={predictionMessages}
+      predictionFixture={
+        predictedTurn ? { turnId: predictedTurn, text: "Apply the recommended next step." } : undefined
+      }
+    />
+  );
+}
+export const PredictionAbsent: Story = { render: (args) => predictionStory(args) };
+export const PredictionDelivered: Story = { render: (args) => predictionStory(args, "prediction-current") };
+export const PredictionStale: Story = { render: (args) => predictionStory(args, "prediction-previous") };
 
 const contextStoryAgent = requireFixture(CONVERSATION_STORY_ARGS.agent, "Context story agent");
 

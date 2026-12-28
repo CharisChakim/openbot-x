@@ -43,7 +43,6 @@ import { ComposerAddMenu } from "@openbot/ui/features/conversation/ComposerAddMe
 import { ComposerAttachmentRow } from "@openbot/ui/features/conversation/ComposerAttachmentRow";
 import { ComposerEditor } from "@openbot/ui/features/conversation/ComposerEditor";
 import { ComposerErrorBanner } from "@openbot/ui/features/conversation/ComposerErrorBanner";
-import { ComposerFollowUps } from "@openbot/ui/features/conversation/ComposerFollowUps";
 import {
   ComposerNotice,
   ComposerSignInNotice,
@@ -278,36 +277,39 @@ export function ConversationComposer() {
   };
   const canSuggest = () =>
     !channel &&
+    props.loaded &&
     !props.activeTurnId &&
+    !props.subagentTurnId &&
     agentReady() &&
     !replyTarget() &&
     !composerAnswersPrompt() &&
-    !editingDeliveryId() &&
-    voicePhase() === "idle";
-  const promptSuggestion = () => {
-    const key = currentChatConversationKey();
-    return key && canSuggest() ? suggestionForLatestTurn(controller.promptSuggestions[key], props.messages) : null;
-  };
-  const showFollowUps = () =>
-    canSuggest() &&
-    Boolean(currentChatConversationKey()) &&
-    props.loaded &&
-    !props.subagentTurnId &&
     !props.prompt &&
     !props.approval &&
+    !editingDeliveryId() &&
     !submitting() &&
-    !currentDraft().text &&
-    !currentDraft().attachments.length &&
     !composerAttachmentRow() &&
     !attachmentBusy() &&
     !currentChatError() &&
     !queueOpen() &&
     !voiceConversationOpen() &&
-    !promptSuggestion();
+    voicePhase() === "idle";
+  const promptSuggestion = () => {
+    const key = currentChatConversationKey();
+    return key && canSuggest() ? suggestionForLatestTurn(controller.promptSuggestions[key], props.messages) : null;
+  };
   const dismissPromptSuggestion = () => {
     const key = currentChatConversationKey();
     if (key) controller.clearPromptSuggestion(key);
   };
+  createEffect(
+    () => {
+      const key = currentChatConversationKey();
+      return key && currentDraft().text && controller.promptSuggestions[key] ? key : null;
+    },
+    (key) => {
+      if (key) controller.clearPromptSuggestion(key);
+    },
+  );
   createEffect(currentChatConversationKey, (key) => {
     if (!key) return;
     return () => controller.clearPromptSuggestion(key);
@@ -772,14 +774,6 @@ export function ConversationComposer() {
             />
           )}
         </Show>
-        <ComposerFollowUps
-          enabled={showFollowUps()}
-          messages={props.messages}
-          onChoose={(text) => {
-            updateCurrentDraft({ text });
-            setComposerFocusRequest((current) => current + 1);
-          }}
-        />
         <div class="composer-stack">
           <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
             {(items) => (
@@ -1139,6 +1133,7 @@ export function ConversationComposer() {
               onSearchThreads={props.onSearchThreads}
               onOpenTag={openTaggedReference}
               onValueChange={(text) => {
+                if (text) dismissPromptSuggestion();
                 updateCurrentDraft({ text });
                 updateTeamTyping(text);
               }}
