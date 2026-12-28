@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
+import { isStudioProject } from "@openbot/contracts/game-studio";
 import {
   type AgentTaskInput,
   agentVoiceUpdateOf,
@@ -1365,13 +1366,34 @@ export function agentIpcHandlers({
           ),
       }),
       createAgent: scopedHandler(parseCreateAgent, {
-        local: ({ firstRequest, ...input }) =>
-          runCauseEffect(service.createAgent(input, undefined, undefined, host.conversationSender(), !firstRequest)),
+        local: ({ firstRequest, ...input }) => {
+          const sender = host.conversationSender();
+          const operation =
+            input.quietStart && isStudioProject(input) ? createOperationId(["local", sender?.id, input]) : null;
+          return runCauseEffect(
+            service.createAgent(
+              operation ? { ...input, operationId: operation.id } : input,
+              undefined,
+              undefined,
+              sender,
+              !firstRequest,
+            ),
+          ).catch((error: unknown) => {
+            operation?.failed();
+            throw error;
+          });
+        },
         remote: async (parsed, serverId) => {
           if (parsed.firstRequest && !remoteServers.supportsCapability(serverId, AGENT_FIRST_REQUEST_CAPABILITY))
             throw new Error(sourceText("error.team.agentInstallUnsupported"));
           const { avatarColor, providerAccountId, quietStart, ...profile } = parsed;
           const quiet = quietStart && remoteServers.supportsCapability(serverId, AGENT_QUIET_START_CAPABILITY);
+          if (
+            quietStart &&
+            isStudioProject(parsed) &&
+            (!quiet || !remoteServers.supportsCapability(serverId, AGENT_CREATE_OPERATION_CAPABILITY))
+          )
+            throw new Error(sourceText("error.team.agentInstallUnsupported"));
           const input = quiet ? { ...profile, quietStart } : profile;
           const operation = remoteServers.supportsCapability(serverId, AGENT_CREATE_OPERATION_CAPABILITY)
             ? createOperationId([serverId, input])

@@ -14,6 +14,7 @@ import type {
   TeamRealtimeEvent,
   UpdateAgentInput,
 } from "@openbot/contracts/ipc";
+import type { ProjectWorkRequest, ProjectWorkResult } from "@openbot/contracts/project-work";
 import type { AgentProfile } from "@openbot/ui/data";
 import type { UsageLimitAskCardProps } from "@openbot/ui/features/conversation/BackupModels";
 import type { MediaApprovalControls } from "@openbot/ui/features/conversation/MediaApprovalCard";
@@ -56,6 +57,7 @@ export interface StudioSpeedPort {
 }
 
 export interface StudioProjectPort {
+  projectWork?: (input: ProjectWorkRequest) => Promise<ProjectWorkResult>;
   gameWindow?: GameWindowPort;
   engine?: StudioEnginePort | undefined;
   saveApp?: ((id: string) => Promise<SaveGameAppResult>) | undefined;

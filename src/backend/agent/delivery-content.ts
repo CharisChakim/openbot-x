@@ -143,6 +143,7 @@ export interface EndedRoutineRun {
 }
 
 export interface DeliveryPromptSources {
+  mission?: boolean;
   agentNames: ReadonlyMap<string, string>;
   snapshot: ConversationSnapshot;
   referencedMessage?: ConversationMessage | undefined;
@@ -796,7 +797,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     ].join("\n");
   }
   if (relayedVoice) text = liveVoicePrompt(relayedVoice);
-  if (
+  if (sources.mission) text = displayText;
+  else if (
     delivery.sender.kind === "agent" &&
     delivery.sender.agentId === delivery.recipientAgentId &&
     context.senderTaskId

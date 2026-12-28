@@ -437,14 +437,16 @@ export class AgentStore {
   createAgent(
     input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
     profileOperationId?: string,
+    quietProjectKey?: string,
   ) {
-    return this.#creationQueue.withPermit(this.#createAgent(input, profileOperationId));
+    return this.#creationQueue.withPermit(this.#createAgent(input, profileOperationId, quietProjectKey));
   }
 
   #createAgent = Effect.fn("AgentStore.createAgent")(function* (
     this: AgentStore,
     input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
     profileOperationId?: string,
+    quietProjectKey?: string,
   ): Effect.fn.Return<AgentSummary, StoredStateFailure> {
     try {
       this.#requireRoomForAgent();
@@ -470,7 +472,24 @@ export class AgentStore {
       yield* ensureWorkspaceDirectory(record);
       this.#state.agents.unshift(record);
       try {
-        this.#persist("agent.created");
+        if (quietProjectKey) {
+          const created = this.#database.dispatch(
+            quietProjectKey,
+            [
+              {
+                aggregateType: "studio-project-creation",
+                aggregateId: record.id,
+                eventType: "studio-project.created",
+                payload: { agentId: record.id },
+              },
+            ],
+            () => {
+              this.#persist("agent.created");
+              return { agentId: record.id, createdAt: Date.now() };
+            },
+          );
+          if (created.agentId !== record.id) throw new Error(sourceText("error.agent.missionBusy"));
+        } else this.#persist("agent.created");
       } catch (error) {
         this.#state.agents = this.#state.agents.filter((candidate) => candidate.id !== record.id);
         yield* storedIO(() => rm(record.workspacePath, { recursive: true, force: true }));

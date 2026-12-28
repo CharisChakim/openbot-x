@@ -132,6 +132,7 @@ export function mockWebRuntimeFor(mock: MockOpenBotControls, events: WebRuntimeE
     }),
     sharedFile: async () => ({ name: "preview.txt", mimeType: "text/plain", base64: btoa("OpenBot file preview") }),
     workspaceFile: async () => ({ name: "preview.txt", mimeType: "text/plain", base64: btoa("OpenBot file preview") }),
+    projectWork: (input) => mock.api.gameStudio.projectWork(input),
     studioHistory: (input) => mock.api.gameStudio.history(input),
     studioShare: (input) => mock.api.gameStudio.share(input),
     workspaceDirectory: (agentId, path) => agent.listWorkspaceDirectory({ agentId, path }),

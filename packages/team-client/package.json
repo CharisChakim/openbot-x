@@ -68,6 +68,7 @@
     "./push-notification-seal": "./src/push-notification-seal.ts",
     "./usage-series": "./src/usage-series.ts",
     "./profile-stats": "./src/profile-stats.ts",
+    "./project-missions": "./src/project-missions.ts",
     "./plan-limits": "./src/plan-limits.ts",
     "./agent-tasks": "./src/agent-tasks.ts",
     "./stored-files": "./src/stored-files.ts",

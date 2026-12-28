@@ -380,12 +380,18 @@
 }
 
 .setup-scene .flight-airship .flight-face {
-  --app-logo-background: transparent;
-  --app-logo-eye: var(--flight-pine);
   position: absolute;
   width: 65%;
   top: 5.2%;
   left: 20%;
+}
+
+.setup-scene .flight-face .app-logo-background {
+  fill: transparent;
+}
+
+.setup-scene .flight-face .app-logo-eye {
+  stroke: var(--flight-pine);
 }
 
 @media (prefers-reduced-motion: no-preference) {

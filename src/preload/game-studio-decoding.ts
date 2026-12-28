@@ -9,6 +9,13 @@ import {
   type StudioShareResult,
 } from "@openbot/contracts/game-studio";
 
+import { isProjectWorkResult, type ProjectWorkResult } from "@openbot/contracts/project-work";
+
+export function decodeProjectWorkFromMain(value: unknown): ProjectWorkResult {
+  if (!isProjectWorkResult(value)) throw new Error("Invalid project response.");
+  return value;
+}
+
 export function decodeStudioHistory(value: unknown): StudioHistoryResult {
   if (!isStudioHistoryResult(value)) throw new Error("Invalid App Studio history response.");
   return value;

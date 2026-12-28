@@ -63,6 +63,7 @@ import {
   codexMcpServerKey,
   codexMcpServers,
   codexThreadMcpServers,
+  codexTurnedOffServers,
   type McpEndpointSource,
   type McpReconnectSource,
   type McpServerDrop,
@@ -309,6 +310,7 @@ const CODEX_DIRECT_ONLY_NAMESPACES = [...visibleDynamicTools("codex").map((names
 const CAPTURE_READ_TIMEOUT_MS = 10_000;
 
 export interface ThreadLifecycleHooks {
+  missionActive?(agentId: string): boolean;
   isRoutineThread(threadId: string): boolean;
   threadAgent(agent: AgentSummary, threadId: string): AgentSummary;
   isArchivedThread(threadId: string): boolean;
@@ -1326,7 +1328,16 @@ export class ThreadLifecycle {
       serviceName: "openbot",
       dynamicTools: visibleDynamicTools(client.provider),
     };
-    return { agent, mcpServers, toolRuntimes, own, environment, proxy, instructionsFile, params };
+    return {
+      agent,
+      mcpServers,
+      toolRuntimes,
+      own,
+      environment,
+      proxy,
+      instructionsFile,
+      params: this.#threadPolicy(params, agent),
+    };
   });
 
   readonly #startProviderThread = Effect.fn("ThreadLifecycle.prepareProviderThread")(function* (
@@ -1542,6 +1553,18 @@ export class ThreadLifecycle {
     return join(this.toolManifestDirectory(), createHash("sha256").update(sessionId).digest("hex"));
   }
 
+  #threadPolicy(params: DynamicRecord, agent: AgentSummary): DynamicRecord {
+    if (!this.#hooks.missionActive?.(agent.id)) return params;
+    return {
+      ...params,
+      cwd: agent.workspacePath,
+      runtimeWorkspaceRoots: [agent.workspacePath],
+      approvalPolicy: "never",
+      sandbox: "workspace-write",
+      ...(params.dynamicTools ? { dynamicTools: [] } : {}),
+    };
+  }
+
   private readonly codexConfigEffect = Effect.fn("ThreadLifecycle.codexConfig")(function* (
     this: ThreadLifecycle,
     agent: AgentSummary,
@@ -1556,6 +1579,8 @@ export class ThreadLifecycle {
       config?: {
         mcp_servers?: Record<string, CodexMcpServer | CodexDisabledMcpServer>;
         tools: typeof CODEX_TOOLS_CONFIG;
+        "features.multi_agent"?: false;
+        "features.apps"?: false;
         model_reasoning_effort: AgentSummary["reasoningEffort"];
         project_doc_max_bytes: number;
         mcp_optional_startup_grace_ms: number;
@@ -1570,6 +1595,34 @@ export class ThreadLifecycle {
     ThreadOperationFailed
   > {
     if (client.provider !== "codex") return {};
+    if (this.#hooks.missionActive?.(agent.id)) {
+      if (!own.read || configs.length)
+        return yield* new ThreadOperationFailed({ cause: new Error(sourceText("error.agent.missionBusy")) });
+      const workspaceConfig = yield* client
+        .request("config/read", { includeLayers: false, cwd: agent.workspacePath }, decodeRecordResponse)
+        .pipe(toThreadOperationFailed);
+      const config = getRecord(workspaceConfig, "config");
+      if (!config) return yield* new ThreadOperationFailed({ cause: new Error(sourceText("error.agent.missionBusy")) });
+      const plugins = getRecord(config, "plugins");
+      return {
+        config: {
+          mcp_servers: { ...own.disabled, ...codexTurnedOffServers(getRecord(config, "mcp_servers")) },
+          tools: CODEX_TOOLS_CONFIG,
+          model_reasoning_effort: agent.reasoningEffort,
+          ...codexThreadFeatures(client.cliVersion, own.read),
+          ...codexPromptSettings(own.read),
+          ...CODEX_UNFIT_PLUGINS_OFF,
+          ...CODEX_HOSTED_WEB_SEARCH_OFF,
+          ...Object.fromEntries(Object.keys(plugins ?? {}).map((name) => [`plugins.${name}.enabled`, false])),
+          project_doc_max_bytes: 0,
+          mcp_optional_startup_grace_ms: CODEX_MCP_STARTUP_GRACE_MS,
+          "features.code_mode.direct_only_tool_namespaces": [],
+          "features.multi_agent": false,
+          "features.apps": false,
+          sandbox_workspace_write: { writable_roots: [agent.workspacePath], network_access: false },
+        },
+      };
+    }
     const usable = yield* usableMcpServers(configs, toolRuntimes, this.#mcpEndpoint, agent.id).pipe(
       toThreadOperationFailed,
     );
@@ -1676,6 +1729,7 @@ export class ThreadLifecycle {
     return createHash("sha256")
       .update(
         JSON.stringify([
+          ...(this.#hooks.missionActive?.(agent.id) ? ["mission-workspace-only"] : []),
           visibleDynamicTools(agent.provider),
           mcpFingerprintValues(configs),
           Object.keys(disabled).sort(),
@@ -1773,7 +1827,7 @@ export class ThreadLifecycle {
   }
 
   #agentMcpServers(agent: AgentSummary, publicThreadId: string): readonly McpServerConfig[] {
-    if (this.#mcpTaskThread(publicThreadId)) return [];
+    if (this.#hooks.missionActive?.(agent.id) || this.#mcpTaskThread(publicThreadId)) return [];
     return agentMcpServers(this.#mcpServers(agent.id), agentComputerUseEnabled(agent));
   }
 
@@ -2171,7 +2225,7 @@ export class ThreadLifecycle {
         workspace.runtimeWorkspaceRoots,
       )),
     };
-    return { mcpServers: configs, params };
+    return { mcpServers: configs, params: this.#threadPolicy(params, agent) };
   }).bind(this);
 
   readonly resumeThread = Effect.fn("ThreadLifecycle.resumeThread")(function* (

@@ -149,8 +149,8 @@ would also take the author's unstaged edits. When Biome changes a file that is o
 the hook stops the commit and names the file.
 
 One project typecheck, such as `typecheck:node`, takes 6 to 7 seconds and 1.9 GB of memory without a
-cache, and about 0.5 seconds after a run with no change (M4 Pro, 2026-12-24). The hook runs two
-projects at the same time, and `check:ui` beside them. The load that the check rules prevent comes from the aggregate command,
+cache, and about 0.5 seconds after a run with no change (M4 Pro, 2026-12-24). The hook runs one project at a time on Windows and two on other platforms.
+It also runs `check:ui`. The load that the check rules prevent comes from the aggregate command,
 which starts all projects at the same time. The hook used it until it selected projects: about
 33 CPU-seconds and 8 GB of memory for each commit of code.
 

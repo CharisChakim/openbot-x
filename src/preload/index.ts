@@ -432,6 +432,7 @@ import {
 import {
   decodeGameEngineStatus,
   decodeGameFullScreen,
+  decodeProjectWorkFromMain,
   decodeSaveGameApp,
   decodeStudioHistory,
   decodeStudioShare,
@@ -1097,6 +1098,7 @@ const openbotApi: OpenBotDesktopApi = {
     moved: decodeAgentDockOffset,
   }),
   gameStudio: bridgeGroup(IPC_ENDPOINTS.gameStudio, {
+    projectWork: decodeProjectWorkFromMain,
     history: decodeStudioHistory,
     share: decodeStudioShare,
     engine: decodeGameEngineStatus,

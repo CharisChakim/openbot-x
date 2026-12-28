@@ -77,6 +77,7 @@ import {
   AGENT_MEET_RECOVERY_CAPABILITY,
   AGENT_WELCOME_CAPABILITY,
   MCP_MEMBER_ACCESS_CAPABILITY,
+  PROJECT_WORK_CAPABILITY,
   readTeamHostCompatibility,
   TEAM_AGENT_CREATE_MODEL_CAPABILITY,
   TEAM_WEB_CLIENT_PROTOCOL,
@@ -196,6 +197,7 @@ import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { createHostedServerWake, WAKE_RECONNECT_DELAY_MS } from "@openbot/team-client/hosted-server-wake";
 import { meetActionSupported, meetCommand } from "@openbot/team-client/meet-transcript";
+import { requestProjectMissions } from "@openbot/team-client/project-missions";
 import type {
   RemoteDownloadWatch,
   RemoteFileUpload,
@@ -3139,6 +3141,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         return host.hostId;
       },
       ...hostRequests.actions,
+      projectMissions: (serverId, input) =>
+        requestProjectMissions((path, decode, body) => request("POST", path, decode, body, serverId), input),
       loadAgentAnalytics: async (input, serverId) => {
         if (!agentsRef.current.some((agent) => agent.id === input.agentId && agent.serverId === serverId))
           throw new Error(currentText().t("mobile.workspace.error.agentNotOnHost"));
@@ -3696,6 +3700,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             ? "member"
             : null;
         },
+        canReadProjectMissions: (serverId) => serves(serverId, PROJECT_WORK_CAPABILITY),
         canReadServerRelease: (serverId) => hasCapability(capabilities, serverId, HOST_RELEASE_CAPABILITY),
         canSetServerEarlyAccess: (serverId) => administers(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY),
         canViewHostedSites: (serverId) => serves(serverId, HOSTED_SITES_CAPABILITY),

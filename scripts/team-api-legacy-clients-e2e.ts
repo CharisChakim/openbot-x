@@ -55,9 +55,16 @@ import { CONTEXT_ESTIMATE_CAPABILITY } from "@openbot/contracts/team-protocol/co
 import {
   AGENT_ERROR_LINK_CAPABILITY,
   BROWSER_VAULT_SKIP_CAPABILITY,
+  encodeTeamCapabilitiesV10,
+  encodeTeamHostCapabilitiesV10,
+  PROJECT_WORK_CAPABILITY,
+  SERVER_SAFE_MODE_CAPABILITY,
+  TEAM_COMPUTER_ONLY_CAPABILITIES,
+  TEAM_CURRENT_CAPABILITIES,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
   TEAM_USAGE_TERTIARY_CAPABILITY,
+  TEAM_WATCH_CAPABILITIES,
   TEAM_WEB_CLIENT_PROTOCOL,
   TEAM_WEBRTC_CLIENT_PROTOCOL,
   teamWebRtcClientProtocol,
@@ -539,6 +546,24 @@ try {
       assert.ok(list.length <= limit, `${label} has ${list.length} capabilities. Its peer reads at most ${limit}.`);
       sizes[label] = { size: list.length, limit };
     };
+    const desktop = teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10);
+    const maximum = encodeTeamHostCapabilitiesV10(
+      TEAM_CURRENT_CAPABILITIES.filter((name) => name !== SERVER_SAFE_MODE_CAPABILITY),
+    );
+    assert.ok(maximum.capabilities.includes(PROJECT_WORK_CAPABILITY));
+    assert.ok(!maximum.capabilities.includes("sync-only-reload-v1"));
+    assert.ok(!TEAM_WATCH_CAPABILITIES.has(PROJECT_WORK_CAPABILITY));
+    for (const [label, lists] of Object.entries({
+      desktop: encodeTeamCapabilitiesV10(desktop),
+      web: encodeTeamCapabilitiesV10([...desktop, "sync-only-reload-v1"]),
+      phone: encodeTeamCapabilitiesV10(desktop.filter((name) => !TEAM_COMPUTER_ONLY_CAPABILITIES.has(name))),
+      watch: encodeTeamCapabilitiesV10([...TEAM_WATCH_CAPABILITIES]),
+      safeMode: encodeTeamCapabilitiesV10([SERVER_SAFE_MODE_CAPABILITY]),
+      host: maximum,
+    })) {
+      fits(label, lists.capabilities, teamProtocolCapabilityLimit(TEAM_PROTOCOL_V10));
+      fits(`${label} absent`, lists.absent, teamProtocolCapabilityLimit(TEAM_PROTOCOL_V9));
+    }
     fits("bootstrap", TEAM_BOOTSTRAP_CAPABILITIES, teamProtocolCapabilityLimit(null));
     for (let protocol = TEAM_PROTOCOL_V1; protocol <= TEAM_PROTOCOL_V9; protocol += 1) {
       fits(`protocol ${protocol}`, teamCapabilitiesForProtocol(protocol), teamProtocolCapabilityLimit(protocol));

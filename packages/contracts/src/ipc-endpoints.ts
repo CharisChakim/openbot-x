@@ -903,6 +903,7 @@ import type { NourideRequest, NourideResult } from "./nouride";
 import type { McpManagementInput, McpManagementState } from "./openbot-mcp";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "./owner-transfer";
 import type { PluginCatalog } from "./plugin-catalog";
+import type { ProjectWorkRequest, ProjectWorkResult } from "./project-work";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { OfficialReleaseNotes } from "./release-version";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
@@ -1156,6 +1157,7 @@ export const IPC_ENDPOINTS = {
     geminiLiveEvent: event<GeminiLiveEvent>()("voice:gemini-live-event"),
   },
   gameStudio: {
+    projectWork: scopedRequest<ProjectWorkRequest, ProjectWorkResult>()("game-studio:project-work"),
     history: scopedRequest<StudioHistoryInput, StudioHistoryResult>()("game-studio:history"),
     share: scopedRequest<StudioShareInput, StudioShareResult>()("game-studio:share"),
     engine: request<undefined, GameEngineStatus>()("game-studio:engine"),

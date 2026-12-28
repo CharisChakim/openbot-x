@@ -18,6 +18,7 @@ export function webStudioProjectPort(
       const result = await runtime.studioHistory(input);
       return result.kind === "web" ? { kind: "web", html: browserGamePage(result.html) } : result;
     },
+    projectWork: (input) => runtime.projectWork(input),
     share: (input) => runtime.studioShare(input),
     read: async (id, before) => withoutPreviewUrls(await runtime.conversation(id, before, true)),
     markRead: (id, through) => workspace.markAgentRead(id, through),

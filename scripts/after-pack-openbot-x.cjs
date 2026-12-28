@@ -1,6 +1,6 @@
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
-const { copyFile, lstat, mkdir, readFile, unlink, writeFile } = require("node:fs/promises");
+const { copyFile, lstat, mkdir, readdir, readFile, unlink, writeFile } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 
 async function writeBuildSource(directory) {
@@ -36,6 +36,15 @@ async function writeBuildSource(directory) {
 
 module.exports = async function keepOneChromiumNotice({ appOutDir, electronPlatformName }) {
   if (electronPlatformName !== "win32") return;
+  const assets = join(__dirname, "../out/renderer/assets");
+  let xEyes = false;
+  for (const name of await readdir(assets)) {
+    if (name.endsWith(".js") && (await readFile(join(assets, name))).includes("data-openbot-x-eye-ink")) {
+      xEyes = true;
+      break;
+    }
+  }
+  if (!xEyes) throw new Error("Rebuild the OpenBot X renderer with OPENBOT_X_BUILD=1 before packaging.");
   const brandDirectory = join(appOutDir, "resources", "icons", "openbot-x");
   await mkdir(brandDirectory, { recursive: true });
   await copyFile(join(__dirname, "../build/openbot-x/icon.png"), join(brandDirectory, "icon.png"));

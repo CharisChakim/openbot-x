@@ -60,6 +60,7 @@ export const messages = defineMessages("error.agent", {
   "error.agent.instructionsChanged":
     "The agent changed the instructions file. Your last change was not saved. Make it again.",
   "error.agent.initialMessageRequired": "Initial message is required.",
+  "error.agent.missionBusy": "A Mission is using this project. Stop the Mission before making other changes.",
   "error.agent.initialMessageTooLong": "Initial message is too long.",
   "error.agent.setupCleanupFailed": "Agent setup failed and the incomplete agent could not be removed.",
   "error.agent.modelUnavailable": "The selected agent model is unavailable.",

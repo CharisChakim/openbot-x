@@ -13,6 +13,10 @@ import type {
   CustomProviderSummary,
   ServerSummary,
 } from "@openbot/contracts/ipc";
+import type { ProjectWorkSnapshot } from "@openbot/contracts/project-work";
+import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
+import { AGENT_QUIET_START_CAPABILITY } from "@openbot/contracts/team-protocol/agent-quiet-start-v1";
+import { PROJECT_WORK_CAPABILITY, supportsTeamCapability } from "@openbot/contracts/team-protocol/current";
 import { STUDIO_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/studio-history-v1";
 import { STUDIO_SHARE_CAPABILITY } from "@openbot/contracts/team-protocol/studio-share-v1";
 import { toast } from "@openbot/ui";
@@ -20,6 +24,7 @@ import { findModelOption } from "@openbot/ui/components/provider-accounts";
 import type { CreationPreference, DevelopmentCreation } from "@openbot/ui/features/agents/agent-creation-model";
 import { createFirstAgentDraft } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { GameStudio, StudioFrame } from "@openbot/ui/features/game-studio/GameStudio";
+import { ProjectWork } from "@openbot/ui/features/game-studio/ProjectWork";
 import { STARTERS } from "@openbot/ui/features/game-studio/starters";
 import type { SidebarAgentState } from "@openbot/ui/features/sidebar/sidebar-types";
 import { useText } from "@openbot/ui/text";
@@ -116,6 +121,52 @@ export function GameStudioScreen(props: StudioScreenProps) {
     return id && projectIds().has(id) ? id : null;
   });
   const projects = createMemo(() => newestFirst(props.projects));
+  const supportsPlan = () =>
+    props.ready &&
+    !!props.server &&
+    props.server.id === draft.serverId &&
+    !!props.port.projectWork &&
+    (props.server.kind === "local" ||
+      supportsTeamCapability(props.server.compatibility?.capabilities ?? [], PROJECT_WORK_CAPABILITY));
+  const [plan, setPlan] = createSignal<ProjectWorkSnapshot>();
+  const [planId, setPlanId] = createSignal<string | null>(null);
+  const currentPlan = () => (supportsPlan() && plan()?.agentId === selected() ? plan() : undefined);
+  const planOpen = () => !!currentPlan() && planId() === selected() && !historyOpen();
+  const createPlan = () =>
+    supportsPlan() &&
+    !!props.server &&
+    (props.server.kind === "local" ||
+      (supportsTeamCapability(props.server.compatibility?.capabilities ?? [], AGENT_QUIET_START_CAPABILITY) &&
+        supportsTeamCapability(props.server.compatibility?.capabilities ?? [], AGENT_CREATE_OPERATION_CAPABILITY)));
+  createEffect(
+    () => (supportsPlan() ? selected() : null),
+    (id) => {
+      setPlan(undefined);
+      let active = true;
+      if (id)
+        void props.port
+          .projectWork?.({ kind: "read", agentId: id })
+          .then((result) => {
+            if (!active || result.kind !== "ok" || result.project.agentId !== id) return;
+            setPlan(result.project);
+            if (result.project.sequence > 0 && !result.project.archived) setPlanId(id);
+          })
+          .catch(() => {
+            if (active) actionToast.error(t("app.work.error"));
+          });
+      return () => {
+        active = false;
+      };
+    },
+  );
+  function showHistory() {
+    setPlanId(null);
+    setHistoryId(selected());
+  }
+  function togglePlan() {
+    setPlanId(planOpen() ? null : selected());
+    setHistoryId(null);
+  }
   const recent = createMemo<readonly string[]>((before = []) => {
     const id = selected();
     const kept = before.filter((project) => project !== id && projectIds().has(project));
@@ -168,25 +219,52 @@ export function GameStudioScreen(props: StudioScreenProps) {
     if (id === null) {
       return (
         <Show when={showStarter()}>
-          <NewStudioProject {...props} />
+          <NewStudioProject {...props} canPlan={createPlan()} onPlanned={setPlanId} />
         </Show>
       );
     }
     const active = () => selected() === id;
     return (
-      <AppStudioProject
-        {...props}
-        id={id}
-        active={active()}
-        downloading={engine().downloading}
-        building={engine().building.includes(id)}
-        problem={engine().problems[id]}
-        previewOpen={draft.previewOpen(id)}
-        historyOpen={active() && historyOpen()}
-        onCloseHistory={() => setHistoryId(null)}
-        hasGame={gamesFound()[id]}
-        onGameFound={(found) => setGamesFound((games) => ({ ...games, [id]: found }))}
-      />
+      <>
+        <AppStudioProject
+          {...props}
+          id={id}
+          active={active() && !planOpen()}
+          downloading={engine().downloading}
+          building={engine().building.includes(id)}
+          problem={engine().problems[id]}
+          previewOpen={draft.previewOpen(id)}
+          historyOpen={active() && historyOpen()}
+          onCloseHistory={() => setHistoryId(null)}
+          hasGame={gamesFound()[id]}
+          onGameFound={(found) => setGamesFound((games) => ({ ...games, [id]: found }))}
+        />
+        <Show when={active() && planOpen() && currentPlan()}>
+          {(initial) => (
+            <ProjectWork
+              initial={initial()}
+              title={props.projects.find((row) => row.id === id)?.name ?? ""}
+              model={props.projects.find((row) => row.id === id)?.model ?? ""}
+              codex={props.projects.find((row) => row.id === id)?.provider === "codex"}
+              execute={async (input) => {
+                if (!active() || !supportsPlan() || !props.port.projectWork || input.agentId !== id)
+                  return { kind: "error", code: "access" };
+                const result = await props.port.projectWork(input);
+                if (active() && result.kind === "error" && result.code === "access") setPlan(undefined);
+                return result;
+              }}
+              onChange={(value) => {
+                if (active() && supportsPlan()) setPlan(value);
+              }}
+              onClose={() => {
+                setPlanId(null);
+                if (!draft.previewOpen(id)) draft.togglePreview();
+              }}
+              onHistory={supportsHistory() ? showHistory : undefined}
+            />
+          )}
+        </Show>
+      </>
     );
   };
   return (
@@ -202,7 +280,14 @@ export function GameStudioScreen(props: StudioScreenProps) {
       previewOpen={draft.previewOpen()}
       onTogglePreview={draft.togglePreview}
       historyOpen={historyOpen()}
-      onHistory={supportsHistory() ? () => setHistoryId(selected()) : undefined}
+      onHistory={supportsHistory() ? showHistory : undefined}
+      onPlan={
+        currentPlan() && (currentPlan()?.sequence || currentPlan()?.operations.includes("save"))
+          ? togglePlan
+          : undefined
+      }
+      planOpen={planOpen()}
+      hasPlan={!!currentPlan()?.sequence}
       onShare={supportsShare() ? share : undefined}
       hasGame={gamesFound()[selected() ?? ""] === true}
       onSaveApp={props.ready && props.port.saveApp ? (id) => void saveApp(id) : undefined}
@@ -213,7 +298,7 @@ export function GameStudioScreen(props: StudioScreenProps) {
   );
 }
 
-function NewStudioProject(props: StudioScreenProps) {
+function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlanned: (id: string) => void }) {
   const { t, errorMessage, locale } = useText();
   const mounted = createScopeGuard();
   const draft = untrack(() => props.draft);
@@ -326,13 +411,14 @@ function NewStudioProject(props: StudioScreenProps) {
       avatarSeed,
       avatarHue,
       description: GAME_STUDIO_PROMPT,
-      firstRequest: true,
+      ...(request.quietStart ? {} : { firstRequest: true }),
     });
     let createdId: string | undefined;
     try {
       const agent = await trackedStudioAction("create", props.server?.kind, () => props.create(input));
       createdId = agent.id;
       if (mounted() && props.ready && props.draft.serverId === draft.serverId) {
+        if (request.quietStart) props.onPlanned(agent.id);
         props.onCreated(agent);
       }
     } catch (error) {
@@ -370,6 +456,20 @@ function NewStudioProject(props: StudioScreenProps) {
       modelPicker={picker()}
       voice={microphone}
       onDraftChange={draft.change}
+      onPlan={
+        props.canPlan
+          ? (title) => {
+              if (!props.canPlan || draft.state.sending || !mounted() || props.draft.serverId !== draft.serverId)
+                return;
+              const model = readyModel();
+              void create(title, {
+                initialMessage: title,
+                quietStart: true,
+                ...(model ? { provider: model.provider, model: model.model } : {}),
+              });
+            }
+          : undefined
+      }
       onOpenStarter={(app) => void openStarter(app)}
       onSend={() => void send(draft.state.typed)}
     />

@@ -22,6 +22,8 @@ import {
   type CreateAgentInput,
   LEGACY_AGENT_REASONING_EFFORTS,
 } from "@openbot/contracts/ipc";
+import { decodeMissionSummaries } from "@openbot/contracts/project-missions";
+import { decodeProjectWorkResult, emptyProjectPrd } from "@openbot/contracts/project-work";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
   createTeamProtocolV2Request,
@@ -45,6 +47,9 @@ import {
   AGENT_SETUP_GUIDE_CAPABILITY,
   CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY,
   expandTeamCapabilitiesV10,
+  PROJECT_MISSIONS_ROUTE,
+  PROJECT_WORK_CAPABILITY,
+  PROJECT_WORK_ROUTE,
   TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES,
   TEAM_WEB_CLIENT_PROTOCOL,
   teamCapabilitiesForProtocol,
@@ -96,6 +101,7 @@ import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { ProjectWorkStore } from "../src/backend/project-work";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import type { TeamWebRtcChannel } from "../src/main/team-webrtc-bridge";
 import { readWebHostCompatibility } from "../src/renderer/src/features/web-client/web-host-compatibility";
@@ -518,7 +524,18 @@ try {
       assert.ok(!expanded.includes(VOICE_AGENT_PREPARE_CAPABILITY), "The host has no voice service.");
       assert.equal(expanded.includes(MAC_APPS_LIMIT), process.platform !== "darwin");
       const after9 = support.capabilities.filter((capability) => !baseline.has(capability));
+      assert.ok(support.capabilities.includes(PROJECT_WORK_CAPABILITY));
       assert.deepEqual(sorted(expanded), sorted([...protocol9List, ...after9]));
+      const oldSupport = {
+        appVersion: support.appVersion,
+        protocol: support.protocol,
+        capabilities: support.capabilities.filter((name) => name !== PROJECT_WORK_CAPABILITY),
+        absent: support.absent,
+      };
+      assert.ok(!expandTeamCapabilitiesV10(decodeTeamProtocolSupportV10(oldSupport)).includes(PROJECT_WORK_CAPABILITY));
+      assert.throws(() =>
+        decodeTeamProtocolSupportV10({ ...oldSupport, capabilities: Array(257).fill(PROJECT_WORK_CAPABILITY) }),
+      );
       return { expanded, absent: support.absent, capabilities: support.capabilities };
     },
     ({ absent, capabilities, expanded }) => ({ capabilities, absent, expanded: expanded.length }),
@@ -1013,6 +1030,110 @@ try {
           null,
         ),
       );
+    const projectPost = (body: unknown, route = String(PROJECT_WORK_ROUTE), client = full) =>
+      http(
+        port,
+        { protocol: TEAM_PROTOCOL_V10, method: "POST", path: route, body, token },
+        teamCapabilityHeaders(TEAM_PROTOCOL_V10, client),
+      );
+    const read = { kind: "read", agentId };
+    const save = {
+      kind: "save",
+      agentId,
+      requestId: randomUUID(),
+      expectedSequence: 0,
+      brief: "Export visible orders",
+      prd: emptyProjectPrd(),
+    };
+    await level("chat");
+    const saved = await projectPost(save);
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const created = decodeProjectWorkResult(saved.body);
+    assert.ok(created.kind === "ok" && created.project.sequence === 1);
+    assert.deepEqual((await projectPost(save)).body, saved.body);
+    assert.deepEqual((await projectPost({ ...save, requestId: randomUUID() })).body, {
+      kind: "error",
+      code: "conflict",
+    });
+    assert.equal((await projectPost({ ...read, extra: true })).status, 400);
+    const opened = await web.call(PROJECT_WORK_ROUTE, teamCapabilityLists(TEAM_PROTOCOL_V10, full), read);
+    assert.ok("result" in opened);
+    const restoredProject = decodeProjectWorkResult(record(opened.result, "project").body);
+    assert.ok(restoredProject.kind === "ok" && restoredProject.project.brief === save.brief);
+    const phone = full.filter((name) => name !== STUDIO_HISTORY_CAPABILITY);
+    assert.equal((await projectPost(read, PROJECT_WORK_ROUTE, phone)).status, 404);
+    const summaries = await projectPost({ kind: "list" }, PROJECT_MISSIONS_ROUTE, phone);
+    assert.equal(summaries.status, 200);
+    assert.deepEqual(decodeMissionSummaries(summaries.body), { missions: [] });
+    const fixture = new ProjectWorkStore({
+      database,
+      workspace: () => game.workspacePath,
+      generate: () => Effect.die("Unexpected generation"),
+    });
+    const seedActor = { id: "local", canEdit: () => true, canView: () => true };
+    const base = () => ({ agentId, expectedSequence: fixture.read(agentId).sequence, requestId: randomUUID() });
+    const requirement = { id: "rows", title: "Orders", criteria: "Selected rows appear in the CSV" };
+    const prd = { ...emptyProjectPrd(), overview: "Export orders", requirements: [requirement] };
+    const task = {
+      ...requirement,
+      id: "export",
+      phase: "Pilot",
+      feature: "CSV",
+      subfeature: "Export",
+      instructions: "Export selected rows",
+      priority: "P1" as const,
+      dependencies: [],
+      requirementIds: ["rows"],
+      manual: true,
+    };
+    for (const action of [
+      { kind: "save", brief: save.brief, prd },
+      { kind: "approve" },
+      { kind: "sync", items: [task] },
+      { kind: "start", taskIds: [task.id] },
+    ] as const) {
+      const input =
+        action.kind === "sync"
+          ? { kind: action.kind, items: [task] }
+          : action.kind === "start"
+            ? { kind: action.kind, taskIds: [task.id] }
+            : action;
+      const result = await Effect.runPromise(fixture.handle({ ...base(), ...input }, seedActor));
+      assert.equal(result.kind, "ok");
+    }
+    const phoneRequest = async (input: unknown) => projectPost(input, PROJECT_MISSIONS_ROUTE, phone);
+    const phoneRows = async () => decodeMissionSummaries((await phoneRequest({ kind: "list" })).body).missions;
+    const [mission] = await phoneRows();
+    assert.ok(mission);
+    assert.ok(mission.controls.includes("pause"));
+    assert.ok(!Object.hasOwn(mission, "brief"));
+    const control = {
+      missionId: mission.missionId,
+      expectedSequence: mission.sequence,
+      requestId: randomUUID(),
+      kind: "pause",
+    };
+    await level("view");
+    assert.deepEqual((await phoneRows())[0]?.controls, []);
+    assert.equal((await phoneRequest(control)).status, 404);
+    await level("none");
+    assert.deepEqual(await phoneRows(), []);
+    await level("chat");
+    const paused = decodeMissionSummaries((await phoneRequest(control)).body).missions[0];
+    assert.ok(paused && paused.state === "paused");
+    assert.equal(
+      (await phoneRequest({ ...control, kind: "stop", expectedSequence: paused.sequence, requestId: randomUUID() }))
+        .status,
+      200,
+    );
+    assert.equal((await phoneRequest({ ...control, kind: "review" })).status, 400);
+    await level("view");
+    assert.equal((await projectPost(save)).status, 404);
+    const view = decodeProjectWorkResult((await projectPost(read)).body);
+    assert.ok(view.kind === "ok" && !view.project.operations.includes("start"));
+    await level("none");
+    assert.equal((await projectPost(read)).status, 404);
+    await level("chat");
     const query = { kind: "list", agentId } as const;
     assert.equal(
       (

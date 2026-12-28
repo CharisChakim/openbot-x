@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { mergeRelease, reviewPaths } from "./openbot-x-update.mjs";
+import { mergeRelease, reviewPaths, schemaReview } from "./openbot-x-update.mjs";
 
 const output = resolve(import.meta.dirname, "../.openbot-build/openbot-x-merge");
 mkdirSync(output, { recursive: true });
@@ -31,8 +31,18 @@ const index = "src/main/index.ts";
 const indexText = (title, release) => [title, "1", "2", "3", "4", "5", "6", "7", "8", release].join("\n");
 commit(index, indexText("OpenBot", "previous"));
 commit(file, "OpenBot");
+const studio = "src/backend/migrations/0092-project-work.ts";
+const registry = "src/backend/migrations/registry.ts";
+const history = "src/backend/openbot-database-schema-history.json";
+const schema = "src/backend/openbot-database-schema.ts";
+commit(registry, "91");
+commit(history, "91");
+commit(schema, "Original schema");
 git(original, "switch", "--quiet", "-c", "custom");
 commit(index, indexText("OpenBot X", "previous"));
+commit(studio, "Studio migration 92");
+commit(registry, "91,92");
+commit(history, "91,92");
 const source = commit(file, "OpenBot X");
 git(original, "switch", "--quiet", "official");
 commit(index, indexText("OpenBot", "next"));
@@ -40,6 +50,8 @@ const clean = commit("release.txt", "New release");
 const conflict = commit(file, "Official title");
 git(original, "switch", "--quiet", "-c", "schema", clean);
 const migration = commit("src/backend/migrations/0092-change.ts", "Unexpected schema");
+git(original, "switch", "--quiet", "-c", "drift", clean);
+const drift = commit(schema, "Changed upstream schema");
 git(original, "switch", "--quiet", "-c", "updater", clean);
 const updater = commit("scripts/openbot-x-update.mjs", "Unexpected replacement");
 git(original, "switch", "--quiet", "custom");
@@ -54,6 +66,17 @@ assert.equal(git(merged, "rev-parse", "MERGE_HEAD"), clean);
 git(merged, "commit", "--quiet", "-m", "Merge the release");
 assert.equal(git(merged, "status", "--porcelain"), "");
 assert.equal(git(merged, "show", "-s", "--format=%P", "HEAD"), `${source} ${clean}`);
+
+assert.deepEqual(schemaReview(merged, source, clean, "HEAD"), []);
+assert.equal(readFileSync(join(merged, studio), "utf8").trim(), "Studio migration 92");
+git(merged, "rm", "--quiet", "--", studio);
+assert.deepEqual(reviewPaths(merged, source, clean), [studio]);
+assert.deepEqual(schemaReview(merged, source, clean, git(merged, "write-tree")), [studio]);
+const upstream = join(run, "drift");
+assert.deepEqual(mergeRelease(original, upstream, source, drift), []);
+git(upstream, "restore", "--source=HEAD", "--staged", "--worktree", "--", schema);
+assert.deepEqual(reviewPaths(upstream, source, drift), [schema]);
+assert.deepEqual(schemaReview(upstream, source, drift, git(upstream, "write-tree")), [schema]);
 
 const trained = join(run, "trained");
 git(original, "worktree", "add", "--quiet", "--detach", trained, source);
@@ -87,6 +110,9 @@ const report = {
   cachedResolutionIgnored: true,
   conflict: file,
   migrationBlocked: true,
+  studioMigrationPreserved: true,
+  deletionBlocked: true,
+  upstreamDriftBlocked: true,
   updaterBlocked: true,
   originalUnchanged: true,
 };

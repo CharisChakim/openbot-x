@@ -116,6 +116,7 @@ function createGameStudioDraft(serverId: string | undefined, accountId: string |
     });
     if (
       request?.initialMessage === input.initialMessage &&
+      request.quietStart === input.quietStart &&
       request.provider === input.provider &&
       request.model === input.model &&
       request.reasoningEffort === input.reasoningEffort &&
@@ -130,6 +131,7 @@ function createGameStudioDraft(serverId: string | undefined, accountId: string |
     return request;
   }
   function finish(createdId: string | undefined) {
+    const quiet = request?.quietStart;
     const starter = request?.starter?.app;
     if (createdId) {
       files.clear(null, request?.attachmentDraftIds ?? []);
@@ -141,7 +143,7 @@ function createGameStudioDraft(serverId: string | undefined, accountId: string |
         if (starter) {
           draft.starters[createdId] = starter;
           if (draft.projectId === createdId) draft.play = { id: createdId, inPage: true };
-        } else draft.typed = "";
+        } else if (!quiet) draft.typed = "";
       }
       draft.sending = false;
     });

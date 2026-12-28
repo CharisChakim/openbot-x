@@ -1025,6 +1025,7 @@ export interface AttentionRegistryOptions {
   hostedSites: HostedSiteApprovals;
   routines: RoutineAttention;
   approvalAutomation?: ApprovalAutomationPolicy | undefined;
+  missionActive?(agentId: string): boolean;
   workspaceSandboxed?(agentId: string): boolean;
   confinedWritesAllowed?(agentId: string, threadId: string | null, paths: readonly string[]): boolean;
   confinedReadsAllowed?(agentId: string, threadId: string | null, paths: readonly string[]): boolean;
@@ -1095,6 +1096,7 @@ export class AttentionRegistry {
   readonly #hostedSites: HostedSiteApprovals;
   readonly #routines: RoutineAttention;
   readonly #approvalAutomation: ApprovalAutomationPolicy;
+  readonly #missionActive: AttentionRegistryOptions["missionActive"];
   readonly #workspaceSandboxed: (agentId: string) => boolean;
   readonly #confinedWritesAllowed: (agentId: string, threadId: string | null, paths: readonly string[]) => boolean;
   readonly #confinedReadsAllowed: (agentId: string, threadId: string | null, paths: readonly string[]) => boolean;
@@ -1151,6 +1153,7 @@ export class AttentionRegistry {
     this.#hostedSites = options.hostedSites;
     this.#routines = options.routines;
     this.#approvalAutomation = options.approvalAutomation ?? NO_APPROVAL_AUTOMATION;
+    this.#missionActive = options.missionActive;
     this.#workspaceSandboxed = options.workspaceSandboxed ?? (() => false);
     this.#confinedWritesAllowed = options.confinedWritesAllowed ?? (() => false);
     this.#confinedReadsAllowed = options.confinedReadsAllowed ?? (() => false);
@@ -2234,6 +2237,13 @@ export class AttentionRegistry {
     const threadId = getString(request.params, "threadId");
     const turnId = getString(request.params, "turnId") ?? (kind === "file-change" ? String(request.id) : null);
     const agentId = threadId ? this.#conversation.agentForThread(threadId) : undefined;
+    if (agentId && this.#missionActive?.(agentId)) {
+      client.respond(
+        request.id,
+        approvalReply(request.method, request.params, "decline", sourceText("error.agent.missionBusy")),
+      );
+      return;
+    }
     if (!threadId || !turnId || !agentId) {
       this.#respondToMalformedApproval(client, request);
       return;
@@ -2487,6 +2497,13 @@ export class AttentionRegistry {
   surfaceLegacyApproval(client: AgentClient, request: AppServerRequest): void {
     const threadId = getString(request.params, "conversationId");
     const agentId = threadId ? this.#conversation.agentForThread(threadId) : undefined;
+    if (agentId && this.#missionActive?.(agentId)) {
+      client.respond(
+        request.id,
+        approvalReply(request.method, request.params, "decline", sourceText("error.agent.missionBusy")),
+      );
+      return;
+    }
     if (!threadId || !agentId) {
       this.#respondToMalformedApproval(client, request);
       return;
@@ -3755,6 +3772,10 @@ export class AttentionRegistry {
 
   surfaceMcpElicitation(client: PromptClient, request: AppServerRequest): void {
     const owner = this.#requestOwner(request.params, client);
+    if (owner && this.#missionActive?.(owner.agentId)) {
+      client.respond(request.id, { action: "decline", content: null, _meta: null });
+      return;
+    }
     const appSignIn = owner && this.#appSignIn(owner);
     const questions = mcpElicitationQuestions(
       request.params,

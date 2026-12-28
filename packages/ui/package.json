@@ -61,6 +61,7 @@
     "./features/agent-dock/AgentDock": "./src/features/agent-dock/AgentDock.tsx",
     "./features/agent-dock/AgentDockChat": "./src/features/agent-dock/AgentDockChat.tsx",
     "./features/agent-dock/agent-dock.css": "./src/features/agent-dock/agent-dock.css",
+    "./features/game-studio/ProjectWork": "./src/features/game-studio/ProjectWork.tsx",
     "./features/game-studio/StudioProjectView": "./src/features/game-studio/StudioProjectView.tsx",
     "./features/game-studio/StudioFiles": "./src/features/game-studio/StudioFiles.tsx",
     "./features/game-studio/StudioHistory": "./src/features/game-studio/StudioHistory.tsx",

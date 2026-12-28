@@ -287,6 +287,7 @@ import { PENDING_PROMPTS_CAPABILITY } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CAPABILITY } from "./phone-feedback-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "./plugin-catalog-v1";
 import { ASSISTANCE_CAPABILITY } from "./proactive-assistance-v1";
+import { PROJECT_MISSIONS_ROUTE, PROJECT_WORK_CAPABILITY, PROJECT_WORK_ROUTE } from "./project-work-v1";
 import { TEAM_PROMPT_ANSWERED_BY_CAPABILITY } from "./prompt-answered-by-v1";
 import { PROMPT_CACHE_TTL_CAPABILITY, PROMPT_CACHE_TTL_PI_CAPABILITY } from "./prompt-cache-ttl-v1";
 import { TEAM_PROMPT_CLOSE_REASON_CAPABILITY } from "./prompt-close-reason-v1";
@@ -689,6 +690,9 @@ export {
   PENDING_APPROVAL_CAPABILITY,
   PHONE_FEEDBACK_CAPABILITY,
   PLUGIN_CATALOG_CAPABILITY,
+  PROJECT_MISSIONS_ROUTE,
+  PROJECT_WORK_CAPABILITY,
+  PROJECT_WORK_ROUTE,
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
   PROVIDER_ACCOUNT_RELAY_CAPABILITY,
@@ -1370,6 +1374,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_BACKUP_HOLD_CAPABILITY, V10],
   [GEMINI_LIVE_VOICE_EARLY_ANSWERS_CAPABILITY, V10],
   [BROWSER_SITE_LOGINS_CAPABILITY, V10],
+  [PROJECT_WORK_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);
@@ -1382,7 +1387,10 @@ const TEAM_CAPABILITY_PLACEMENTS: ReadonlyMap<string, TeamCapabilityPlacement> =
 export type TeamCurrentCapability = (typeof TEAM_CURRENT_CAPABILITIES)[number];
 
 const TEAM_DESKTOP_CURRENT_CAPABILITIES: readonly TeamCurrentCapability[] = TEAM_CURRENT_CAPABILITIES.filter(
-  (capability) => capability !== SYNC_ONLY_RELOAD_CAPABILITY && capability !== SERVER_SAFE_MODE_CAPABILITY,
+  (capability) =>
+    capability !== SYNC_ONLY_RELOAD_CAPABILITY &&
+    capability !== SERVER_SAFE_MODE_CAPABILITY &&
+    capability !== PROJECT_WORK_CAPABILITY,
 );
 
 const TEAM_CURRENT_CAPABILITY_SET = new Set<string>(TEAM_CURRENT_CAPABILITIES);
@@ -1432,7 +1440,9 @@ export const TEAM_COMPUTER_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<stri
   CHANNEL_THREADS_CAPABILITY,
 ]);
 export const TEAM_WATCH_CAPABILITIES: ReadonlySet<string> = new Set<string>(
-  TEAM_CURRENT_CAPABILITIES.filter((capability) => !TEAM_COMPUTER_ONLY_CAPABILITIES.has(capability)),
+  TEAM_CURRENT_CAPABILITIES.filter(
+    (capability) => capability !== PROJECT_WORK_CAPABILITY && !TEAM_COMPUTER_ONLY_CAPABILITIES.has(capability),
+  ),
 );
 export const TEAM_PROTOCOL_V9_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<string>(
   capabilitiesWhere((placement) => placement.since === 9),
@@ -1497,6 +1507,10 @@ export function encodeTeamCapabilitiesV10(capabilities: readonly string[]): Team
     ),
     absent: TEAM_PROTOCOL_V10_BASELINE_CAPABILITIES.filter((capability) => !served.has(capability)),
   };
+}
+
+export function encodeTeamHostCapabilitiesV10(capabilities: readonly string[]): TeamCapabilitiesV10 {
+  return encodeTeamCapabilitiesV10(capabilities.filter((name) => name !== SYNC_ONLY_RELOAD_CAPABILITY));
 }
 
 export function teamCapabilityHeaders(

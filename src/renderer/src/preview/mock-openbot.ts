@@ -236,6 +236,7 @@ import {
   withBrowserSiteLogin,
 } from "@openbot/contracts/ipc";
 import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
+import { emptyProjectPrd, type ProjectWorkSnapshot } from "@openbot/contracts/project-work";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import type { FollowUpControls, FollowUpControlsChange } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
 import {
@@ -669,6 +670,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const interfaceSizeListeners = new Set<(preference: AppInterfaceSizePreference) => void>();
   const approvalAutomationListeners = new Set<(preference: ApprovalAutomationPreference) => void>();
   const sharedGames = new Map<string, StudioShareResult>();
+  const previewPlans = new Map<string, ProjectWorkSnapshot>();
   let dynamicIslandPreference: DynamicIslandPreference = { ...DEFAULT_DYNAMIC_ISLAND_PREFERENCE };
   let dynamicIslandPresentation: DynamicIslandPresentation = { serverId: "local", mode: "idle" };
   let agentStatus = clone(options.agentStatus ?? STORY_AGENT_STATUS);
@@ -1896,6 +1898,48 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onMoved: () => () => undefined,
     },
     gameStudio: {
+      projectWork: async (input, serverId) => {
+        const key = JSON.stringify([serverId, input.agentId]);
+        const p: ProjectWorkSnapshot = previewPlans.get(key) ?? {
+          agentId: input.agentId,
+          sequence: 0,
+          brief: "",
+          archived: false,
+          prd: emptyProjectPrd(),
+          version: 0,
+          versions: [],
+          items: [],
+          proposal: null,
+          syncedVersion: 0,
+          mission: null,
+          operations: ["read", "save", "approve", "sync", "edit", "archive", "restore"],
+        };
+        if (input.kind === "read") return { kind: "ok", project: clone(p) };
+        if (input.expectedSequence !== p.sequence) return { kind: "error", code: "conflict" };
+        switch (input.kind) {
+          case "save":
+            p.brief = input.brief;
+            p.prd = clone(input.prd);
+            break;
+          case "approve":
+            p.versions.push({ version: ++p.version, prd: clone(p.prd), approvedAt: Date.now() });
+            break;
+          case "sync":
+          case "edit":
+            p.items = clone(input.items);
+            p.syncedVersion = p.version;
+            break;
+          case "archive":
+          case "restore":
+            p.archived = input.kind === "archive";
+            break;
+          default:
+            return { kind: "error", code: "unavailable" };
+        }
+        p.sequence += 1;
+        previewPlans.set(key, p);
+        return { kind: "ok", project: clone(p) };
+      },
       history: async () => ({ kind: "versions", items: [], canRestore: true, busy: false, older: false }),
       share: async ({ kind, agentId }) => {
         if (kind === "share")

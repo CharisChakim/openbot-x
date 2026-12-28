@@ -10,6 +10,8 @@ import {
   type StudioShareResult,
 } from "@openbot/contracts/game-studio";
 import type { ChatWindowTarget } from "@openbot/contracts/ipc";
+import { isProjectWorkResult, type ProjectWorkResult, parseProjectWorkRequest } from "@openbot/contracts/project-work";
+import { PROJECT_WORK_CAPABILITY, PROJECT_WORK_ROUTE } from "@openbot/contracts/team-protocol/current";
 import { STUDIO_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/studio-history-v1";
 import { STUDIO_SHARE_CAPABILITY, STUDIO_SHARE_ROUTE } from "@openbot/contracts/team-protocol/studio-share-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -26,8 +28,14 @@ import { routeToServer } from "./route-to-server";
 
 const SHARE_TIMEOUT_MS = 180_000;
 
+function decodeProjectWorkFromHost(value: unknown): ProjectWorkResult {
+  if (!isProjectWorkResult(value)) throw new Error("Invalid project response.");
+  return value;
+}
+
 interface GameStudioIpcDependencies {
-  service: Pick<AgentService, "studioHistory" | "studioShare" | "finishStudioGame" | "listAgents">;
+  service: Pick<AgentService, "studioHistory" | "studioShare" | "finishStudioGame" | "listAgents" | "projectWork">;
+  studioEnabled: () => boolean;
   engineStatus: () => GameEngineStatus;
   saveApp: (project: GameProject, title: string) => Promise<SaveGameAppResult>;
   remoteServers: Pick<RemoteServerManager, "supportsCapability" | "request" | "studioHistory">;
@@ -41,6 +49,7 @@ interface GameStudioIpcDependencies {
 }
 
 export function gameStudioIpcHandlers({
+  studioEnabled,
   service,
   engineStatus,
   saveApp,
@@ -53,6 +62,38 @@ export function gameStudioIpcHandlers({
   };
   return {
     gameStudio: {
+      projectWork: authorizedHandler(
+        authorize,
+        agentRequest(parseProjectWorkRequest),
+        (_event, { payload, serverId }) =>
+          routeToServer<ProjectWorkResult>(serverId, {
+            local: () => {
+              const available = () =>
+                studioEnabled() &&
+                service
+                  .listAgents()
+                  .some((agent) => agent.id === payload.agentId && isStudioProject(agent) && !agent.hiddenAt);
+              if (!available()) return { kind: "error", code: "access" };
+              return runCauseEffect(
+                service.projectWork(payload, { id: "local", canView: available, canEdit: available }),
+              );
+            },
+            remote: (id) => {
+              if (
+                !remoteServers.supportsCapability(id, PROJECT_WORK_CAPABILITY) ||
+                !remoteServers.supportsCapability(id, STUDIO_HISTORY_CAPABILITY)
+              )
+                return { kind: "error", code: "unavailable" };
+              return runCauseEffect(
+                remoteServers.request(id, PROJECT_WORK_ROUTE, decodeProjectWorkFromHost, {
+                  method: "POST",
+                  body: payload,
+                  timeoutMs: SHARE_TIMEOUT_MS,
+                }),
+              );
+            },
+          }),
+      ),
       engine: eventHandler((event) => {
         authorize(event);
         return engineStatus();

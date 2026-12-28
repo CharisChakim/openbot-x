@@ -756,6 +756,7 @@ function computerUseNext(arrival: ComputerUseArrival): string {
 }
 
 export interface OpenBotToolRouterHooks {
+  missionActive?(agentId: string): boolean;
   listAgents(): AgentSummary[];
   listModels(): AgentModelOption[];
   hiddenModels(provider: AgentProvider): ReadonlySet<string> | undefined;
@@ -1206,6 +1207,11 @@ export class OpenBotToolRouter {
           let params = this.#asSubagentParent(client, request.params);
           const fromSubagent = params.threadId !== request.params.threadId;
           const caller = this.#conversation.agentForThread(params.threadId);
+          if (caller && this.#hooks.missionActive?.(caller)) {
+            if (!request.signal?.aborted && client.running)
+              client.respond(request.id, openBotToolFailure(sourceText("error.agent.missionBusy")));
+            return;
+          }
           const mcpSender = caller && this.#turnRequesters(caller, params.turnId).find(isMcpTaskSender);
           if (caller && mcpSender) {
             const call = params.tool === "tool_call" ? resolveDeferredTool(params, client.provider) : params;

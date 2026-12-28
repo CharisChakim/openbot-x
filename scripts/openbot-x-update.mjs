@@ -107,23 +107,50 @@ function prepare(mode, tag, commit) {
   if (report.conflicts.length) process.exitCode = 1;
 }
 
+const schema = [
+  "src/backend/migrations",
+  "src/backend/openbot-database-schema.ts",
+  "src/backend/openbot-database-schema-history.json",
+];
+const studioMigration = "src/backend/migrations/0092-project-work.ts";
+
+function changedPaths(checkout, ...args) {
+  return git("-C", checkout, "diff", "--no-renames", "--name-only", "-z", ...args)
+    .split("\0")
+    .filter(Boolean);
+}
+
+export function schemaReview(checkout, source, commit, candidate) {
+  const shared = git("-C", checkout, "merge-base", source, commit);
+  const changes = (...args) => changedPaths(checkout, ...args, "--", ...schema);
+  const local = changes(shared, source);
+  const blocked = new Set([...changes(shared, commit), ...changes(source, candidate)]);
+  if (local.length) {
+    const studio = [
+      studioMigration,
+      "src/backend/migrations/registry.ts",
+      "src/backend/openbot-database-schema-history.json",
+    ];
+    const added = changes("--diff-filter=A", shared, source);
+    const modified = changes("--diff-filter=M", shared, source);
+    if (
+      local.length !== studio.length ||
+      added.length !== 1 ||
+      added[0] !== studioMigration ||
+      !studio.slice(1).every((path) => modified.includes(path))
+    ) {
+      for (const path of local) blocked.add(path);
+    }
+  }
+  return [...blocked];
+}
+
 export function reviewPaths(checkout, source, commit) {
   const shared = git("-C", checkout, "merge-base", source, commit);
-  const paths = (...args) =>
-    git("-C", checkout, "diff", "--no-renames", "--name-only", "-z", ...args)
-      .split("\0")
-      .filter(Boolean);
+  const paths = (...args) => changedPaths(checkout, ...args);
   const customized = new Set(paths(shared, source, "--", "src", "scripts", "packages", "build"));
   const distinct = new Set(paths("--cached", commit));
-  const schema = [
-    "src/backend/migrations",
-    "src/backend/openbot-database-schema.ts",
-    "src/backend/openbot-database-schema-history.json",
-  ];
-  const blocked = new Set([
-    ...paths("--cached", source, "--", ...schema),
-    ...paths("--cached", commit, "--", ...schema),
-  ]);
+  const blocked = new Set(schemaReview(checkout, source, commit, "--cached"));
   for (const file of paths("--cached", source)) {
     if (
       file.includes("openbot-x") ||
@@ -148,9 +175,12 @@ async function automatic(tag, from, source) {
   progress("merge");
   assert.match(source, /^[0-9a-f]{40}$/);
   assert.match(from, /^\d+\.\d+\.\d+-x\.[1-9]\d*$/);
+  try {
+    if (git("rev-parse", "HEAD") !== source || git("status", "--porcelain")) return review();
+  } catch {
+    return review();
+  }
   if (
-    git("rev-parse", "HEAD") !== source ||
-    git("status", "--porcelain") ||
     xVersion.exec(readFileSync(join(root, "electron-builder.x.yml"), "utf8"))?.[1] !== from ||
     tag.slice(1).localeCompare(from.split("-x.")[0], "en", { numeric: true }) <= 0
   )
@@ -185,7 +215,7 @@ async function automatic(tag, from, source) {
   )
     return review();
   const pipeline = await import(pathToFileURL(join(checkout, "scripts/openbot-x-update.mjs")).href);
-  const digest = await pipeline.stage(tag, commit, from, head);
+  const digest = await pipeline.stage(tag, commit, from, head, source);
   progress(`ready:${digest}`);
 }
 
@@ -305,12 +335,19 @@ export async function stagePackage(folder, from, expected = candidate(from)) {
   return digest;
 }
 
-export async function stage(tag, commit, from, head) {
+export async function stage(tag, commit, from, head, source) {
   const expected = candidate(from);
   if (head) assert.equal(expected.source, head);
   assert(expected.version.startsWith(`${tag.slice(1)}-x.`));
   git("merge-base", "--is-ancestor", commit, expected.source);
-  git("diff", "--exit-code", "--quiet", commit, expected.source, "--", "src/backend/migrations");
+  const parents = git("show", "-s", "--format=%P", expected.source).split(" ");
+  const local = source ?? parents[0];
+  if (source || (parents.length === 2 && parents[1] === commit)) {
+    assert.deepEqual(parents, [local, commit]);
+    assert.deepEqual(schemaReview(root, local, commit, expected.source), [], "Review the database changes.");
+  } else {
+    git("diff", "--exit-code", "--quiet", commit, expected.source, "--", ...schema);
+  }
   run(process.execPath, "scripts/openbot-x-merge-e2e.mjs");
   run(bun, "scripts/openbot-x-one-click-e2e.mjs");
   run(bun, "scripts/openbot-x-vault-e2e.mjs");

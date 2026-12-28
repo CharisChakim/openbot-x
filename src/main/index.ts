@@ -263,7 +263,9 @@ try {
 }
 
 const commandLineUserDataDirectory = app.commandLine.getSwitchValue("user-data-dir").trim();
-const openBotX = process.platform === "win32" && app.isPackaged && app.getName() === "OpenBot X";
+const packagedWindows = process.platform === "win32" && app.isPackaged;
+const studioTrial = packagedWindows && app.getName() === "OpenBot X Studio 021";
+const openBotX = studioTrial || (packagedWindows && app.getName() === "OpenBot X");
 const updateDigest = process.env.OPENBOT_X_UPDATE_DIGEST;
 delete process.env.OPENBOT_X_UPDATE_DIGEST;
 const developmentProfile = !app.isPackaged ? readDevelopmentProfile(process.env.OPENBOT_DEV_PROFILE) : null;
@@ -332,7 +334,7 @@ if (
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
 } else if (openBotX) {
-  app.setPath("userData", join(app.getPath("appData"), "OpenBot X"));
+  app.setPath("userData", join(app.getPath("appData"), app.getName()));
 } else if (!app.isPackaged) {
   app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
@@ -360,11 +362,13 @@ const systemTimezone =
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
     : localTimezone;
 app.enableSandbox();
-const WINDOWS_APP_USER_MODEL_ID = openBotX
-  ? "app.openbot.desktop.x"
-  : app.isPackaged
-    ? "app.openbot.desktop"
-    : "app.openbot.desktop.dev";
+const WINDOWS_APP_USER_MODEL_ID = studioTrial
+  ? "app.openbot.desktop.x.studio021"
+  : openBotX
+    ? "app.openbot.desktop.x"
+    : app.isPackaged
+      ? "app.openbot.desktop"
+      : "app.openbot.desktop.dev";
 if (process.platform === "win32") app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
 if (
   app.isPackaged &&
@@ -1162,6 +1166,7 @@ async function registerIpcHandlers({
       startup,
     }),
     ...gameStudioIpcHandlers({
+      studioEnabled: () => appStudio.get().enabled,
       service,
       engineStatus: gameStudio.engineStatus,
       saveApp: gameStudio.saveApp,

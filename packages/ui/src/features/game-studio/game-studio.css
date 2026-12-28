@@ -1313,3 +1313,100 @@
   min-width: 0;
   height: auto;
 }
+
+.studio-panel:has(> .studio-plan) > .studio-workspace {
+  display: none;
+}
+.studio-plan {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  pointer-events: auto;
+  font-size: var(--openbot-text-sm);
+}
+.studio-plan-actions,
+.studio-plan-line,
+.studio-plan-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+.studio-plan-create {
+  width: min(100%, 520px);
+  margin-block: var(--openbot-space-5);
+}
+.studio-plan-create .ui-input {
+  flex: 1 1 200px;
+}
+.studio-plan-actions {
+  padding: var(--openbot-space-2) var(--openbot-space-4);
+  border-block-end: 1px solid var(--openbot-border);
+}
+.studio-plan-actions:last-child {
+  border-block-start: 1px solid var(--openbot-border);
+  border-block-end: none;
+}
+.studio-plan-actions:empty {
+  display: none;
+}
+.studio-plan .studio-plan-actions > span {
+  flex: 1 1 220px;
+  color: var(--openbot-text-secondary);
+}
+.studio-plan-line .ui-button[aria-pressed="true"],
+.studio-plan-actions .ui-button[aria-pressed="true"] {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+.studio-plan-scroll {
+  overflow: auto;
+}
+.studio-plan-content,
+.studio-plan-card,
+.studio-plan-content label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--openbot-space-3);
+  min-width: 0;
+}
+.studio-plan-content {
+  width: min(100%, 780px);
+  margin-inline: auto;
+  padding: var(--openbot-space-5);
+  overflow-wrap: anywhere;
+}
+.studio-plan-card {
+  padding: var(--openbot-space-4);
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-card);
+  background: var(--openbot-bg-surface);
+}
+.studio-plan-content :is(h2, h3, p) {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.studio-plan .studio-plan-content h2 {
+  font-size: var(--openbot-text-xl);
+}
+.studio-plan-content h3 {
+  font-size: var(--openbot-text-md);
+}
+.studio-plan-content label {
+  gap: var(--openbot-space-2);
+  font-weight: var(--openbot-weight-medium);
+}
+.studio-plan-content :is(.ui-textarea, .ui-input) {
+  width: 100%;
+  font-weight: var(--openbot-weight-regular);
+}
+.studio-plan-content label.studio-confirm {
+  flex-direction: row;
+  align-items: center;
+}
+.studio-plan-content .ui-textarea {
+  resize: vertical;
+}

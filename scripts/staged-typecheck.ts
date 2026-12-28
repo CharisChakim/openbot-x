@@ -5,7 +5,7 @@ import { MOBILE_CODEGEN_INPUTS } from "./mobile-codegen";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
-const PROJECTS_AT_THE_SAME_TIME = 2;
+const PROJECTS_AT_THE_SAME_TIME = process.platform === "win32" ? 1 : 2;
 const TYPE_INPUT = /\.(ts|tsx|mts|cts|js|mjs|cjs)$|(^|\/)(tsconfig[^/]*\.json|package\.json)$/;
 const SELECTS_ALL = /^(tsconfig[^/]*\.json|package\.json|bun\.lock)$/;
 

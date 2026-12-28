@@ -606,6 +606,7 @@ export interface TurnHooks {
   redactMcp(text: string): string;
   redactMcpKeepingUnscanned(text: string): string;
   modelTextMask(): ModelTextMask;
+  missionDelivery?(agentId: string, deliveryId: string): boolean;
   finishGame(agent: AgentSummary, messageId: string | undefined): Effect.Effect<void>;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
   checkRoutineReport?(
@@ -1742,7 +1743,11 @@ export class TurnLifecycle {
     deliveries: readonly DeliveryContext[],
     answer: string | undefined,
   ): FinishCheckMode {
-    if (deliveries.length === 0) return "no";
+    if (
+      deliveries.length === 0 ||
+      deliveries.some(({ delivery }) => this.#hooks.missionDelivery?.(agentId, delivery.id))
+    )
+      return "no";
     if (deliveries.every(({ delivery }) => this.#mailbox.isReminderDelivery(delivery.id))) return "no";
     if (deliveries.every(({ workflowRunReport }) => workflowRunReport !== undefined)) return "no";
     if (
@@ -4908,7 +4913,10 @@ export class TurnLifecycle {
       this.#observedCompactions.get(threadId) === turnId ||
       this.#compaction.isCompactionTurn(threadId, turnId) ||
       this.#channelTask(this.#conversation.publicThreadId(agentId, threadId), deliveries) ||
-      deliveries.some(({ delivery }) => this.#failoverRetries.get(delivery.id)?.has(failedKey)) ||
+      deliveries.some(
+        ({ delivery }) =>
+          this.#hooks.missionDelivery?.(agentId, delivery.id) || this.#failoverRetries.get(delivery.id)?.has(failedKey),
+      ) ||
       this.#hooks.turnStopped(agentId, this.#taskForThread(agentId, threadId), turnId) ||
       !this.#hooks.mayFailOver(agentId, turnId)
     )
@@ -5544,7 +5552,9 @@ export class TurnLifecycle {
       releaseTaskQueue();
       const routineRun =
         transientRoutine || (taskTurn && routineRunTurn(deliveries) && this.#hooks.isRoutineThread(publicThreadId));
+      const missionTurn = deliveries.some(({ delivery }) => this.#hooks.missionDelivery?.(agentId, delivery.id));
       const runsAgainAfterRefusal =
+        !missionTurn &&
         refused &&
         cancelledImageFailure === null &&
         deliveries.length > 0 &&
@@ -5644,7 +5654,8 @@ export class TurnLifecycle {
         (waitsHere || this.#hooks.mayContinueOnBackup(agentId, turnId)) &&
         (yield* this.#channelsKeepDeliveries(deliveries, backupWait));
       if (continuesAfterRefusal) continuesAfterRefusal = yield* this.#channelsKeepDeliveries(deliveries);
-      const repeatable = limited && deliveries.length > 0 && running !== undefined && (continuing || !running.acted);
+      const repeatable =
+        !missionTurn && limited && deliveries.length > 0 && running !== undefined && (continuing || !running.acted);
       const answeredAtLimit = repeatable
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
         : [];
@@ -5662,6 +5673,7 @@ export class TurnLifecycle {
         ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId, turnId)) ||
         (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId, turnId));
       const movesToBackup =
+        !missionTurn &&
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
         deliveries.length > 0 &&
@@ -5678,6 +5690,7 @@ export class TurnLifecycle {
         (!channelTask || (yield* this.#channelsKeepDeliveries(openDeliveries, true)));
       const answeredOnly = movesToBackup && openDeliveries.length === 0;
       const mayRunHere =
+        !missionTurn &&
         !movesToBackup &&
         (mayRunAgain || (failedOnProvider && tokenRefused)) &&
         failedKey !== null &&
@@ -6017,6 +6030,7 @@ export class TurnLifecycle {
       }
       const requestTurns = turnIdsOfRequest(turnId, deliveries);
       const mayContinueTurn =
+        !missionTurn &&
         outcome === "completed" &&
         !userDeclined &&
         reportedFailure === undefined &&

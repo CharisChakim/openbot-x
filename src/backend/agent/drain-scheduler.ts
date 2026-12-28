@@ -152,6 +152,8 @@ export interface DrainHooks {
   isStopping(): boolean;
   isDeleting(agentId: string): boolean;
   servesModel(model: string, provider: AgentProvider, configRevision: number | null): boolean;
+  permitsMissionDelivery?(agentId: string, deliveryId: string): boolean;
+  missionDelivery?(agentId: string, deliveryId: string): boolean;
   prepareGame(agent: AgentSummary): void;
   runsSubagents(agentId: string): boolean;
   redactMcp(text: string): string;
@@ -1056,6 +1058,7 @@ export class DrainScheduler {
     let context = this.#mailbox.nextQueued(agentId, taskId);
     while (context && this.#hooks.dropClosedTeammateQuestion(context.delivery.id))
       context = this.#mailbox.nextQueued(agentId, taskId);
+    if (context && this.#hooks.permitsMissionDelivery?.(agentId, context.delivery.id) === false) return null;
     return context;
   }
 
@@ -1231,9 +1234,14 @@ export class DrainScheduler {
       : [...replies, ...laterMessages].filter(
           (item) => !retriedIds.has(item.delivery.id) && !this.#mailbox.startsAlone(item.delivery.id),
         );
-    const companions = [...retried, ...waiting].sort(
-      (left, right) => (left.delivery.position ?? 0) - (right.delivery.position ?? 0),
-    );
+    const mission = this.#hooks.missionDelivery?.(delivery.recipientAgentId, delivery.id) === true;
+    const companions = (
+      mission
+        ? []
+        : [...retried, ...waiting].filter(
+            ({ delivery: item }) => !this.#hooks.missionDelivery?.(item.recipientAgentId, item.id),
+          )
+    ).sort((left, right) => (left.delivery.position ?? 0) - (right.delivery.position ?? 0));
     let batch = [context, ...companions];
     let confirmedTurnId: string | null = null;
     let transientRoutineId: string | null = null;
@@ -1477,6 +1485,7 @@ export class DrainScheduler {
               item.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(item.delivery.id) : null;
             const followsUpOwnAnswer = this.#mailbox.followsUpOwnAnswer(item.delivery);
             return deliveryPromptInput(repeated ? rest : item, {
+              mission,
               agentNames,
               snapshot,
               referencedMessage: this.#conversation.messageRepliedToByUser(snapshot, item.delivery),
@@ -1687,6 +1696,11 @@ export class DrainScheduler {
             if (!grant || !current || !permitsMcpTasks(grant, current) || !permitsMcpTasks(grant, agent))
               return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.backend.threadNotFound")) });
           }
+          if (
+            (mission && client.provider !== "codex") ||
+            this.#hooks.permitsMissionDelivery?.(agent.id, delivery.id) === false
+          )
+            return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.agent.missionBusy")) });
           const resendsPersonMessage = delivery.sender.kind === "user" && context.restartedTurnId !== undefined;
           const params = {
             threadId: providerThreadId,
@@ -1710,20 +1724,28 @@ export class DrainScheduler {
                   item.expectsReply === false &&
                   (!item.replyToMessageId || this.#mailbox.followsUpOwnAnswer(item)),
               ),
-            wakeAfterCommands: inOwnChat(providerThreadId),
-            continueCutAnswer: inOwnChat(providerThreadId),
+            wakeAfterCommands: !mission && inOwnChat(providerThreadId),
+            continueCutAnswer: !mission && inOwnChat(providerThreadId),
             promptSuggestions: inOwnChat(providerThreadId),
-            ...this.#threads.writeAreasParam(agent, client),
+            ...(mission ? {} : this.#threads.writeAreasParam(agent, client)),
             input: yield* drainStep(() => inputForThread(providerThreadId)),
             ...(client.unsentPrompt ? { handoff: sentHandoffs.get(providerThreadId) } : {}),
             ...(reference ? { openBotApiReference: referenceBlock(reference) } : {}),
             ...(userText ? { userLanguageSample: userLanguageSample(userText) } : {}),
             ...stopNoteFor(providerThreadId),
-            cwd,
-            runtimeWorkspaceRoots,
-            approvalPolicy: this.#threads.approvalPolicy(agent),
+            cwd: mission ? agent.workspacePath : cwd,
+            runtimeWorkspaceRoots: mission ? [agent.workspacePath] : runtimeWorkspaceRoots,
+            approvalPolicy: mission ? "never" : this.#threads.approvalPolicy(agent),
             approvalsReviewer: "user",
-            sandboxPolicy,
+            sandboxPolicy: mission
+              ? {
+                  type: "workspaceWrite",
+                  writableRoots: [agent.workspacePath],
+                  networkAccess: false,
+                  excludeTmpdirEnvVar: true,
+                  excludeSlashTmp: true,
+                }
+              : sandboxPolicy,
             ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
               ? this.#serviceTier(ownRun ?? this.#store.get(agent.id) ?? agent, client.provider)
               : {}),
@@ -1740,7 +1762,7 @@ export class DrainScheduler {
             .pipe(toDeliveryStartFailed);
         });
       if (isStudioProject(agent) && inOwnChat(threadId)) {
-        this.#hooks.prepareGame(agent);
+        if (!mission) this.#hooks.prepareGame(agent);
         if (!this.#hooks.runsSubagents(agent.id))
           yield* this.#store.studioHistory.save(agent.id, "before").pipe(Effect.interruptible);
         if (this.#hooks.isStopping() || this.#mailbox.getDelivery(delivery.id)?.delivery.status !== "starting") return;
@@ -1954,7 +1976,7 @@ export class DrainScheduler {
           }
           const modelLimited = error instanceof ProviderModelLimitedError;
           const modelNotOffered = error instanceof ProviderModelNotOfferedError;
-          const mayFailOver = leavesMoveUp || (!messagingDelivery && this.#mayFailOver(lane, ownRun));
+          const mayFailOver = !mission && (leavesMoveUp || (!messagingDelivery && this.#mayFailOver(lane, ownRun)));
           const staysInQueue = () =>
             channelDelivery && !leavesMoveUp
               ? this.#hooks.requeueChannelDelivery(delivery.id, true, true)

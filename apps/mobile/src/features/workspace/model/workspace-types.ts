@@ -271,6 +271,7 @@ import type {
   WebhookSecret,
 } from "@openbot/contracts/ipc-events";
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
+import type { MissionSummary, MissionSummaryRequest } from "@openbot/contracts/project-missions";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
 import type { FollowUpControls, FollowUpControlsChange } from "@openbot/contracts/team-protocol/follow-up-controls-v1";
@@ -707,6 +708,8 @@ export interface MobileWorkspaceContextValue {
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
   setWhatsAppGroupEveryMessage: (input: SetWhatsAppGroupEveryMessageInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
+  canReadProjectMissions: (serverId: string) => boolean;
+  projectMissions: (serverId: string, input: MissionSummaryRequest) => Promise<MissionSummary[]>;
   canReadServerRelease: (serverId: string) => boolean;
   canSetServerEarlyAccess: (serverId: string) => boolean;
   loadServerUpdate: (serverId: string, access: ServerUpdateAccess) => Promise<HostUpdateStatus>;
@@ -1266,6 +1269,7 @@ type ServerCheckKey =
   | "canManageBrowserProfiles"
   | "canManageBrowserProxies"
   | "serverUpdateAccess"
+  | "canReadProjectMissions"
   | "canReadServerRelease"
   | "canSetServerEarlyAccess"
   | "canViewHostedSites"

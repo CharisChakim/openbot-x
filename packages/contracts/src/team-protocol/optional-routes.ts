@@ -1,5 +1,7 @@
+import { decodeMissionSummaries, parseMissionSummaryRequest } from "../project-missions";
+import { decodeProjectWorkResult, parseProjectWorkRequest } from "../project-work";
 import { ACP_REGISTRY_CODECS } from "./acp-registry-v1";
-import type { OptionalRouteCodec } from "./admin-wire";
+import { adminRoute, type OptionalRouteCodec } from "./admin-wire";
 import { AGENT_ACCESS_CODECS } from "./agent-access-v1";
 import { AGENT_ACTIVE_QUEUES_CODECS } from "./agent-active-queues-v1";
 import { AGENT_ADMIN_CODECS } from "./agent-admin-v1";
@@ -165,6 +167,7 @@ import { PENDING_APPROVAL_CODECS } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CODECS } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CODECS } from "./phone-feedback-v1";
 import { ASSISTANCE_CODECS } from "./proactive-assistance-v1";
+import { PROJECT_MISSIONS_ROUTE, PROJECT_WORK_ROUTE } from "./project-work-v1";
 import { PROMPT_CACHE_TTL_CODECS } from "./prompt-cache-ttl-v1";
 import { PROMPT_SUGGESTION_CODECS } from "./prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CODECS } from "./provider-account-code-v1";
@@ -254,6 +257,7 @@ import { WEBHOOK_AGENT_SECRET_CODECS } from "./webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_CODECS } from "./webhook-domain-v1";
 import { WEBHOOK_SENDER_SECRET_CODECS } from "./webhook-sender-secret-v1";
 import { WEBHOOK_TESTS_CODECS } from "./webhook-tests-v1";
+import { decodeTeamProtocolV2Json } from "./webrtc-framing";
 import { WHATSAPP_AGENT_CONNECTOR_CODECS } from "./whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CODECS } from "./whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CODECS } from "./whatsapp-every-message-v1";
@@ -369,6 +373,20 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PUSH_NOTIFICATION_VOICE_CALL_CODECS,
   ...HOSTED_SITES_CODECS,
   ...WORKSPACE_DIRECTORY_CODECS,
+  [
+    PROJECT_WORK_ROUTE,
+    adminRoute(
+      (value) => decodeTeamProtocolV2Json(parseProjectWorkRequest(value)),
+      (value) => decodeTeamProtocolV2Json(decodeProjectWorkResult(value)),
+    ),
+  ],
+  [
+    PROJECT_MISSIONS_ROUTE,
+    adminRoute(
+      (value) => decodeTeamProtocolV2Json(parseMissionSummaryRequest(value)),
+      (value) => decodeTeamProtocolV2Json(decodeMissionSummaries(value)),
+    ),
+  ],
   [STUDIO_HISTORY_ROUTE, STUDIO_HISTORY_CODEC],
   [STUDIO_SHARE_ROUTE, STUDIO_SHARE_CODEC],
   ...WORKSPACE_PATH_FIND_CODECS,

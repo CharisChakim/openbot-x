@@ -198,7 +198,7 @@ import {
   DEFAULT_MODEL_CAPABILITY,
   DISCORD_ACCESS_CAPABILITY,
   EVENTS_CAPABILITY,
-  encodeTeamCapabilitiesV10,
+  encodeTeamHostCapabilitiesV10,
   FOCUS_USE_CAPABILITY,
   HOST_ADMIN_CAPABILITY,
   HOST_AGENT_LIMIT_CAPABILITY,
@@ -233,6 +233,9 @@ import {
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
+  PROJECT_MISSIONS_ROUTE,
+  PROJECT_WORK_CAPABILITY,
+  PROJECT_WORK_ROUTE,
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
   PROVIDER_ACCOUNT_RELAY_CAPABILITY,
@@ -832,6 +835,7 @@ import { routePasswordManagers } from "./team-api/route-password-managers";
 import { routePendingApproval } from "./team-api/route-pending-approval";
 import { routePendingPrompts } from "./team-api/route-pending-prompts";
 import { routePhoneFeedback } from "./team-api/route-phone-feedback";
+import { routeProjectWork } from "./team-api/route-project-work";
 import { routePromptCacheTtl } from "./team-api/route-prompt-cache-ttl";
 import { routePromptSuggestions } from "./team-api/route-prompt-suggestions";
 import {
@@ -1930,7 +1934,9 @@ export class TeamApiServer {
       if (
         ((method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) ||
           (method === "POST" &&
-            (url.pathname === ROUTINE_CALENDAR_ROUTES.calendar ||
+            (url.pathname === PROJECT_WORK_ROUTE ||
+              url.pathname === PROJECT_MISSIONS_ROUTE ||
+              url.pathname === ROUTINE_CALENDAR_ROUTES.calendar ||
               url.pathname === ROUTINE_CALENDAR_PAGE_ROUTE ||
               url.pathname === ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows))) &&
         this.#options.agentsReady
@@ -2304,6 +2310,23 @@ export class TeamApiServer {
       if ((await routeConversationUnreadFrom(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAgentMemoryPage(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAgentMemoryArchive(context, this.#options.agents, hidden)) === "handled") return;
+      if (
+        (await routeProjectWork(context, this.#options.agents, {
+          enabled: () => this.#options.admin?.appStudio?.get().enabled !== false,
+          access: (id, summary) => {
+            const member = this.#options.store.authenticate(context.token);
+            if (!member || member.id !== context.member.id) return "none";
+            if (
+              summary
+                ? this.#blockedAgentIds(member).has(id)
+                : this.hiddenAgentIds(context.protocol, context.capabilities, member).has(id)
+            )
+              return "none";
+            return this.agentLevel(member, id);
+          },
+        })) === "handled"
+      )
+        return;
       if ((await routeStudioHistory(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeStudioShare(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeWorkspaceDirectory(context, this.#options.agents, hidden)) === "handled") return;
@@ -4338,7 +4361,7 @@ export class TeamApiServer {
       capabilities: this.#servedCapabilities(protocol),
     };
     return protocol !== null && protocol >= TEAM_PROTOCOL_V10
-      ? { ...support, ...encodeTeamCapabilitiesV10(support.capabilities) }
+      ? { ...support, ...encodeTeamHostCapabilitiesV10(support.capabilities) }
       : support;
   }
 
@@ -4517,6 +4540,12 @@ export class TeamApiServer {
         if (capability === AGENT_TASK_STEPS_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_TASK_CONVERSATION_CHANGES_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY) return this.#options.agentTasks !== undefined;
+        if (capability === PROJECT_WORK_CAPABILITY)
+          return (
+            !!this.#options.agents.projectWork &&
+            !!this.#options.agents.studioHistory &&
+            this.#options.admin?.appStudio?.get().enabled !== false
+          );
         if (capability === STUDIO_HISTORY_CAPABILITY)
           return !!this.#options.agents.studioHistory && this.#options.admin?.appStudio?.get().enabled !== false;
         if (capability === STUDIO_SHARE_CAPABILITY)

@@ -2,6 +2,7 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.missionBusy": "Mission sedang memakai proyek ini. Hentikan Mission sebelum membuat perubahan lain.",
   "error.agent.followUpsChange": "Gagal mengubah Mode proaktif. Periksa akses Anda dan coba lagi.",
   "error.agent.followUpsStale": "Mode proaktif berubah di perangkat lain. Muat ulang.",
   "error.agent.followUpsRead": "Gagal memuat Mode proaktif.",

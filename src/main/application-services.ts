@@ -3384,7 +3384,7 @@ export async function createApplicationServices({
   const backgroundCompactionSetting = backgroundCompactionControl(backgroundCompaction, (enabled) =>
     service.backgroundCompactionChanged(enabled),
   );
-  const appStudioSetting = appStudioControl(appStudio);
+  const appStudioSetting = appStudioControl(appStudio, () => service.hasActiveProjectMission());
   const promptSuggestionsSetting = promptSuggestionsControl(promptSuggestions);
   const voiceAudio = voiceAudioControl(
     voiceAudioPreference,

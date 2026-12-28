@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { link, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -262,7 +262,7 @@ try {
 
   const gameFiles = ["art/fox.png", "index.html", "levels/one.json", "levels/two.json"];
   for (const name of [...gameFiles, "dist/index.html", "node_modules/engine.js"])
-    await put(secondGame, name, "Game data");
+    await put(secondGame, name, name === "art/fox.png" ? randomBytes(8192) : "Game data");
   await save(secondGame);
   assert.deepEqual(files(secondGame), gameFiles);
   store = createStore();
@@ -643,5 +643,5 @@ try {
   process.stdout.write(`App Studio history passed. ${report}\n`);
 } finally {
   database.close();
-  await rm(root, { recursive: true, force: true });
+  if (!process.argv.includes("--keep-fixture")) await rm(root, { recursive: true, force: true });
 }

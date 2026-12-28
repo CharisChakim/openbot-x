@@ -152,7 +152,11 @@ export class StudioHistory {
   }
 
   save(id: string, when: "before" | "after", messageId?: string, build: Effect.Effect<void> = Effect.void) {
-    if (!isGeneratedAgentId(id)) return Effect.void;
+    return this.saveResult(id, when, messageId, build).pipe(Effect.asVoid);
+  }
+
+  saveResult(id: string, when: "before" | "after", messageId?: string, build: Effect.Effect<void> = Effect.void) {
+    if (!isGeneratedAgentId(id)) return Effect.succeed(false);
     return this.#queue(id)
       .withPermit(
         when === "before"
@@ -163,6 +167,7 @@ export class StudioHistory {
         Effect.catch(() =>
           Effect.sync(() => {
             logger.warn("Could not save an App Studio version. The project files are unchanged.");
+            return false;
           }),
         ),
       );
@@ -185,14 +190,15 @@ export class StudioHistory {
 
   #save = Effect.fn("StudioHistory.save")(function* (this: StudioHistory, id: string, messageId?: string) {
     const project = this.#project(id);
-    if (!project) return;
+    if (!project) return false;
     const ready = yield* storedIO(async () => {
       if (existsSync(project.gitdir)) return true;
       if (!(await lstat(project.workspace)).isDirectory()) return false;
       return hasStudioGame(await readdir(project.workspace));
     });
-    if (!ready) return;
+    if (!ready) return false;
     yield* runWorker({ ...project, ...(messageId && /^[a-z0-9._:-]{1,128}$/iu.test(messageId) ? { messageId } : {}) });
+    return true;
   });
 
   previousFile = Effect.fn("StudioHistory.previousFile")(function* (

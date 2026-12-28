@@ -1641,6 +1641,12 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 
 - `~/OpenBot/Agents` contains one workspace per agent. A profile written by a release before the
   bot-to-agent rename holds them under `~/OpenBot/Bots`; the application moves them on first launch.
+- A project plan stays in the host database. The host keeps drafts, approved requirements,
+  tasks, Mission inputs and review records. Archiving a plan keeps these records. Members
+  with access to the Studio project can read its plan. When you generate a proposal, the
+  selected provider receives the planning context, including text you added from files.
+  An approved Mission sends task instructions and linked requirements to the coding provider.
+  The phone requests a summary and control permissions. It does not save a copy of the plan.
 - App Studio keeps earlier versions of app files in `app-studio-history` in the OpenBot
   data folder on the computer that hosts the project. This can include code, app settings,
   images, sounds and files that you later remove from the app. Saving a version does not

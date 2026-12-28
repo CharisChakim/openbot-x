@@ -7,6 +7,7 @@ import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
 import {
   isStudioHistoryResult,
+  isStudioProject,
   isStudioShareResult,
   type StudioHistoryInput,
   type StudioHistoryResult,
@@ -139,6 +140,11 @@ import {
 } from "@openbot/contracts/ipc";
 import { guardedListDecoder, optionalHistoryExtent, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { AcceptedOwnerTransfer, OwnerTransfer } from "@openbot/contracts/owner-transfer";
+import {
+  decodeProjectWorkResult,
+  type ProjectWorkRequest,
+  type ProjectWorkResult,
+} from "@openbot/contracts/project-work";
 import type { RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
@@ -253,6 +259,8 @@ import {
   CREDITS_HOLD_OWN_ROUTES,
 } from "@openbot/contracts/team-protocol/credits-hold-own-v1";
 import {
+  PROJECT_WORK_CAPABILITY,
+  PROJECT_WORK_ROUTE,
   supportsTeamCapability,
   TEAM_BROWSER_NAVIGATION_CAPABILITY,
   TEAM_WEB_CLIENT_PROTOCOL,
@@ -588,6 +596,7 @@ export interface WebWorkspaceRuntime {
   downloadPreview(attachmentId: string): Promise<WebFile>;
   sharedFile(path: string): Promise<WebFile>;
   workspaceFile(agentId: string, path: string, options?: { exactPath?: boolean }): Promise<WebFile>;
+  projectWork(input: ProjectWorkRequest): Promise<ProjectWorkResult>;
   studioHistory(input: StudioHistoryInput): Promise<StudioHistoryResult>;
   studioShare(input: StudioShareInput): Promise<StudioShareResult>;
   workspaceDirectory(agentId: string, path: string): Promise<WorkspaceDirectory>;
@@ -2178,6 +2187,10 @@ export function createWebWorkspaceRuntime(
         await request("GET", `${TEAM_API_ROUTES.workspaceFiles}?${query}`, {}, undefined, WEB_FILE_DOWNLOAD),
       );
     },
+    async projectWork(input) {
+      if (!supportsTeamCapability(capabilities, PROJECT_WORK_CAPABILITY)) return { kind: "error", code: "unavailable" };
+      return decodeProjectWorkResult(await request("POST", PROJECT_WORK_ROUTE, { ...input }));
+    },
     async studioHistory(input) {
       if (!capabilities.includes(STUDIO_HISTORY_CAPABILITY)) return { kind: "unavailable" };
       const waits = input.kind === "preview" ? WEB_FILE_DOWNLOAD : undefined;
@@ -2418,6 +2431,13 @@ export function createWebWorkspaceRuntime(
       return decodeUsageRefreshResult(await request("POST", USAGE_REFRESH_ROUTES.refresh, { provider }));
     },
     async createAgent(input) {
+      if (
+        input.quietStart &&
+        isStudioProject(input) &&
+        (!capabilities.includes(AGENT_QUIET_START_CAPABILITY) ||
+          !capabilities.includes(AGENT_CREATE_OPERATION_CAPABILITY))
+      )
+        throw new Error(currentText().t("error.team.agentInstallUnsupported"));
       if (input.firstRequest && !capabilities.includes(AGENT_FIRST_REQUEST_CAPABILITY))
         throw new Error(currentText().t("error.team.agentInstallUnsupported"));
       const { avatarColor, providerAccountId, quietStart, ...draft } = input;

@@ -14,6 +14,7 @@ import {
   type ServerSummary,
   type WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
+import { emptyProjectPrd, type ProjectWorkSnapshot } from "@openbot/contracts/project-work";
 import {
   AGENT_FIRST_REQUEST_CAPABILITY,
   TEAM_AGENT_CREATE_MODEL_CAPABILITY,
@@ -23,6 +24,7 @@ import { STUDIO_SHARE_CAPABILITY } from "@openbot/contracts/team-protocol/studio
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
 import rocketPicture from "@openbot/ui/assets/game-studio/starter-rocket.webp?inline";
+import { ProjectWork } from "@openbot/ui/features/game-studio/ProjectWork";
 import { currentText } from "@openbot/ui/text";
 import { onCleanup, untrack } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -282,6 +284,82 @@ export const SavedProjects: Story = {
   name: "Saved projects",
   render: () => <GameStudioInApp options={untrack(savedProjects)} />,
 };
+
+function plannedApp(review: boolean): ProjectWorkSnapshot {
+  const prd = {
+    ...emptyProjectPrd(),
+    overview: "A countdown for short study breaks.",
+    requirements: [
+      {
+        id: "R1",
+        title: "Pause the countdown",
+        criteria: "After a pause, the timer keeps its remaining time until Resume.",
+      },
+    ],
+  };
+  return {
+    agentId: rocketId,
+    sequence: 4,
+    brief: "Help students take a five-minute break without losing their place.",
+    prd,
+    version: 1,
+    versions: [{ version: 1, prd, approvedAt: 0 }],
+    archived: false,
+    items: [
+      {
+        id: "T1",
+        title: "Pause and resume",
+        feature: "Timer",
+        phase: "First release",
+        subfeature: "Controls",
+        instructions: "Add a pause button to the timer.",
+        priority: "P1",
+        manual: false,
+        criteria: "Pause keeps the remaining seconds.",
+        requirementIds: ["R1"],
+        dependencies: [],
+      },
+    ],
+    syncedVersion: 1,
+    proposal: null,
+    operations: ["read", "review", "stop", "save", "edit", "archive"],
+    mission: review
+      ? {
+          id: "timer",
+          state: "waiting",
+          waitReason: "review",
+          taskIds: ["T1"],
+          index: 0,
+          attempt: 1,
+          deliveryId: "delivery",
+          turnId: "turn",
+          startedAt: null,
+          elapsedMs: 42000,
+          evidence: { inputDigest: "before", outputDigest: "after", files: ["index.html"], completedAt: 0 },
+          actorId: "local",
+          pauseRequested: false,
+        }
+      : null,
+  };
+}
+function ProjectStory(props: { review: boolean }) {
+  const project = untrack(() => plannedApp(props.review));
+  return (
+    <div class="studio-panel" style={{ height: "100vh" }}>
+      <ProjectWork
+        title="Study timer"
+        model="Studio"
+        codex
+        initial={project}
+        onClose={() => {}}
+        onChange={() => {}}
+        execute={async () => ({ kind: "ok", project })}
+      />
+    </div>
+  );
+}
+export const ProjectPlan: Story = { name: "Project plan", render: () => <ProjectStory review={false} /> };
+export const MissionReview: Story = { name: "Mission review", render: () => <ProjectStory review /> };
 
 const HELPER_UPDATES = [
   "The rocket is ready. It has a red nose, two fins and a round window.",

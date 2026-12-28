@@ -5,6 +5,7 @@ import { Typography } from "heroui-native";
 import { useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
+import { ProjectMissionsSection } from "@/features/servers/components/project-missions-section";
 import { ServerAvatar } from "@/features/servers/components/server-avatar";
 import { ServerStatusLabel } from "@/features/servers/components/server-status-label";
 import { useOwnerHostedServerIds } from "@/features/servers/model/server-settings-access";
@@ -67,6 +68,7 @@ function ServerSettingsHome({ server }: { server: MobileServer }) {
     <SettingsContent>
       {canAdministerServer(server.role) ? <ServerIdentityForm server={server} /> : <ServerHeader server={server} />}
       <ServerGeneralSection serverId={server.id} />
+      <ProjectMissionsSection key={server.id} serverId={server.id} />
       <ServerPeopleSection server={server} />
       <ServerAiSection serverId={server.id} />
       <ServerDataSections serverId={server.id} />
