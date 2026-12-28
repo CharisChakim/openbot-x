@@ -1,3 +1,4 @@
+import { isOpenBotXAppName } from "@openbot/contracts/app-language";
 import type { AppInfo, UpdateStatus } from "@openbot/contracts/ipc";
 import { isUpdateActivePhase } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -21,7 +22,7 @@ export function createSettingsUpdatesStore(props: UpdatesStoreProps) {
   const [error, setError] = createSignal<string | null>(null);
 
   const presentation = createMemo(() => presentUpdateStatus(props.updateStatus));
-  const customDesktop = () => props.appInfo?.name === "OpenBot X" && !presentation().managed;
+  const customDesktop = () => isOpenBotXAppName(props.appInfo?.name) && !presentation().managed;
   const earlyAccess = () => props.value?.earlyAccessUpdates === true;
   const installedVersion = () =>
     props.updateStatus.currentVersion || props.appInfo?.version || currentText().t("settings.updates.versionUnknown");

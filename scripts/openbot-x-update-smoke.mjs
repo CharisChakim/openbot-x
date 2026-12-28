@@ -89,7 +89,7 @@ try {
     .flatMap((context) => context.pages())
     .find((page) => page.url().startsWith("openbot-app://app/index.html"));
   const info = await waitFor(() => main.evaluate(() => window.openbot?.getAppInfo()), "app identity");
-  assert.equal(info.name, "OpenBot X");
+  assert.equal(info.name, "Rakitron");
   assert.equal(info.version, version);
   assert.equal(info.variant, "production");
   assert(info.telemetryOff && info.telemetryDisabled);

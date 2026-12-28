@@ -37,7 +37,7 @@ function transferDetails(input: NourideBridgeRequest, state: NourideResult) {
   const text = input.action === "delegate" ? input.text : input.action === "returnResult" ? task?.result : task?.text;
   if (!direction || !text) return null;
   const toX = (direction === "toX") !== (input.action === "returnResult");
-  const target = toX ? "OpenBot X · " + pair.localAgentId : "Nouride · " + pair.agentId;
+  const target = toX ? "Rakitron · " + pair.localAgentId : "Nouride · " + pair.agentId;
   return { pair, text, target };
 }
 
@@ -65,7 +65,7 @@ export function nourideIpcHandlers({
         if (!before || owner !== getOwner()) return denied();
         const answer = await dialog.showMessageBox({
           type: "question",
-          title: "OpenBot X",
+          title: "Rakitron",
           message: translate("server.nouride.confirmTransfer"),
           detail: before.target + "\n\n" + before.text,
           buttons: [translate("common.cancel"), translate("common.continue")],

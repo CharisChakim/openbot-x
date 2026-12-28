@@ -1,7 +1,7 @@
 import { defineMessages } from "../../message";
 
 export const messages = defineMessages("app", {
-  "app.loading": "Loading OpenBot",
+  "app.loading": "Loading Rakitron",
   "app.leftPanel.resize": "Resize left sidebar",
   "app.host.thisMac": "This Mac",
   "app.host.thisComputer": "This computer",
@@ -348,8 +348,8 @@ export const messages = defineMessages("app", {
   "app.help.guides": "Guides",
   "app.help.discord": "Join the Discord",
   "app.help.reportProblem": "Report a problem",
-  "app.githubStar.title": "Like OpenBot so far?",
-  "app.githubStar.description": "A star on GitHub helps more people find OpenBot.",
+  "app.githubStar.title": "Like Rakitron so far?",
+  "app.githubStar.description": "A star on GitHub helps more people find Rakitron.",
   "app.githubStar.star": "Star on GitHub",
   "app.githubStar.notNow": "Not now",
   "app.githubStar.thanksTitle": "Thank you!",

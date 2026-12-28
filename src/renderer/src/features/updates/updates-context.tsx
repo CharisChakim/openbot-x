@@ -1,3 +1,4 @@
+import { isOpenBotXAppName } from "@openbot/contracts/app-language";
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { isUpdateBusyPhase } from "@openbot/contracts/ipc";
 import { customUpdateVersion, needsManualDownload } from "@openbot/ui/features/updates/update-status";
@@ -17,7 +18,7 @@ const Updates = createSimpleContext({
   init: () => {
     const platform = usePlatform();
     const [status, setStatus] = createSignal<UpdateStatus>(FALLBACK_UPDATE_STATUS);
-    const customDesktop = () => platform.appInfo()?.name === "OpenBot X";
+    const customDesktop = () => isOpenBotXAppName(platform.appInfo()?.name);
     const customVersion = () => (customDesktop() ? customUpdateVersion(status()) : null);
     let installing = false;
 

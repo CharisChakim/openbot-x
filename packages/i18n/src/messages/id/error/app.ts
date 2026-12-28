@@ -19,7 +19,7 @@ export const messages = {
   "error.nouride.network": "Server Nouride tidak dapat dijangkau. Periksa URL dan koneksinya.",
   "error.nouride.invalid":
     "Masukkan URL server Nouride dan token kontrol yang valid. Gunakan HTTPS, atau HTTP pada komputer ini.",
-  "error.nouride.unsupported": "Server ini tidak mendukung kontrol Nouride yang diperlukan OpenBot X.",
+  "error.nouride.unsupported": "Server ini tidak mendukung kontrol Nouride yang diperlukan Rakitron.",
   "error.nouride.storage": "Koneksi Nouride tidak dapat disimpan di penyimpanan aman komputer ini.",
   "error.nouride.attachment": "Lampirkan hingga 4 file, masing-masing maksimal 8 MiB.",
   "error.nouride.denied": "Tindakan Nouride ini tidak diizinkan.",

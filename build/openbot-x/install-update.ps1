@@ -92,7 +92,8 @@ function Assert-Product([string]$Folder, [string]$Version) {
         Assert-RegularPath $path
     }
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo("$Folder\OpenBot X.exe")
-    if ($info.ProductName -cne 'OpenBot X' -or $info.FileVersion -cne $Version -or
+    $product = if ($Version -ceq '0.96.9-x.1') { 'OpenBot X' } else { 'Rakitron' }
+    if ($info.ProductName -cne $product -or $info.FileVersion -cne $Version -or
         ![IO.File]::Exists("$Folder\resources\app.asar") -or [IO.File]::Exists("$Folder\resources\app-update.yml")) {
         throw 'wrong-product'
     }

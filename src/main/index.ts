@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir, uptime } from "node:os";
 import { join, resolve } from "node:path";
+import { isOpenBotXAppName } from "@openbot/contracts/app-language";
 import { parseInviteUrl, selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import {
   type AgentEvent,
@@ -265,7 +266,7 @@ try {
 const commandLineUserDataDirectory = app.commandLine.getSwitchValue("user-data-dir").trim();
 const packagedWindows = process.platform === "win32" && app.isPackaged;
 const studioTrial = packagedWindows && app.getName() === "OpenBot X Studio 021";
-const openBotX = studioTrial || (packagedWindows && app.getName() === "OpenBot X");
+const openBotX = studioTrial || (packagedWindows && isOpenBotXAppName(app.getName()));
 const updateDigest = process.env.OPENBOT_X_UPDATE_DIGEST;
 delete process.env.OPENBOT_X_UPDATE_DIGEST;
 const developmentProfile = !app.isPackaged ? readDevelopmentProfile(process.env.OPENBOT_DEV_PROFILE) : null;
@@ -334,7 +335,7 @@ if (
 if (commandLineUserDataDirectory) {
   app.setPath("userData", resolve(commandLineUserDataDirectory));
 } else if (openBotX) {
-  app.setPath("userData", join(app.getPath("appData"), app.getName()));
+  app.setPath("userData", join(app.getPath("appData"), studioTrial ? "OpenBot X Studio 021" : "OpenBot X"));
 } else if (!app.isPackaged) {
   app.commandLine.appendSwitch("disable-http-cache");
   app.setPath(
@@ -356,7 +357,7 @@ if (launchWorkingDirectory === "moved") {
 }
 if (launchWorkingDirectory === "unusable")
   logger.warn("OpenBot could not open its start folder, the home folder or the temporary folder.");
-app.setName(openBotX ? "OpenBot X" : "OpenBot");
+app.setName(openBotX ? "Rakitron" : "OpenBot");
 const systemTimezone =
   serverMode || hostedServer || localServerChild
     ? applyServerTimezone(join(app.getPath("userData"), SERVER_TIMEZONE_PREFERENCE_FILE), process.env)
@@ -1538,7 +1539,7 @@ function requestDesktopNotificationPermission(
       preference,
       showWelcome: () => {
         if (!Notification.isSupported()) return;
-        showRetainedNotification(new Notification({ title: "OpenBot", body: translate("notification.welcome") }));
+        showRetainedNotification(new Notification({ title: app.getName(), body: translate("notification.welcome") }));
       },
     }),
   );

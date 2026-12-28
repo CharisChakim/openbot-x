@@ -206,7 +206,7 @@ async function automatic(tag, from, source) {
   progress("test");
   execFileSync(bun, ["install", "--frozen-lockfile"], { cwd: checkout, env, stdio, windowsHide: true });
   if (git("-C", checkout, "write-tree") !== tree || git("-C", checkout, "diff", "--name-only")) return review();
-  run(gitPath, "-C", checkout, "commit", "-m", `Merge OpenBot ${tag} into OpenBot X`);
+  run(gitPath, "-C", checkout, "commit", "-m", `Merge OpenBot ${tag} into Rakitron`);
   const head = git("-C", checkout, "rev-parse", "HEAD");
   if (
     git("-C", checkout, "show", "-s", "--format=%P", head) !== `${source} ${commit}` ||
@@ -227,7 +227,7 @@ function candidate(from) {
   const config = parse(readFileSync(join(root, "electron-builder.x.yml"), "utf8"));
   const base = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
   const version = config.extraMetadata.version;
-  assert.equal(config.productName, "OpenBot X");
+  assert.equal(config.productName, "Rakitron");
   assert.equal(config.appId, "app.openbot.desktop.x");
   assert.equal(config.publish, null);
   assert(versionPattern.test(base) && version.startsWith(`${base}-x.`));

@@ -175,7 +175,7 @@ export function AppLogo(props: AppLogoProps) {
       }
       viewBox={`0 0 ${APP_LOGO_SIZE} ${APP_LOGO_SIZE}`}
       aria-hidden={props.interactive ? undefined : "true"}
-      aria-label={props.interactive ? (OPENBOT_X_BUILD ? "Animate OpenBot X logo" : "Animate OpenBot logo") : undefined}
+      aria-label={props.interactive ? (OPENBOT_X_BUILD ? "Animate Rakitron logo" : "Animate OpenBot logo") : undefined}
       role={props.interactive ? "button" : undefined}
       tabindex={props.interactive ? 0 : undefined}
       onClick={handleClick}

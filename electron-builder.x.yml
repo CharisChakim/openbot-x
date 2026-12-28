@@ -1,11 +1,12 @@
 extends: ./electron-builder.yml
 appId: app.openbot.desktop.x
-productName: OpenBot X
+productName: Rakitron
 extraMetadata:
   name: openbot-x
-  productName: OpenBot X
-  version: 0.96.9-x.1
+  productName: Rakitron
+  version: 0.96.9-x.2
 win:
+  executableName: OpenBot X
   icon: build/openbot-x/icon.ico
 protocols: []
 publish: null

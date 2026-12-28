@@ -20,7 +20,7 @@ const nouride = defineMessages("error.nouride", {
   "error.nouride.auth": "Nouride refused the control token. Check the token and connect again.",
   "error.nouride.network": "Could not reach the Nouride server. Check its URL and connection.",
   "error.nouride.invalid": "Enter a valid Nouride server URL and control token. Use HTTPS, or HTTP on this computer.",
-  "error.nouride.unsupported": "This server does not support the Nouride controls required by OpenBot X.",
+  "error.nouride.unsupported": "This server does not support the Nouride controls required by Rakitron.",
   "error.nouride.storage": "Could not save the Nouride connection in this computer’s secure storage.",
   "error.nouride.attachment": "Attach up to 4 files of 8 MiB each.",
   "error.nouride.denied": "This Nouride action is not permitted.",

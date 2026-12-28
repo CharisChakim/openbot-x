@@ -11,7 +11,7 @@ import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { agentTemplateShareOrigin } from "@openbot/contracts/agent-template-links";
-import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
+import { isOpenBotXAppName, OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
 import { type GameEngineStatus, isStudioProject } from "@openbot/contracts/game-studio";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
@@ -2471,7 +2471,7 @@ export async function createApplicationServices({
     ),
   );
   const secretCipher = safeStorageCipher("error.app.secretStorageUnavailable");
-  const isXVault = OPENBOT_X_BUILD || app.getName() === "OpenBot X";
+  const isXVault = OPENBOT_X_BUILD || isOpenBotXAppName(app.getName());
   const managedCredentialCipher = isXVault
     ? safeStorageCipher("error.app.secretStorageUnavailable", { requireSystemKeyring: true })
     : secretCipher;
@@ -5992,7 +5992,7 @@ export async function createApplicationServices({
   const updatesEnabled =
     !localServerChild &&
     app.isPackaged &&
-    app.getName() !== "OpenBot X" &&
+    !isOpenBotXAppName(app.getName()) &&
     !isNixStoreInstall() &&
     (hostedInstaller || (supportsInstalledUpdates(process.platform) && updateMetadataAvailable)) &&
     isValidSemver(currentVersion);

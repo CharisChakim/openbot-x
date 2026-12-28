@@ -25,6 +25,10 @@ export type AppLanguage = (typeof APP_LANGUAGES)[number];
 declare const __OPENBOT_X_BUILD__: boolean;
 export const OPENBOT_X_BUILD = typeof __OPENBOT_X_BUILD__ !== "undefined" && __OPENBOT_X_BUILD__;
 
+export function isOpenBotXAppName(name: string | null | undefined): boolean {
+  return name === "OpenBot X" || name === "Rakitron";
+}
+
 export function openBotXLanguage(language: AppLanguage): "en" | "id" {
   return language === "id" ? "id" : "en";
 }

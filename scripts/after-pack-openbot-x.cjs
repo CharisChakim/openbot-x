@@ -44,7 +44,7 @@ module.exports = async function keepOneChromiumNotice({ appOutDir, electronPlatf
       break;
     }
   }
-  if (!xEyes) throw new Error("Rebuild the OpenBot X renderer with OPENBOT_X_BUILD=1 before packaging.");
+  if (!xEyes) throw new Error("Rebuild the Rakitron renderer with OPENBOT_X_BUILD=1 before packaging.");
   const brandDirectory = join(appOutDir, "resources", "icons", "openbot-x");
   await mkdir(brandDirectory, { recursive: true });
   await copyFile(join(__dirname, "../build/openbot-x/icon.png"), join(brandDirectory, "icon.png"));

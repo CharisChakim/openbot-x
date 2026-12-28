@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { CHROME_EXTENSION_URL } from "@openbot/contracts/browser-extension";
 import { bugReportFormUrl } from "@openbot/contracts/feedback";
 import { HOSTED_SERVER_CONTACT_URL } from "@openbot/contracts/hosted-servers";
@@ -91,7 +92,7 @@ const EXTERNAL_DESTINATIONS: Record<ExternalDestination, string | ((translate: A
   changelog: "https://openbot.run/changelog",
   guides: "https://openbot.run/guides",
   discord: "https://discord.openbot.run",
-  github: "https://github.com/openbot-hub/openbot",
+  github: OPENBOT_X_BUILD ? "https://github.com/CharisChakim/rakitron" : "https://github.com/openbot-hub/openbot",
   x: "https://x.com/OpenBot_",
   threads: "https://www.threads.com/@openbot.run",
   instagram: "https://www.instagram.com/openbot.run/",

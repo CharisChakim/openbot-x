@@ -1,9 +1,14 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="apps/auth-api/public/email/logo-felt-light.png">
-    <img src="apps/auth-api/public/email/logo-felt-dark.png" alt="OpenBot" width="216">
-  </picture>
-</h1>
+# Rakitron
+
+![Rakitron sky-blue mascot with X-shaped eyes](build/openbot-x/icon.svg)
+
+Rakitron is an independently maintained, noncommercial derivative of [OpenBot](https://github.com/openbot-hub/openbot), originally developed by Synthetify Labs. It is not an official OpenBot release. See [LICENSE](LICENSE) and [NOTICE](NOTICE); commercial use requires a separate license.
+
+This Windows build extends OpenBot’s App Studio with a structured workflow inspired by [Undagi](https://github.com/CharisChakim/undagi): a brief, approved PRD and acceptance criteria, dependency-linked tasks, scoped Codex Missions, output checks and human review. Mission execution currently supports self-contained HTML with Codex; planning can use compatible text providers.
+
+Rakitron retains the legacy OpenBot X executable name, Windows app ID, local profile and update manifest identity for compatibility. The Windows app, installer metadata and new shortcuts use the Rakitron brand. Follow this fork at [CharisChakim/rakitron](https://github.com/CharisChakim/rakitron). The upstream links and documentation below refer to the original OpenBot product, not a Rakitron download or hosted service.
+
+## Original OpenBot documentation
 
 <p align="center">
   <strong>Run a team of AI agents on your computer.</strong><br>

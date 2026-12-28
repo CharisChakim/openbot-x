@@ -1012,7 +1012,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "save_api_key",
     description: [
-      "Save an API key, token or password from a person’s request in your OpenBot chat. OpenBot X stores it in the Vault for your agent only.",
+      "Save an API key, token or password from a person’s request in your OpenBot chat. Rakitron stores it in the Vault for your agent only.",
       "The result reports added or updated, the name and permitted access. Never repeat the key.",
     ].join(" "),
     shape: saveApiKeyToolSchema.shape,

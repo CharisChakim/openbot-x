@@ -1,3 +1,4 @@
+import { isOpenBotXAppName } from "@openbot/contracts/app-language";
 import type { TranslatedLocale } from "@openbot/i18n";
 import { summarizeWhatsNew, type WhatsNewNotes } from "@openbot/ui/features/updates/whats-new";
 import { createEffect, createStore, onSettled } from "solid-js";
@@ -78,7 +79,7 @@ const WhatsNew = createSimpleContext({
     }
 
     const supportsOfficial = () =>
-      platform.appInfo()?.name === "OpenBot X" && !platform.secondaryWindow && !platform.landingPreview;
+      isOpenBotXAppName(platform.appInfo()?.name) && !platform.secondaryWindow && !platform.landingPreview;
 
     async function showOfficial(version = "") {
       if (!supportsOfficial()) return;
@@ -128,7 +129,7 @@ const WhatsNew = createSimpleContext({
     createEffect(platform.appInfo, (info) => {
       if (initialized || platform.landingPreview || !platform.appInfoLoadedFromHost()) return;
       const current = releaseVersion(
-        info?.name === "OpenBot X" ? info.version.replace(/-x\.\d+$/u, "") : (info?.version ?? null),
+        info && isOpenBotXAppName(info.name) ? info.version.replace(/-x\.\d+$/u, "") : (info?.version ?? null),
       );
       if (current === null) return;
       initialized = true;

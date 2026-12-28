@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { Toaster } from "@openbot/ui";
 import { installPointerFocusGuard } from "@openbot/ui/pointer-focus";
 import { render } from "@solidjs/web";
@@ -18,6 +19,7 @@ import { startRendererTiming } from "./renderer-timing";
 import "./styles.css";
 
 const root = document.getElementById("root");
+if (OPENBOT_X_BUILD) document.title = "Rakitron";
 
 if (!root) {
   throw new Error("Renderer root element was not found.");

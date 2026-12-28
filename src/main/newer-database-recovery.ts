@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { isOpenBotXAppName } from "@openbot/contracts/app-language";
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
 import type { AppTextKey, AppTranslate } from "@openbot/i18n";
@@ -90,7 +91,7 @@ async function createRecoveryUpdater(
   const currentVersion = app.getVersion();
   if (
     !app.isPackaged ||
-    app.getName() === "OpenBot X" ||
+    isOpenBotXAppName(app.getName()) ||
     isNixStoreInstall() ||
     !supportsInstalledUpdates(process.platform) ||
     !existsSync(join(process.resourcesPath, "app-update.yml")) ||

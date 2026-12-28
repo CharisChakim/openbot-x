@@ -1,3 +1,4 @@
+import { isOpenBotXAppName } from "@openbot/contracts/app-language";
 import { isNewerRelease, isValidSemver } from "@openbot/contracts/release-version";
 import { toast } from "@openbot/ui";
 import { customUpdateVersion } from "@openbot/ui/features/updates/update-status";
@@ -24,7 +25,7 @@ export function createOfficialReleaseToast(
   if (platform.secondaryWindow || platform.landingPreview) return;
 
   createEffect(
-    () => (platform.appInfo()?.name === "OpenBot X" ? updates.status() : null),
+    () => (isOpenBotXAppName(platform.appInfo()?.name) ? updates.status() : null),
     (status) => {
       if (!status) return;
       const { phase, message } = status;
@@ -46,7 +47,7 @@ export function createOfficialReleaseToast(
   );
 
   createEffect(
-    () => platform.appInfo()?.name === "OpenBot X",
+    () => isOpenBotXAppName(platform.appInfo()?.name),
     (enabled) => {
       if (!enabled) return;
       let disposed = false;
