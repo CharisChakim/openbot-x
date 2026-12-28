@@ -100,7 +100,7 @@ try {
   }, "completed desktop startup");
   report.loadingBar = true;
   if (!desktop.pid) throw new Error("Missing disposable desktop PID");
-  const native = await waitFor(() => {
+  const native = await waitFor(async () => {
     const result = execFileSync(
       join(env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
       [
