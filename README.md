@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/rakitron-logo.svg" alt="Rakitron kite logo" width="156" height="156">
+</p>
+
 # Rakitron
 
 **A local-first AI workspace for building software, from idea to execution.**
