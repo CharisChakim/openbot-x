@@ -249,6 +249,7 @@ import {
   defaultAssistanceSettings,
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { STORY_MARKETPLACE_AGENTS } from "@openbot/ui/features/marketplace/marketplace-story-fixtures";
 import {
   AGENT_IMPORT_PREVIEW,
   AGENT_IMPORT_SKILL,
@@ -272,7 +273,6 @@ import {
   STORY_FOREIGN_SERVER_ID,
   STORY_HOSTED_SITES,
   STORY_MARKETPLACE_AGENT_DETAILS,
-  STORY_MARKETPLACE_AGENTS,
   STORY_MCP_SERVERS,
   STORY_MODELS,
   STORY_PRESENCE,
@@ -694,6 +694,29 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     emitAgentEvent({ type: "provider-accounts-changed", parts: ["accounts"] });
     return agentStatus;
   };
+  const connectMockAccount = (
+    provider: AgentProviderId,
+    accountId: string | null | undefined,
+    newAccount: (position: number) => Pick<ProviderAccountStatus, "email" | "usesApiKey">,
+  ): AgentStatus =>
+    clone(
+      changeProviderAccounts(provider, (accounts) =>
+        accountId
+          ? accounts.map((account) =>
+              account.id === accountId ? { ...account, state: "connected", message: null } : account,
+            )
+          : [
+              ...accounts,
+              {
+                id: `a${(accounts.length + 1).toString(16).padStart(16, "0")}`,
+                label: null,
+                state: "connected",
+                message: null,
+                ...newAccount(accounts.length + 1),
+              },
+            ],
+      ),
+    );
   let agents = clone(options.agents ?? STORY_AGENT_SUMMARIES);
   const agentNotificationLevels = new Map<string, Map<string, ServerNotificationLevel>>();
   const followUps = new Map<string, FollowUpSnapshot>(
@@ -904,8 +927,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   };
   const sessionSettings = new Map<string, AgentSessionSettings>();
   function previewSessionSettings(agentId: string): AgentSessionSettings {
-    const agent = agents.find((candidate) => candidate.id === agentId);
-    if (!agent) throw new Error("Agent not found");
+    const agent = requireMockAgent(agentId);
     let value = sessionSettings.get(agentId);
     if (!value || value.providerIdentity !== agent.provider) {
       value = {
@@ -2121,45 +2143,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       providerApiKeys.delete(provider);
       return clone(agentStatus);
     },
-    connectProviderAccount: async ({ provider, accountId }) => {
-      const changed = changeProviderAccounts(provider, (accounts) =>
-        accountId
-          ? accounts.map((account) =>
-              account.id === accountId ? { ...account, state: "connected", message: null } : account,
-            )
-          : [
-              ...accounts,
-              {
-                id: `a${(accounts.length + 1).toString(16).padStart(16, "0")}`,
-                label: null,
-                email: `account${accounts.length + 1}@example.com`,
-                state: "connected",
-                message: null,
-              },
-            ],
-      );
-      return clone(changed);
-    },
-    connectProviderAccountKey: async ({ provider, accountId }) => {
-      const changed = changeProviderAccounts(provider, (accounts) =>
-        accountId
-          ? accounts.map((account) =>
-              account.id === accountId ? { ...account, state: "connected", message: null } : account,
-            )
-          : [
-              ...accounts,
-              {
-                id: `a${(accounts.length + 1).toString(16).padStart(16, "0")}`,
-                label: null,
-                email: null,
-                state: "connected",
-                message: null,
-                ...(agentProviderDescriptor(provider).accountApiKeySignIn ? { usesApiKey: true } : {}),
-              },
-            ],
-      );
-      return clone(changed);
-    },
+    connectProviderAccount: async ({ provider, accountId }) =>
+      connectMockAccount(provider, accountId, (position) => ({ email: `account${position}@example.com` })),
+    connectProviderAccountKey: async ({ provider, accountId }) =>
+      connectMockAccount(provider, accountId, () => ({
+        email: null,
+        ...(agentProviderDescriptor(provider).accountApiKeySignIn ? { usesApiKey: true } : {}),
+      })),
     cancelProviderAccountSignIn: async () => clone(agentStatus),
     renameProviderAccount: async ({ provider, accountId, label }) =>
       clone(
@@ -2931,8 +2921,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       listInstalledSkills: async (agentId) => clone(readInstalledSkills(agentId)),
       ...mockChannels,
       getAgentAdminSettings: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return {
           access: agent.access ?? DEFAULT_AGENT_ACCESS,
           autoApprove: agentAutoApprovalEnabled(approvalAutomation, agentId),
@@ -2940,8 +2929,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         };
       },
       getAgentHostSettings: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return {
           computerUse: agentComputerUseEnabled(agent),
           allowAutomation: agentAutomationAllowed(agent, agentDefaults),
@@ -2954,8 +2942,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return api.agent.getAgentHostSettings(input.agentId);
       },
       getAgentBackupModels: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return { backupModels: agent.backupModels ?? null, usageLimitReturn: agent.usageLimitReturn ?? null };
       },
       updateAgentBackupModels: async (input) => {
@@ -3022,8 +3009,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         requireMockAgent(agentId);
       },
       getAgentNewChat: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return { allowNewChat: agentNewChatAllowed(agent, agentDefaults) };
       },
       updateAgentNewChat: async (input) => {
@@ -3034,8 +3020,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       publishAgentTemplate: (input) => api.agentTemplates.publish(input),
       unpublishAgentTemplate: (agentId) => api.agentTemplates.unpublish(agentId),
       getAgentPlanCard: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return { quickAcknowledgement: agentQuickAcknowledgementEnabled(agent, agentDefaults) };
       },
       updateAgentPlanCard: async (input) => {
@@ -3043,7 +3028,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return api.agent.getAgentPlanCard(input.agentId);
       },
       getAgentEmailSend: async (agentId) => {
-        if (!agents.some((candidate) => candidate.id === agentId)) throw new Error("Agent not found");
+        requireMockAgent(agentId);
         const { enabled } = await api.email.settings();
         return { emailEnabled: enabled, sendWithoutAsking: enabled && emailSendersWithoutAsking.has(agentId) };
       },
@@ -3053,8 +3038,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return api.agent.getAgentEmailSend(agentId);
       },
       getAgentBuiltinMemory: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return { memory: agentMemoryEnabled(agent) };
       },
       updateAgentBuiltinMemory: async (input) => {
@@ -3062,8 +3046,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return api.agent.getAgentBuiltinMemory(input.agentId);
       },
       getAgentMemorySource: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         const source = agentExternalMemory(agent);
         const config = source ? mcpServers.find((candidate) => candidate.id === source.mcpServerId) : undefined;
         const selfHosted = source !== null && config !== undefined && agentMemoryAppUsesSelfHosted(source.app, config);
@@ -3102,8 +3085,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return api.agent.getAgentMemorySource(input.agentId);
       },
       getAgentFastMode: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return { fastMode: agent.fastMode ?? null, ...(agent.fastMode && agent.ultrafast ? { ultrafast: true } : {}) };
       },
       updateAgentFastMode: async (input) => {
@@ -3149,8 +3131,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         emitAgentEvent({ type: "browser-profiles-changed" });
       },
       getAgentBrowserProfile: async (agentId) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         return agentBrowserProfile(agent);
       },
       updateAgentBrowserProfile: async ({ agentId, profile }) => {
@@ -3238,8 +3219,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       listBrowserTabProfiles: async () => [],
       updateAgentAdminSettings: async ({ agentId, access, autoApprove }) => {
-        const agent = agents.find((candidate) => candidate.id === agentId);
-        if (!agent) throw new Error("Agent not found");
+        const agent = requireMockAgent(agentId);
         if (access !== undefined) {
           agents = agents.map((candidate) => (candidate.id === agentId ? { ...candidate, access } : candidate));
           emitAgentEvent({ type: "agents-changed", agents });
@@ -3407,8 +3387,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       createAgent: (input) => createMockAgent(input, !input.firstRequest),
       duplicateAgent: async (agentId) => {
-        const source = agents.find((agent) => agent.id === agentId);
-        if (!source) throw new Error("Agent not found");
+        const source = requireMockAgent(agentId);
         const {
           id: _sourceId,
           workspacePath: _sourceWorkspacePath,
@@ -3483,8 +3462,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return clone({ agent, layout: sidebarLayout });
       },
       updateAgent: async (input) => {
-        const current = agents.find((agent) => agent.id === input.agentId);
-        if (!current) throw new Error("Agent not found");
+        const current = requireMockAgent(input.agentId);
         if (input.ultrafast !== undefined && input.fastMode === undefined) throw new Error("Invalid fast mode value.");
         const {
           agentId: _agentId,
@@ -3540,8 +3518,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         emitAgentEvent({ type: "agents-changed", agents });
       },
       setAvatar: async (input) => {
-        const current = agents.find((agent) => agent.id === input.agentId);
-        if (!current) throw new Error("Agent not found");
+        const current = requireMockAgent(input.agentId);
         const avatarUrl = input.image
           ? URL.createObjectURL(new Blob([new Uint8Array(input.image.bytes)], { type: input.image.mimeType }))
           : null;
@@ -4740,14 +4717,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
         enabled: [...voiceAudioProviders],
       }),
-      setVoiceAudio: async ({ provider, enabled }) => {
+      setVoiceAudio: async ({ provider, enabled }, serverId) => {
         voiceAudioProviders = enabled
           ? [...new Set([...voiceAudioProviders, provider])]
           : voiceAudioProviders.filter((candidate) => candidate !== provider);
-        return {
-          available: [...new Set(allModels().flatMap((model) => (model.hearsAudio ? [model.provider] : [])))],
-          enabled: [...voiceAudioProviders],
-        };
+        return api.hostAdmin.getVoiceAudio(serverId);
       },
       getMediaApprovalCredits: async () => clone(mediaApprovalCredits),
       setMediaApprovalCredits: async (update) => {
@@ -4792,7 +4766,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           stored: variable.sensitive,
         })),
       }),
-      setProviderEnvironment: async ({ provider, variables }): Promise<ProviderEnvironment> => {
+      setProviderEnvironment: async ({ provider, variables }, serverId): Promise<ProviderEnvironment> => {
         const previous = providerVariables.get(provider) ?? [];
         const names = variables.map((variable) => variable.name.trim());
         const next = variables.map((variable, index) => {
@@ -4806,15 +4780,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           return { name, value, sensitive: variable.sensitive };
         });
         providerVariables.set(provider, next);
-        return {
-          provider,
-          variables: next.map((variable) => ({
-            name: variable.name,
-            value: variable.sensitive ? "" : variable.value,
-            sensitive: variable.sensitive,
-            stored: variable.sensitive,
-          })),
-        };
+        return api.hostAdmin.getProviderEnvironment(provider, serverId);
       },
       getModelVisibility: async (provider) => modelVisibility(provider),
       setModelVisibility: async (input) => {
@@ -4828,7 +4794,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         ...clone(agentAccess),
         mine: Object.fromEntries(agents.map((agent) => [agent.id, "manage" as const])),
       }),
-      setAgentAccess: async (input) => {
+      setAgentAccess: async (input, serverId) => {
         const change = parseAgentAccessChange(input);
         if (change.revision !== agentAccess.revision) throw new Error(sourceText("error.team.agentAccessStale"));
         const names = {
@@ -4844,10 +4810,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           ...serverAudit,
         ];
         agentAccess = { ...change, revision: change.revision + 1 };
-        return {
-          ...clone(agentAccess),
-          mine: Object.fromEntries(agents.map((agent) => [agent.id, "manage" as const])),
-        };
+        return api.hostAdmin.getAgentAccess(serverId);
       },
       getAuditLog: async () => ({ entries: clone(serverAudit) }),
     },

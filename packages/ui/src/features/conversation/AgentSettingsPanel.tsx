@@ -83,6 +83,7 @@ import {
   avatarStyleForSeed,
   bloubAvatarProfile,
   isAvatarColorChoice,
+  randomAvatarFace,
   SUPPORTED_AVATAR_SILHOUETTES,
   type SupportedAvatarSilhouetteId,
 } from "@openbot/ui/bloub-avatar";
@@ -1011,67 +1012,18 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     );
   };
 
-  async function saveComputerUse(next: boolean): Promise<void> {
+  async function saveSwitch(
+    key: "computerUse" | "allowAutomation" | "allowNewChat" | "quickAcknowledgement" | "memory",
+    next: boolean,
+  ): Promise<void> {
     const agentId = props.agent.id;
     setDraft((state) => {
-      state.computerUse = next;
+      state[key] = next;
     });
-    if (await saveAgentPatch({ computerUse: next }, agentId)) return;
-    if (!disposed && props.agent.id === agentId && draft.computerUse === next) {
+    if (await saveAgentPatch({ [key]: next }, agentId)) return;
+    if (!disposed && props.agent.id === agentId && draft[key] === next) {
       setDraft((state) => {
-        state.computerUse = !next;
-      });
-    }
-  }
-
-  async function saveAllowAutomation(next: boolean): Promise<void> {
-    const agentId = props.agent.id;
-    setDraft((state) => {
-      state.allowAutomation = next;
-    });
-    if (await saveAgentPatch({ allowAutomation: next }, agentId)) return;
-    if (!disposed && props.agent.id === agentId && draft.allowAutomation === next) {
-      setDraft((state) => {
-        state.allowAutomation = !next;
-      });
-    }
-  }
-
-  async function saveAllowNewChat(next: boolean): Promise<void> {
-    const agentId = props.agent.id;
-    setDraft((state) => {
-      state.allowNewChat = next;
-    });
-    if (await saveAgentPatch({ allowNewChat: next }, agentId)) return;
-    if (!disposed && props.agent.id === agentId && draft.allowNewChat === next) {
-      setDraft((state) => {
-        state.allowNewChat = !next;
-      });
-    }
-  }
-
-  async function saveQuickAcknowledgement(next: boolean): Promise<void> {
-    const agentId = props.agent.id;
-    setDraft((state) => {
-      state.quickAcknowledgement = next;
-    });
-    if (await saveAgentPatch({ quickAcknowledgement: next }, agentId)) return;
-    if (!disposed && props.agent.id === agentId && draft.quickAcknowledgement === next) {
-      setDraft((state) => {
-        state.quickAcknowledgement = !next;
-      });
-    }
-  }
-
-  async function saveMemory(next: boolean): Promise<void> {
-    const agentId = props.agent.id;
-    setDraft((state) => {
-      state.memory = next;
-    });
-    if (await saveAgentPatch({ memory: next }, agentId)) return;
-    if (!disposed && props.agent.id === agentId && draft.memory === next) {
-      setDraft((state) => {
-        state.memory = !next;
+        state[key] = !next;
       });
     }
   }
@@ -1641,7 +1593,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     size="sm"
                     aria-label={t("agentSettings.computerUse.title")}
                     checked={draft.computerUse}
-                    onChange={(next) => void saveComputerUse(next)}
+                    onChange={(next) => void saveSwitch("computerUse", next)}
                   />
                 </div>
               </Show>
@@ -1655,7 +1607,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     size="sm"
                     aria-label={t("agentSettings.automation.title")}
                     checked={draft.allowAutomation}
-                    onChange={(next) => void saveAllowAutomation(next)}
+                    onChange={(next) => void saveSwitch("allowAutomation", next)}
                   />
                 </div>
               </Show>
@@ -1797,7 +1749,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     size="sm"
                     aria-label={t("agentSettings.agentNewChat.title")}
                     checked={draft.allowNewChat}
-                    onChange={(next) => void saveAllowNewChat(next)}
+                    onChange={(next) => void saveSwitch("allowNewChat", next)}
                   />
                 </div>
               </Show>
@@ -1811,7 +1763,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     size="sm"
                     aria-label={t("agentSettings.quickAcknowledgement.title")}
                     checked={draft.quickAcknowledgement}
-                    onChange={(next) => void saveQuickAcknowledgement(next)}
+                    onChange={(next) => void saveSwitch("quickAcknowledgement", next)}
                   />
                 </div>
               </Show>
@@ -1841,7 +1793,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                     size="sm"
                     aria-label={t("agentSettings.builtinMemory.title")}
                     checked={draft.memory}
-                    onChange={(next) => void saveMemory(next)}
+                    onChange={(next) => void saveSwitch("memory", next)}
                   />
                 </div>
               </Show>
@@ -2012,18 +1964,3 @@ const FELT_STYLE_LABELS = {
   moss: "agentSettings.avatar.collectionMoss",
   ember: "agentSettings.avatar.collectionEmber",
 } as const satisfies Record<XFeltStyle | "classic", AppTextKey>;
-
-function randomAvatarFace(current: { shape: SupportedAvatarSilhouetteId; expression: ExpressionId }): {
-  shape: SupportedAvatarSilhouetteId;
-  expression: ExpressionId;
-} {
-  return {
-    shape: randomOther(SUPPORTED_AVATAR_SILHOUETTES, current.shape),
-    expression: randomOther(AVATAR_EXPRESSIONS, current.expression),
-  };
-}
-
-function randomOther<T>(items: readonly T[], current: T): T {
-  const others = items.filter((item) => item !== current);
-  return others[Math.floor(Math.random() * others.length)] ?? current;
-}

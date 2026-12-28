@@ -23,6 +23,7 @@ import { type JSX, Portal } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
+import type { TooltipPosition } from "./AnchoredTooltip";
 import { CloseIcon } from "./ConversationIcons";
 import { ImageLightbox, type ImageLightboxOpening } from "./ImageLightbox";
 import { safeBrowserUrl } from "./RichMessageText";
@@ -31,7 +32,6 @@ import {
   QuoteSelectionButton,
   type QuoteShortcutModifier,
   releaseSelectionAction,
-  type SelectionActionsPosition,
   selectionActionsPosition,
   showSelectionAction,
 } from "./SelectionActions";
@@ -489,7 +489,7 @@ function PageQuoteAction(props: {
   onQuote: () => void;
 }) {
   const { t } = useText();
-  const [position, setPosition] = createSignal<SelectionActionsPosition | null>(null);
+  const [position, setPosition] = createSignal<TooltipPosition | null>(null);
   let bar: HTMLDivElement | undefined;
 
   const place = () => {

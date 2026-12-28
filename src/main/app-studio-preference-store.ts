@@ -1,18 +1,12 @@
 import { type AppStudioSetting, DEFAULT_APP_STUDIO } from "@openbot/contracts/ipc";
-import { isBoolean, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
-import { PreferenceFileFailure, PreferenceStore } from "./preference-file";
+import { createEnabledPreferenceStore, PreferenceFileFailure, type PreferenceStore } from "./preference-file";
 
 type AppStudioPreferenceStore = PreferenceStore<AppStudioSetting>;
 
 export function createAppStudioPreferenceStore(path: string): AppStudioPreferenceStore {
-  return new PreferenceStore({
-    path,
-    defaultValue: DEFAULT_APP_STUDIO,
-    decode: (parsed) =>
-      isDynamicRecord(parsed) && parsed.version === 1 && isBoolean(parsed.enabled) ? { enabled: parsed.enabled } : null,
-  });
+  return createEnabledPreferenceStore(path, DEFAULT_APP_STUDIO);
 }
 
 export type AppStudioControl = ReturnType<typeof appStudioControl>;
