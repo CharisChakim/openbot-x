@@ -55,6 +55,14 @@
   transform-origin: 71.2% 48.8%;
 }
 
+.app-logo[data-brand="x"] .app-logo-eye-left {
+  transform-origin: 37.5% 50.39%;
+}
+
+.app-logo[data-brand="x"] .app-logo-eye-right {
+  transform-origin: 62.5% 50.39%;
+}
+
 .app-logo[data-animation="blink"]:where([data-blink]) .app-logo-eye {
   animation: app-logo-blink 192ms cubic-bezier(0.77, 0, 0.175, 1);
 }

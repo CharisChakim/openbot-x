@@ -2,10 +2,12 @@ export const APP_LOGO_SIZE = 240;
 export const APP_LOGO_CORNER = 50;
 
 export const X_LOGO_SKY = "#1683BF";
-export const X_LOGO_STROKE = 20;
+export const X_LOGO_SIZE = 256;
+export const X_LOGO_BODY = "M108 25Q128 6 148 25L227 99Q248 120 228 142L150 226Q128 251 106 226L27 142Q7 120 28 99Z";
+export const X_LOGO_STROKE = 18;
 export const X_LOGO_EYE_PATHS = {
-  left: "M45 91 Q66 118 92 140 M92 91 Q67 110 46 140",
-  right: "M148 91 Q169 118 194 140 M194 91 Q168 110 149 140",
+  left: "M79 112l34 34m0-34l-34 34",
+  right: "M143 112l34 34m0-34l-34 34",
 } as const;
 
 export const APP_LOGO_EYE_POINTS = {

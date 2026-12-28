@@ -4,7 +4,9 @@ import {
   APP_LOGO_CORNER,
   APP_LOGO_EYE_POINTS,
   APP_LOGO_SIZE,
+  X_LOGO_BODY,
   X_LOGO_EYE_PATHS,
+  X_LOGO_SIZE,
   X_LOGO_SKY,
   X_LOGO_STROKE,
 } from "./app-logo-shape";
@@ -173,7 +175,7 @@ export function AppLogo(props: AppLogoProps) {
           ? { "--app-logo-background": X_LOGO_SKY, "--app-logo-eye": "#fff", "--app-logo-stroke": `${X_LOGO_STROKE}px` }
           : undefined
       }
-      viewBox={`0 0 ${APP_LOGO_SIZE} ${APP_LOGO_SIZE}`}
+      viewBox={`0 0 ${OPENBOT_X_BUILD ? X_LOGO_SIZE : APP_LOGO_SIZE} ${OPENBOT_X_BUILD ? X_LOGO_SIZE : APP_LOGO_SIZE}`}
       aria-hidden={props.interactive ? undefined : "true"}
       aria-label={props.interactive ? (OPENBOT_X_BUILD ? "Animate Rakitron logo" : "Animate OpenBot logo") : undefined}
       role={props.interactive ? "button" : undefined}
@@ -183,13 +185,17 @@ export function AppLogo(props: AppLogoProps) {
       onPointerLeave={handlePointerLeave}
       onPointerMove={handlePointerMove}
     >
-      <rect
-        class="app-logo-background"
-        width={APP_LOGO_SIZE}
-        height={APP_LOGO_SIZE}
-        rx={APP_LOGO_CORNER}
-        ry={APP_LOGO_CORNER}
-      />
+      {OPENBOT_X_BUILD ? (
+        <path class="app-logo-background" d={X_LOGO_BODY} />
+      ) : (
+        <rect
+          class="app-logo-background"
+          width={APP_LOGO_SIZE}
+          height={APP_LOGO_SIZE}
+          rx={APP_LOGO_CORNER}
+          ry={APP_LOGO_CORNER}
+        />
+      )}
       <g class="app-logo-eye-motion">
         {OPENBOT_X_BUILD ? (
           <path class="app-logo-eye app-logo-eye-left" d={X_LOGO_EYE_PATHS.left} />
