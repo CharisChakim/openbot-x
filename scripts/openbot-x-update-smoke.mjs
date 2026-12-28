@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -99,6 +99,28 @@ try {
     return state.lastGoodVersion === version && state.consecutiveFailures === 0;
   }, "completed desktop startup");
   report.loadingBar = true;
+  if (!desktop.pid) throw new Error("Missing disposable desktop PID");
+  const native = await waitFor(() => {
+    const result = execFileSync(
+      join(env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe"),
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        join(root, "scripts/rakitron-taskbar-native-check.ps1"),
+        "-DesktopPid",
+        String(desktop.pid),
+        "-ProfilePath",
+        profile,
+      ],
+      { encoding: "utf8", windowsHide: true },
+    );
+    return JSON.parse(result);
+  }, "Rakitron taskbar relaunch icon and native window icons");
+  assert(native.passed);
+  report.taskbar = native;
   const update = await main.evaluate(() => window.openbot.update.getStatus());
   assert(!update.stagedVersion && update.phase !== "ready");
   const db = new DatabaseSync(join(profile, "openbot.db"), { readOnly: true });

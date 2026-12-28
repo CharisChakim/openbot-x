@@ -734,7 +734,7 @@ function applyAppIconColor(color: AppLogoColor, chosen: boolean): void {
   showAppIcon(icon);
   if (ownsLinuxDesktopEntry) Effect.runFork(updateLinuxLauncherIcon({ environment: process.env, iconPath }));
   if (process.platform === "win32" && app.isPackaged)
-    updateWindowsTaskbarIcon(openBotX || color === DEFAULT_APP_LOGO_COLOR ? null : icon);
+    updateWindowsTaskbarIcon(openBotX || color !== DEFAULT_APP_LOGO_COLOR ? icon : null);
 }
 
 const windowsTaskbarIconGate = Semaphore.makeUnsafe(1);
@@ -761,7 +761,12 @@ function showWindowsTaskbarIdentity(iconPath: string | null, defaultIcon: boolea
     app.on("browser-window-created", (_event, window) => {
       if (windowsTaskbarIdentity) setWindowTaskbarIdentity(window, windowsTaskbarIdentity);
     });
-  const identity = { appId: WINDOWS_APP_USER_MODEL_ID, executablePath: process.execPath, iconPath };
+  const identity = {
+    appId: WINDOWS_APP_USER_MODEL_ID,
+    executablePath: process.execPath,
+    iconPath,
+    relaunchDisplayName: app.getName(),
+  };
   windowsTaskbarIdentity = identity;
   for (const window of BrowserWindow.getAllWindows()) setWindowTaskbarIdentity(window, identity);
 }

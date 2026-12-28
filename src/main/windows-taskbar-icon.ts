@@ -26,6 +26,7 @@ export interface WindowsTaskbarIdentity {
   appId: string;
   executablePath: string;
   iconPath: string;
+  relaunchDisplayName: string;
 }
 
 class WindowsTaskbarIconFailure extends Schema.TaggedError<WindowsTaskbarIconFailure>()("WindowsTaskbarIconFailure", {
@@ -90,9 +91,9 @@ function isInFolder(path: string | undefined, folder: string): boolean {
   );
 }
 
-function isOpenBotShortcutName(name: string): boolean {
+function isProductShortcutName(name: string): boolean {
   const lowerName = name.toLowerCase();
-  return lowerName.endsWith(".lnk") && lowerName.includes("openbot");
+  return lowerName.endsWith(".lnk") && (lowerName.includes("openbot") || lowerName.includes("rakitron"));
 }
 
 function shortcutFolders(options: WindowsTaskbarIconOptions): string[] {
@@ -111,7 +112,7 @@ const updateShortcutsIn = Effect.fn("WindowsTaskbarIcon.updateShortcutsIn")(func
 ) {
   const names = yield* taskbarIconIO(() => readdir(folder)).pipe(Effect.catch(() => Effect.succeed<string[]>([])));
   let failed = false;
-  for (const name of names.filter(isOpenBotShortcutName)) {
+  for (const name of names.filter(isProductShortcutName)) {
     const path = join(folder, name);
     const details = yield* taskbarIconSync(() => shell.readShortcutLink(path)).pipe(
       Effect.catch(() => Effect.succeed(null)),
@@ -174,7 +175,7 @@ export function setWindowTaskbarIdentity(window: BrowserWindow, identity: Window
       appIconPath: identity.iconPath,
       appIconIndex: 0,
       relaunchCommand: `"${identity.executablePath}"`,
-      relaunchDisplayName: "OpenBot",
+      relaunchDisplayName: identity.relaunchDisplayName,
     });
     window.setAppDetails({ appId: identity.appId });
   } catch (error) {
