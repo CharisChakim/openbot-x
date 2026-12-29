@@ -1,3 +1,4 @@
+import { providerRunsToolless } from "@openbot/contracts/agent-providers";
 import type {
   GameProblem,
   SaveGameAppResult,
@@ -131,6 +132,7 @@ export function GameStudioScreen(props: StudioScreenProps) {
       supportsTeamCapability(props.server.compatibility?.capabilities ?? [], PROJECT_WORK_CAPABILITY));
   const [plan, setPlan] = createSignal<ProjectWorkSnapshot>();
   const [planId, setPlanId] = createSignal<string | null>(null);
+  const [autoPlanId, setAutoPlanId] = createSignal<string | null>(null);
   const currentPlan = () => (supportsPlan() && plan()?.agentId === selected() ? plan() : undefined);
   const planOpen = () => !!currentPlan() && planId() === selected() && !historyOpen();
   const createPlan = () =>
@@ -220,7 +222,14 @@ export function GameStudioScreen(props: StudioScreenProps) {
     if (id === null) {
       return (
         <Show when={showStarter()}>
-          <NewStudioProject {...props} canPlan={createPlan()} onPlanned={setPlanId} />
+          <NewStudioProject
+            {...props}
+            canPlan={createPlan()}
+            onPlanned={(id, generate) => {
+              setAutoPlanId(generate ? id : null);
+              setPlanId(id);
+            }}
+          />
         </Show>
       );
     }
@@ -247,6 +256,9 @@ export function GameStudioScreen(props: StudioScreenProps) {
               title={props.projects.find((row) => row.id === id)?.name ?? ""}
               model={props.projects.find((row) => row.id === id)?.model ?? ""}
               codex={props.projects.find((row) => row.id === id)?.provider === "codex"}
+              canGenerate={providerRunsToolless(props.projects.find((row) => row.id === id)?.provider ?? "muse")}
+              autoDraft={autoPlanId() === id}
+              onAutoDraftConsumed={() => setAutoPlanId(null)}
               execute={async (input) => {
                 if (!active() || !supportsPlan() || !props.port.projectWork || input.agentId !== id)
                   return { kind: "error", code: "access" };
@@ -299,7 +311,9 @@ export function GameStudioScreen(props: StudioScreenProps) {
   );
 }
 
-function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlanned: (id: string) => void }) {
+function NewStudioProject(
+  props: StudioScreenProps & { canPlan: boolean; onPlanned: (id: string, generate: boolean) => void },
+) {
   const { t, errorMessage, locale } = useText();
   const mounted = createScopeGuard();
   const draft = untrack(() => props.draft);
@@ -415,13 +429,18 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
       actionToast.warning(t("app.work.invalidFile"));
       return;
     }
+    const model = readyModel();
+    if (!model || !providerRunsToolless(model.provider)) {
+      actionToast.warning(t("app.work.planningModel"));
+      return;
+    }
     // Keep typed or transcribed text recoverable until the host confirms the brief.
     draft.change(brief);
     // Do not copy potentially sensitive brief text into the agent name.
     await create(
       t("app.gameStudio.myGame"),
       {
-        ...readyModel(),
+        ...model,
         initialMessage: brief,
         quietStart: true,
       },
@@ -449,6 +468,7 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
       ...(request.quietStart ? {} : { firstRequest: true }),
     });
     let createdId: string | undefined;
+    let seeded = false;
     try {
       const agent = await trackedStudioAction("create", props.server?.kind, () => props.create(input));
       createdId = agent.id;
@@ -465,11 +485,12 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
             initialBrief,
             crypto.randomUUID(),
           ));
+        seeded = saved === true;
         if (saved && draft.state.typed.trim() === initialBrief) draft.change("");
         else if (!saved && mounted()) actionToast.warning(t("app.work.planSeedFailed"));
       }
       if (mounted() && props.ready && props.draft.serverId === draft.serverId) {
-        if (request.quietStart) props.onPlanned(agent.id);
+        if (request.quietStart) props.onPlanned(agent.id, seeded);
         props.onCreated(agent);
       }
     } catch (error) {

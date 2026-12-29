@@ -191,7 +191,7 @@ function proposalInput(p: ProjectWorkSnapshot, target: "prd" | "items", redact: 
   const schema = target === "prd" ? prdSchema : itemsSchema;
   const task =
     target === "prd"
-      ? "Draft a product requirements document. Retain stable requirement IDs. Include measurable criteria and exclusions."
+      ? "Act as a product discovery partner. Turn the idea into a practical draft PRD in the language of the idea. In overview, clearly separate the goal, audience, MVP, assumptions, exclusions, and up to three specific clarification questions only where answers would change the MVP. Make sensible reversible defaults rather than blocking on missing details. Explicitly distinguish assumptions from known facts. If the brief includes refinement answers, incorporate them and remove resolved questions. Keep the architecture within the supported self-contained HTML Studio target; label unsupported external integrations as future scope. Retain stable requirement IDs and include measurable acceptance criteria. Fill every relevant section with concrete product-specific guidance, not generic placeholders."
       : "Propose implementation tasks for the approved requirements. Retain existing IDs. Link each task to requirement IDs. Set manual false. Dependencies must be task IDs in the result, without cycles. Group tasks by phase, feature and subfeature.";
   const context = target === "prd" ? { brief: p.brief, prd: p.prd } : { prd: approved, items: p.items };
   return {
@@ -424,6 +424,7 @@ ON CONFLICT(agent_id) DO UPDATE SET sequence=excluded.sequence,draft_json=exclud
         switch (input.kind) {
           case "save":
             p.brief = input.brief;
+            if (!isDeepStrictEqual(p.prd, input.prd)) p.proposal = null;
             p.prd = input.prd;
             break;
           case "archive":
@@ -447,6 +448,7 @@ ON CONFLICT(agent_id) DO UPDATE SET sequence=excluded.sequence,draft_json=exclud
               const output = this.#output(generated);
               if (input.target === "prd") {
                 if (!isProjectPrd(output) || !validPrd(output)) return error("generation");
+                if (!isDeepStrictEqual(p.prd, output)) p.proposal = null;
                 p.prd = output;
               } else {
                 if (!approved || !isProjectItems(output.items) || !output.items.length) return error("generation");
@@ -474,7 +476,12 @@ ON CONFLICT(agent_id) DO UPDATE SET sequence=excluded.sequence,draft_json=exclud
           }
           case "edit":
           case "sync":
-            if (!approved || (input.kind === "edit" && p.syncedVersion !== p.version)) return error("stale");
+            if (
+              !approved ||
+              !isDeepStrictEqual(approved, p.prd) ||
+              (input.kind === "edit" && p.syncedVersion !== p.version)
+            )
+              return error("stale");
             if (!validItems(input.items, approved)) return error("invalid");
             if (p.mission?.evidence && changedScope(p, input.items)) p.mission.evidence.stale = true;
             p.items = input.items;

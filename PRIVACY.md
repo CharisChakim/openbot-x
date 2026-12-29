@@ -431,6 +431,18 @@ The desktop requests agents, conversations, messages and live turn information f
 
 When you link agents, the desktop checks the selected Nouride conversation and the local agent's main chat for requests. Requests from an agent need your approval. Sending a task and returning its result are separate actions. The desktop does not copy the two conversation histories, file attachments or saved sign-ins between agents. A link and its pending requests stay in memory until you unlink, sign out or quit. A task that has already started can continue on the destination server.
 
+## X Relay in OpenBot X for Windows
+
+X Relay opens the provider's key page on request. For OpenRouter sign-in it opens
+the official authorization page with a PKCE challenge. The desktop sends the one-time
+code and verifier directly to OpenRouter for an API key. The system keyring protects
+the saved key. Replacing it clears agent access. Disconnecting removes the local key.
+Revoke the key at the provider to invalidate it there.
+
+After confirmation the Playground sends your test text to the selected provider.
+X Relay retains local usage metadata, including route, agent ID, timestamps, outcome,
+latency and reported token counts. The usage records exclude prompts and responses.
+
 ## OpenBot X release notices
 
 OpenBot X reads the public Windows release manifest from the official OpenBot repository on GitHub at startup, every six hours while the main window is open, and when you check for a release. When you open a summary of a newer release, OpenBot X reads the public notes for that version from GitHub in English or Indonesian. These requests send no OpenBot account or installation identifier. GitHub receives the usual connection information, such as the IP address. The skipped version stays in the local OpenBot X profile. The notice check does not download or install app updates.

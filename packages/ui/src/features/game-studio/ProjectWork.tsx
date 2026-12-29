@@ -6,11 +6,12 @@ import type {
   ProjectWorkResult,
   ProjectWorkSnapshot,
 } from "@openbot/contracts/project-work";
-import { PROJECT_TASK_KINDS } from "@openbot/contracts/project-work";
+import { PROJECT_BRIEF_LIMIT, PROJECT_TASK_KINDS } from "@openbot/contracts/project-work";
 import { Badge, Button, Checkbox, Input, Textarea } from "@openbot/ui";
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { ProjectBrief } from "./ProjectBrief";
+import { approvePlanAndPropose, mayDraftNewPlan, refinePlan } from "./project-work-flow";
 
 type Command<T> = T extends { kind: "read" } ? never : Omit<T, "agentId" | "requestId" | "expectedSequence">;
 type ProjectCommand = Command<ProjectWorkRequest>;
@@ -41,6 +42,9 @@ export function ProjectWork(props: {
   title: string;
   model: string;
   codex: boolean;
+  canGenerate?: boolean;
+  autoDraft?: boolean;
+  onAutoDraftConsumed?: () => void;
   execute: (request: ProjectWorkRequest) => Promise<ProjectWorkResult>;
   onClose: () => void;
   onHistory?: (() => void) | undefined;
@@ -55,6 +59,14 @@ export function ProjectWork(props: {
   const [items, setItems] = createSignal(initial.items);
   const [pending, setPending] = createSignal<ProjectWorkKind>();
   const [error, setError] = createSignal("");
+  const [discussion, setDiscussion] = createSignal<{ question: string; answer: string }[]>([]);
+  const [message, setMessage] = createSignal(initial.brief);
+  const [editPrd, setEditPrd] = createSignal(false);
+  const [refinement, setRefinement] = createSignal("");
+  let alive = true;
+  onCleanup(() => {
+    alive = false;
+  });
   const [search, setSearch] = createSignal("");
   const [selected, setSelected] = createSignal<string[]>([]);
   const [editing, setEditing] = createSignal<ProjectItem>();
@@ -138,7 +150,8 @@ export function ProjectWork(props: {
     () => brief() !== snapshot().brief || prd() !== snapshot().prd || items() !== snapshot().items,
   );
   const locked = () => !!pending() || snapshot().archived;
-  const last = createMemo(() => versions().find((v) => v.version === (compare() ?? snapshot().version)));
+  const canGenerate = () => props.canGenerate !== false && allowed("generate");
+  const last = createMemo(() => versions().find((v) => v.version === compare()));
   function replace(next: ProjectWorkSnapshot) {
     if (next.version !== snapshot().version) {
       setOlder([]);
@@ -166,10 +179,19 @@ export function ProjectWork(props: {
     setError("");
     try {
       const result = await props.execute(request);
-      if (pending() !== command.kind) return;
+      if (!alive || pending() !== command.kind) return;
       if (result.kind === "ok") {
+        if (
+          command.kind === "read" ||
+          (command.kind === "save" && !refinement().trim() && result.project.brief !== current.brief)
+        ) {
+          setDiscussion([]);
+          setMessage(result.project.brief);
+        }
+        if (command.kind === "generate" || command.kind === "save") setEditPrd(false);
         replace(result.project);
         if (next) setTab(next);
+        return result.project;
       } else {
         const errors = {
           invalid: "app.work.invalid",
@@ -190,6 +212,16 @@ export function ProjectWork(props: {
       if (pending() === command.kind) setPending(undefined);
     }
   }
+  const autoDraftRequested = untrack(() => props.autoDraft === true);
+  let autoDraftStarted = false;
+  onSettled(() => {
+    if (!autoDraftRequested || autoDraftStarted || !alive) return;
+    autoDraftStarted = true;
+    untrack(() => {
+      props.onAutoDraftConsumed?.();
+      if (mayDraftNewPlan(initial, canGenerate())) void send({ kind: "generate", target: "prd" }, "prd");
+    });
+  });
   createEffect(
     () => active() && !pending() && !error() && !dirty() && !editing(),
     (watch) => {
@@ -223,6 +255,42 @@ export function ProjectWork(props: {
     },
   );
   const taskDirty = () => items() !== snapshot().items;
+  const refinedBrief = () => [brief().trim(), refinement().trim()].filter(Boolean).join("\n\n");
+  async function refine() {
+    if (
+      !alive ||
+      locked() ||
+      !canGenerate() ||
+      taskDirty() ||
+      !refinement().trim() ||
+      refinedBrief().length > PROJECT_BRIEF_LIMIT
+    )
+      return;
+    const turn = { question: message(), answer: snapshot().prd.overview };
+    const change = refinement().trim();
+    await refinePlan({
+      brief: refinedBrief(),
+      prd: prd(),
+      dispatch: (command) => send(command, command.kind === "generate" ? "prd" : undefined),
+      canContinue: () => alive && canGenerate(),
+      onSaved: () => {
+        if (alive) {
+          setDiscussion((history) => [...history, turn]);
+          setMessage(change);
+          setRefinement("");
+        }
+      },
+    });
+  }
+  async function approveAndPropose() {
+    if (!alive || locked() || taskDirty() || !allowed("approve")) return;
+    await approvePlanAndPropose({
+      edits: dirty() ? { brief: brief(), prd: prd() } : undefined,
+      dispatch: (command) => send(command, command.kind === "save" ? undefined : "tasks"),
+      canApprove: () => alive && allowed("approve"),
+      canPropose: () => alive && canGenerate(),
+    });
+  }
   function save() {
     if (taskDirty()) void send({ kind: syncRequired() ? "sync" : "edit", items: items() });
     else void send({ kind: "save", brief: brief(), prd: prd() });
@@ -273,6 +341,7 @@ export function ProjectWork(props: {
   const syncRequired = () => snapshot().version !== snapshot().syncedVersion;
   const canEdit = () =>
     snapshot().version > 0 &&
+    matchesApproval() &&
     allowed(syncRequired() ? "sync" : "edit") &&
     !locked() &&
     prd() === snapshot().prd &&
@@ -306,639 +375,767 @@ export function ProjectWork(props: {
   const proposal = () => snapshot().proposal ?? [];
   return (
     <section class="studio-plan" aria-label={t("app.work.open")}>
-      <div class="studio-plan-actions">
-        <For each={tabs}>
-          {(section) => (
+      <aside class="studio-planning-chat" aria-label={t("app.work.discussion")}>
+        <div class="studio-discussion-heading">
+          <strong>{t("app.work.discussion")}</strong>
+          <span>{props.model}</span>
+        </div>
+        <div class="studio-turns" role="log">
+          <For each={discussion()}>
+            {(turn) => (
+              <>
+                <p class="studio-idea-bubble">{turn.question}</p>
+                <p>{turn.answer}</p>
+              </>
+            )}
+          </For>
+          <Show when={message()}>
+            <p class="studio-idea-bubble">{message()}</p>
+          </Show>
+          <Show
+            when={pending() === "generate"}
+            fallback={
+              <Show when={snapshot().prd.overview}>
+                <p>{snapshot().prd.overview}</p>
+              </Show>
+            }
+          >
+            <p role="status">{t("app.work.aiWorking", { model: props.model })}</p>
+          </Show>
+          <Show when={props.canGenerate === false}>
+            <p>{t("app.work.planningModel")}</p>
+          </Show>
+        </div>
+        <Show when={prd().overview.trim() && canGenerate() && !editing()}>
+          <div class="studio-refinement">
+            <label>
+              {t("app.work.refineTitle")}
+              <Textarea
+                rows={2}
+                value={refinement()}
+                disabled={locked()}
+                placeholder={t("app.work.refinePlaceholder")}
+                onValueChange={setRefinement}
+              />
+            </label>
             <Button
-              size="sm"
-              variant="ghost"
-              aria-pressed={tab() === section ? "true" : "false"}
-              onClick={() => setTab(section)}
+              disabled={locked() || taskDirty() || !refinement().trim() || refinedBrief().length > PROJECT_BRIEF_LIMIT}
+              onClick={() => void refine()}
             >
-              {t(keys[section])}
+              {t("app.work.refineAction")}
             </Button>
-          )}
-        </For>
-        <Button size="sm" variant="outline" disabled={dirty() || !!editing() || !!pending()} onClick={props.onClose}>
-          {t("app.work.preview")}
-        </Button>
-      </div>
-      <div class="studio-plan-scroll">
-        <div class="studio-plan-content">
-          <div class="studio-plan-line">
-            <h2>{props.title}</h2>
-            <Show when={snapshot().version > 0}>
-              <Badge>{t("app.work.version", { number: snapshot().version })}</Badge>
-            </Show>
-            <Show when={snapshot().archived}>
-              <Badge>{t("app.work.archiveInfo")}</Badge>
-            </Show>
           </div>
-          <Show when={error()}>
-            <div role="alert" class="studio-plan-line">
-              {error()}
-              <Button size="sm" variant="outline" disabled={!!pending()} onClick={() => void send({ kind: "read" })}>
-                {t("app.work.reload")}
+        </Show>
+      </aside>
+      <div class="studio-documents">
+        <div class="studio-plan-actions">
+          <For each={tabs}>
+            {(section) => (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={tab() === section ? "true" : "false"}
+                onClick={() => setTab(section)}
+              >
+                {t(keys[section])}
               </Button>
-            </div>
-          </Show>
-          <Show when={tab() === "overview"}>
-            <ProjectBrief value={brief()} disabled={!canDraft()} onChange={setBrief} />
+            )}
+          </For>
+          <Button size="sm" variant="outline" disabled={dirty() || !!editing() || !!pending()} onClick={props.onClose}>
+            {t("app.work.preview")}
+          </Button>
+        </div>
+        <div class="studio-plan-scroll">
+          <div class="studio-plan-content">
             <div class="studio-plan-line">
-              <Button variant="outline" onClick={() => setTab("prd")}>
-                {t("common.continue")}
-              </Button>
-              <Show when={allowed("archive") && !snapshot().archived && snapshot().sequence > 0}>
-                <Button variant="ghost" disabled={locked() || dirty()} onClick={() => void send({ kind: "archive" })}>
-                  {t("app.work.archive")}
+              <h2>{props.title}</h2>
+              <Show when={tab() === "prd" && prd().overview && canDraft()}>
+                <Button class="studio-edit-prd" variant="outline" size="sm" onClick={() => setEditPrd(!editPrd())}>
+                  {t(editPrd() ? "common.done" : "app.work.edit")}
                 </Button>
               </Show>
-              <Show when={allowed("restore") && snapshot().archived}>
-                <Button disabled={!!pending()} onClick={() => void send({ kind: "restore" })}>
-                  {t("app.work.restore")}
-                </Button>
+              <Show when={snapshot().version > 0}>
+                <Badge>{t("app.work.version", { number: snapshot().version })}</Badge>
+              </Show>
+              <Show when={snapshot().archived}>
+                <Badge>{t("app.work.archiveInfo")}</Badge>
               </Show>
             </div>
-          </Show>
-          <Show when={tab() === "prd"}>
-            <For each={sections}>
-              {(key) => (
-                <>
-                  <label>
-                    {t(keys[key])}
-                    <Textarea
-                      rows={3}
-                      disabled={!canDraft()}
-                      value={prd()[key]}
-                      onValueChange={(value) => setPrd({ ...prd(), [key]: value })}
-                    />
-                  </label>
-                  <Show when={key === "overview"}>
-                    <h3>{t("app.work.requirements")}</h3>
-                    <For each={requirementIds()}>
-                      {(id) => {
-                        const entry = () => prd().requirements.find((r) => r.id === id);
-                        const change = (patch: { title?: string; criteria?: string }) =>
-                          setPrd({
-                            ...prd(),
-                            requirements: prd().requirements.map((r) => (r.id === id ? { ...r, ...patch } : r)),
-                          });
-                        return (
-                          <div class="studio-plan-card">
-                            <div class="studio-plan-line">
-                              <strong>{id}</strong>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={!canDraft()}
-                                onClick={() =>
-                                  setPrd({ ...prd(), requirements: prd().requirements.filter((r) => r.id !== id) })
-                                }
-                              >
-                                {t("app.work.remove")}
-                              </Button>
-                            </div>
-                            <Input
-                              aria-label={t("app.work.requirement")}
-                              placeholder={t("app.work.requirement")}
-                              disabled={!canDraft()}
-                              value={entry()?.title ?? ""}
-                              onValueChange={(title) => change({ title })}
-                            />
-                            <Textarea
-                              rows={2}
-                              aria-label={t("app.work.criteria")}
-                              placeholder={t("app.work.criteria")}
-                              disabled={!canDraft()}
-                              value={entry()?.criteria ?? ""}
-                              onValueChange={(criteria) => change({ criteria })}
-                            />
-                          </div>
-                        );
-                      }}
-                    </For>
-                    <Button
-                      variant="outline"
-                      disabled={!canDraft()}
-                      onClick={() =>
-                        setPrd({
-                          ...prd(),
-                          requirements: [
-                            ...prd().requirements,
-                            { id: `R-${crypto.randomUUID().slice(0, 8)}`, title: "", criteria: "" },
-                          ],
-                        })
-                      }
-                    >
-                      {t("app.work.addRequirement")}
-                    </Button>
-                  </Show>
-                </>
-              )}
-            </For>
-            <Show when={snapshot().versions.length}>
-              <div class="studio-plan-line">
-                <Show when={(versions()[0]?.version ?? 1) > 1}>
-                  <Button size="sm" variant="ghost" disabled={!!pending()} onClick={() => void loadOlder()}>
-                    {t("app.work.older")}
-                  </Button>
-                </Show>
-                <For each={versions()}>
-                  {(version) => (
-                    <Button size="sm" variant="outline" onClick={() => setCompare(version.version)}>
-                      {t("app.work.compare", { number: version.version })}
+            <Show when={error()}>
+              <div role="alert" class="studio-plan-line">
+                {error()}
+                <Button size="sm" variant="outline" disabled={!!pending()} onClick={() => void send({ kind: "read" })}>
+                  {t("app.work.reload")}
+                </Button>
+              </div>
+            </Show>
+            <Show when={tab() === "overview"}>
+              <div class="studio-summary-grid">
+                <For each={["prd", "roadmap", "tasks", "run"] as const}>
+                  {(section) => (
+                    <Button class="studio-summary-tile" variant="outline" onClick={() => setTab(section)}>
+                      <strong>{t(keys[section])}</strong>
+                      <span>
+                        {section === "prd"
+                          ? prd().overview || t("app.work.ideaGuide")
+                          : section === "roadmap"
+                            ? [...new Set((snapshot().proposal ?? items()).map((item) => item.phase))].join(" · ") ||
+                              t("app.work.tasksGuide")
+                            : section === "tasks"
+                              ? (snapshot().proposal ?? items())
+                                  .slice(0, 3)
+                                  .map((item) => item.title)
+                                  .join("\n") || t("app.work.empty")
+                              : t("app.work.missionStepGuide")}
+                      </span>
                     </Button>
                   )}
                 </For>
               </div>
-              <Show when={last()}>
-                {(version) => (
-                  <div class="studio-plan-card">
-                    <h3>{t("app.work.previous")}</h3>
-                    <p>{versionText(version().prd)}</p>
-                    <h3>{t("app.work.changes")}</h3>
-                    <p>
-                      {versionText(prd())
-                        .split("\n\n")
-                        .filter((line) => !versionText(version().prd).split("\n\n").includes(line))
-                        .join("\n\n") || t("app.work.unchanged")}
-                    </p>
-                  </div>
-                )}
+              <details class="studio-brief" open={!initial.brief.trim()}>
+                <summary>{t("app.work.brief")}</summary>
+                <ProjectBrief value={brief()} disabled={!canDraft()} onChange={setBrief} />
+              </details>
+              <div class="studio-plan-line">
+                <Button variant="outline" disabled={locked()} onClick={() => setTab("prd")}>
+                  {t("app.work.reviewDraft")}
+                </Button>
+                <Show when={allowed("archive") && !snapshot().archived && snapshot().sequence > 0}>
+                  <Button variant="ghost" disabled={locked() || dirty()} onClick={() => void send({ kind: "archive" })}>
+                    {t("app.work.archive")}
+                  </Button>
+                </Show>
+                <Show when={allowed("restore") && snapshot().archived}>
+                  <Button disabled={!!pending()} onClick={() => void send({ kind: "restore" })}>
+                    {t("app.work.restore")}
+                  </Button>
+                </Show>
+              </div>
+            </Show>
+            <Show when={tab() === "prd"}>
+              <Show
+                when={editPrd() || !snapshot().prd.overview}
+                fallback={
+                  <article class="studio-prd-reader">
+                    <For each={sections}>
+                      {(key) => (
+                        <>
+                          <Show when={prd()[key].trim()}>
+                            <h3>{t(keys[key])}</h3>
+                            <p>{prd()[key]}</p>
+                          </Show>
+                          <Show when={key === "overview" && prd().requirements.length > 0}>
+                            <h3>{t("app.work.requirements")}</h3>
+                            <For each={prd().requirements}>
+                              {(item) => (
+                                <div>
+                                  <strong>
+                                    {item.id} · {item.title}
+                                  </strong>
+                                  <p>{item.criteria}</p>
+                                </div>
+                              )}
+                            </For>
+                          </Show>
+                        </>
+                      )}
+                    </For>
+                  </article>
+                }
+              >
+                <For each={sections}>
+                  {(key) => (
+                    <>
+                      <label>
+                        {t(keys[key])}
+                        <Textarea
+                          rows={key === "overview" ? 9 : 3}
+                          disabled={!canDraft()}
+                          value={prd()[key]}
+                          onValueChange={(value) => setPrd({ ...prd(), [key]: value })}
+                        />
+                      </label>
+                      <Show when={key === "overview"}>
+                        <h3>{t("app.work.requirements")}</h3>
+                        <For each={requirementIds()}>
+                          {(id) => {
+                            const entry = () => prd().requirements.find((r) => r.id === id);
+                            const change = (patch: { title?: string; criteria?: string }) =>
+                              setPrd({
+                                ...prd(),
+                                requirements: prd().requirements.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+                              });
+                            return (
+                              <div class="studio-plan-card">
+                                <div class="studio-plan-line">
+                                  <strong>{id}</strong>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={!canDraft()}
+                                    onClick={() =>
+                                      setPrd({ ...prd(), requirements: prd().requirements.filter((r) => r.id !== id) })
+                                    }
+                                  >
+                                    {t("app.work.remove")}
+                                  </Button>
+                                </div>
+                                <Input
+                                  aria-label={t("app.work.requirement")}
+                                  placeholder={t("app.work.requirement")}
+                                  disabled={!canDraft()}
+                                  value={entry()?.title ?? ""}
+                                  onValueChange={(title) => change({ title })}
+                                />
+                                <Textarea
+                                  rows={2}
+                                  aria-label={t("app.work.criteria")}
+                                  placeholder={t("app.work.criteria")}
+                                  disabled={!canDraft()}
+                                  value={entry()?.criteria ?? ""}
+                                  onValueChange={(criteria) => change({ criteria })}
+                                />
+                              </div>
+                            );
+                          }}
+                        </For>
+                        <Button
+                          variant="outline"
+                          disabled={!canDraft()}
+                          onClick={() =>
+                            setPrd({
+                              ...prd(),
+                              requirements: [
+                                ...prd().requirements,
+                                { id: `R-${crypto.randomUUID().slice(0, 8)}`, title: "", criteria: "" },
+                              ],
+                            })
+                          }
+                        >
+                          {t("app.work.addRequirement")}
+                        </Button>
+                      </Show>
+                    </>
+                  )}
+                </For>
+              </Show>
+              <Show when={snapshot().versions.length}>
+                <div class="studio-plan-line">
+                  <Show when={(versions()[0]?.version ?? 1) > 1}>
+                    <Button size="sm" variant="ghost" disabled={!!pending()} onClick={() => void loadOlder()}>
+                      {t("app.work.older")}
+                    </Button>
+                  </Show>
+                  <For each={versions()}>
+                    {(version) => (
+                      <Button size="sm" variant="outline" onClick={() => setCompare(version.version)}>
+                        {t("app.work.compare", { number: version.version })}
+                      </Button>
+                    )}
+                  </For>
+                </div>
+                <Show when={last()}>
+                  {(version) => (
+                    <div class="studio-plan-card">
+                      <h3>{t("app.work.previous")}</h3>
+                      <p>{versionText(version().prd)}</p>
+                      <h3>{t("app.work.changes")}</h3>
+                      <p>
+                        {versionText(prd())
+                          .split("\n\n")
+                          .filter((line) => !versionText(version().prd).split("\n\n").includes(line))
+                          .join("\n\n") || t("app.work.unchanged")}
+                      </p>
+                    </div>
+                  )}
+                </Show>
               </Show>
             </Show>
-            <Show when={allowed("approve") && !matchesApproval()}>
-              <Button
-                disabled={
-                  locked() || dirty() || !prd().requirements.length || matchesApproval() || !prd().overview.trim()
+            <Show when={tab() === "roadmap" || tab() === "tasks"}>
+              <Show
+                when={
+                  matchesApproval() && syncRequired() && !snapshot().proposal && allowed("sync") && items().length > 0
                 }
-                onClick={() => void send({ kind: "approve" }, "roadmap")}
               >
-                {t("app.work.approve")}
-              </Button>
-            </Show>
-          </Show>
-          <Show when={tab() === "roadmap" || tab() === "tasks"}>
-            <Show when={syncRequired() && !snapshot().proposal && allowed("sync") && items().length > 0}>
-              <Button
-                variant="outline"
-                disabled={locked() || dirty()}
-                onClick={() => void send({ kind: "sync", items: items() })}
-              >
-                {t("app.work.keep")}
-              </Button>
-            </Show>
-            <Show when={snapshot().proposal && allowed("sync")}>
-              <div class="studio-plan-card">
-                <h3>{t("app.work.changes")}</h3>
-                <For each={proposal()}>
-                  {(item) => {
-                    const before = () => items().find((row) => row.id === item.id);
+                <Button
+                  variant="outline"
+                  disabled={locked() || dirty()}
+                  onClick={() => void send({ kind: "sync", items: items() })}
+                >
+                  {t("app.work.keep")}
+                </Button>
+              </Show>
+              <Show when={snapshot().version && !matchesApproval()}>
+                <p role="alert">{t("app.work.needsSync")}</p>
+              </Show>
+              <Show when={matchesApproval() && snapshot().proposal && allowed("sync")}>
+                <div class="studio-plan-card">
+                  <h3>{t("app.work.changes")}</h3>
+                  <For each={proposal()}>
+                    {(item) => {
+                      const before = () => items().find((row) => row.id === item.id);
+                      return (
+                        <div>
+                          <strong>
+                            {item.id} ·{" "}
+                            {t(
+                              !before()
+                                ? "app.work.new"
+                                : JSON.stringify(item) === JSON.stringify(before())
+                                  ? "app.work.unchanged"
+                                  : "app.work.changed",
+                            )}
+                          </strong>
+                          <p>
+                            {item.phase} / {item.feature} / {item.subfeature} · {item.title}
+                          </p>
+                          <p>{criteriaFor(item)}</p>
+                        </div>
+                      );
+                    }}
+                  </For>
+                  <For each={items().filter((item) => !proposal().some((row) => row.id === item.id))}>
+                    {(item) => (
+                      <p>
+                        {t("app.work.removed")} · {item.title}
+                      </p>
+                    )}
+                  </For>
+                  <Button
+                    disabled={locked() || dirty()}
+                    onClick={() => void send({ kind: "sync", items: proposal() }, "tasks")}
+                  >
+                    {t("app.work.applyReviewTasks")}
+                  </Button>
+                </div>
+              </Show>
+              <Input
+                type="search"
+                aria-label={t("app.work.search")}
+                placeholder={t("app.work.search")}
+                value={search()}
+                onValueChange={setSearch}
+              />
+              <Show when={tab() === "roadmap"}>
+                <For each={[...new Set(filtered().map((item) => item.phase))]} fallback={<p>{t("app.work.empty")}</p>}>
+                  {(phase) => {
+                    const group = () => filtered().filter((item) => item.phase === phase);
                     return (
-                      <div>
-                        <strong>
-                          {item.id} ·{" "}
-                          {t(
-                            !before()
-                              ? "app.work.new"
-                              : JSON.stringify(item) === JSON.stringify(before())
-                                ? "app.work.unchanged"
-                                : "app.work.changed",
-                          )}
-                        </strong>
-                        <p>
-                          {item.phase} / {item.feature} / {item.subfeature} · {item.title}
-                        </p>
-                        <p>{criteriaFor(item)}</p>
+                      <div class="studio-plan-card">
+                        <div class="studio-plan-line">
+                          <h3>{phase}</h3>
+                          <Button size="sm" variant="outline" onClick={() => pick(group().map((row) => row.id))}>
+                            {t("app.work.addGroup")}
+                          </Button>
+                        </div>
+                        <For each={[...new Set(group().map((item) => item.feature))]}>
+                          {(feature) => {
+                            const tasks = () => group().filter((item) => item.feature === feature);
+                            return (
+                              <div>
+                                <div class="studio-plan-line">
+                                  <strong>{feature}</strong>
+                                  <Button size="sm" variant="ghost" onClick={() => pick(tasks().map((row) => row.id))}>
+                                    {t("app.work.addFeature")}
+                                  </Button>
+                                </div>
+                                <For each={tasks()}>
+                                  {(item) => (
+                                    <p>
+                                      {item.subfeature} · {item.title}
+                                    </p>
+                                  )}
+                                </For>
+                              </div>
+                            );
+                          }}
+                        </For>
                       </div>
                     );
                   }}
                 </For>
-                <For each={items().filter((item) => !proposal().some((row) => row.id === item.id))}>
-                  {(item) => (
-                    <p>
-                      {t("app.work.removed")} · {item.title}
-                    </p>
-                  )}
-                </For>
-                <Button
-                  disabled={locked() || dirty()}
-                  onClick={() => void send({ kind: "sync", items: proposal() }, "tasks")}
-                >
-                  {t("app.work.apply")}
-                </Button>
-              </div>
-            </Show>
-            <Input
-              type="search"
-              aria-label={t("app.work.search")}
-              placeholder={t("app.work.search")}
-              value={search()}
-              onValueChange={setSearch}
-            />
-            <Show when={tab() === "roadmap"}>
-              <For each={[...new Set(filtered().map((item) => item.phase))]} fallback={<p>{t("app.work.empty")}</p>}>
-                {(phase) => {
-                  const group = () => filtered().filter((item) => item.phase === phase);
-                  return (
-                    <div class="studio-plan-card">
-                      <div class="studio-plan-line">
-                        <h3>{phase}</h3>
-                        <Button size="sm" variant="outline" onClick={() => pick(group().map((row) => row.id))}>
-                          {t("app.work.addGroup")}
-                        </Button>
-                      </div>
-                      <For each={[...new Set(group().map((item) => item.feature))]}>
-                        {(feature) => {
-                          const tasks = () => group().filter((item) => item.feature === feature);
-                          return (
-                            <div>
-                              <div class="studio-plan-line">
-                                <strong>{feature}</strong>
-                                <Button size="sm" variant="ghost" onClick={() => pick(tasks().map((row) => row.id))}>
-                                  {t("app.work.addFeature")}
-                                </Button>
-                              </div>
-                              <For each={tasks()}>
-                                {(item) => (
-                                  <p>
-                                    {item.subfeature} · {item.title}
-                                  </p>
-                                )}
-                              </For>
-                            </div>
-                          );
-                        }}
-                      </For>
-                    </div>
-                  );
-                }}
-              </For>
-            </Show>
-            <Show when={tab() === "tasks"}>
-              <div class="studio-plan-line">
-                <Show when={canEdit() && !editing()}>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      setEditing({
-                        id: `T-${crypto.randomUUID().slice(0, 8)}`,
-                        title: "",
-                        phase: "",
-                        feature: "",
-                        subfeature: "",
-                        criteria: "",
-                        instructions: "",
-                        priority: "P1",
-                        dependencies: [],
-                        requirementIds: prd().requirements.length === 1 ? prd().requirements.map((row) => row.id) : [],
-                        manual: true,
-                      })
-                    }
-                  >
-                    {t("app.work.manual")}
-                  </Button>
-                </Show>
-                <Button variant="ghost" onClick={() => pick(filtered().map((row) => row.id))}>
-                  {t("app.work.all")}
-                </Button>
-              </div>
-              <Show when={editing()}>
-                <p>
-                  {prd()
-                    .requirements.map((row) => `${row.id} · ${row.title}`)
-                    .join("\n")}
-                </p>
               </Show>
-              <Show when={editing()} keyed>
-                {(item) => (
-                  <TaskEditor
-                    item={item}
-                    onCancel={() => setEditing(undefined)}
-                    onApply={(value) => {
-                      setItems((rows) =>
-                        rows.some((row) => row.id === value.id)
-                          ? rows.map((row) => (row.id === value.id ? value : row))
-                          : [...rows, value],
-                      );
-                      setEditing(undefined);
-                    }}
-                  />
-                )}
-              </Show>
-              <Show when={!editing()}>
-                <For each={filtered()} fallback={<p>{t("app.work.noResults")}</p>}>
-                  {(item) => (
-                    <article class="studio-plan-card">
-                      <div class="studio-plan-line">
-                        <Badge>{item.priority}</Badge>
-                        <Badge>{t(taskKinds[item.taskKind ?? "build"])}</Badge>
-                        {item.id} · {item.phase} / {item.feature} / {item.subfeature}
-                      </div>
-                      <strong>{item.title}</strong>
-                      <p>{item.instructions}</p>
-                      <p>{criteriaFor(item)}</p>
-                      <p>{item.requirementIds.join(", ")}</p>
-                      <Show when={item.dependencies.length}>
-                        <p>{t("app.work.blocked", { tasks: item.dependencies.join(", ") })}</p>
-                      </Show>
-                      <div class="studio-plan-line">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-pressed={selected().includes(item.id) ? "true" : "false"}
-                          onClick={() =>
-                            pick(
-                              selected().includes(item.id)
-                                ? selected().filter((id) => id !== item.id)
-                                : [...selected(), item.id],
-                            )
-                          }
-                        >
-                          {t(selected().includes(item.id) ? "app.work.selected" : "app.work.select")}
-                        </Button>
-                        <Show when={canEdit()}>
-                          <Button size="sm" variant="ghost" onClick={() => setEditing(item)}>
-                            {t("app.work.edit")}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => move(item.id, -1)}>
-                            {t("app.work.up")}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => move(item.id, 1)}>
-                            {t("app.work.down")}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setItems(items().filter((row) => row.id !== item.id));
-                              pick([]);
-                            }}
-                          >
-                            {t("app.work.remove")}
-                          </Button>
-                        </Show>
-                      </div>
-                    </article>
-                  )}
-                </For>
-              </Show>
-            </Show>
-          </Show>
-          <Show when={tab() === "run"}>
-            <Show when={preview()}>
-              <div class="studio-plan-card">
-                <h3>{t("app.work.scopePreview")}</h3>
-                <p>
-                  {t("app.work.target")} · {props.title} · {props.model}
-                </p>
-                <For each={scope()}>
-                  {(item) => (
-                    <div>
-                      <strong>
-                        {item.id} · {item.title}
-                      </strong>
-                      <p>{item.instructions}</p>
-                      <p>{criteriaFor(item)}</p>
-                    </div>
-                  )}
-                </For>
-                <p>{t("app.work.checks")}</p>
-                <Show when={allowed("start") && props.codex}>{budgetField()}</Show>
-                <Show when={!validScope()}>
-                  <p role="alert">{t("app.work.needsSync")}</p>
-                </Show>
+              <Show when={tab() === "tasks"}>
                 <div class="studio-plan-line">
-                  <Show when={!props.codex}>
-                    <p>{t("app.work.codex")}</p>
-                  </Show>
-                  <Show when={allowed("start") && props.codex}>
+                  <Show when={canEdit() && !editing()}>
                     <Button
-                      disabled={locked() || dirty() || !validScope() || !validBudget()}
+                      variant="outline"
                       onClick={() =>
-                        void send({ kind: "start", taskIds: scope().map((item) => item.id), budgetMinutes: budget() })
+                        setEditing({
+                          id: `T-${crypto.randomUUID().slice(0, 8)}`,
+                          title: "",
+                          phase: "",
+                          feature: "",
+                          subfeature: "",
+                          criteria: "",
+                          instructions: "",
+                          priority: "P1",
+                          dependencies: [],
+                          requirementIds:
+                            prd().requirements.length === 1 ? prd().requirements.map((row) => row.id) : [],
+                          manual: true,
+                        })
                       }
                     >
-                      {t("app.work.start")}
+                      {t("app.work.manual")}
                     </Button>
                   </Show>
-                  <Button variant="ghost" onClick={() => setPreview(false)}>
-                    {t("common.cancel")}
+                  <Button variant="ghost" onClick={() => pick(filtered().map((row) => row.id))}>
+                    {t("app.work.all")}
                   </Button>
                 </div>
-              </div>
+                <Show when={editing()}>
+                  <p>
+                    {prd()
+                      .requirements.map((row) => `${row.id} · ${row.title}`)
+                      .join("\n")}
+                  </p>
+                </Show>
+                <Show when={editing()} keyed>
+                  {(item) => (
+                    <TaskEditor
+                      item={item}
+                      onCancel={() => setEditing(undefined)}
+                      onApply={(value) => {
+                        setItems((rows) =>
+                          rows.some((row) => row.id === value.id)
+                            ? rows.map((row) => (row.id === value.id ? value : row))
+                            : [...rows, value],
+                        );
+                        setEditing(undefined);
+                      }}
+                    />
+                  )}
+                </Show>
+                <Show when={!editing()}>
+                  <For each={filtered()} fallback={<p>{t("app.work.noResults")}</p>}>
+                    {(item) => (
+                      <article class="studio-plan-card">
+                        <div class="studio-plan-line">
+                          <Badge>{item.priority}</Badge>
+                          <Badge>{t(taskKinds[item.taskKind ?? "build"])}</Badge>
+                          {item.id} · {item.phase} / {item.feature} / {item.subfeature}
+                        </div>
+                        <strong>{item.title}</strong>
+                        <p>{item.instructions}</p>
+                        <p>{criteriaFor(item)}</p>
+                        <p>{item.requirementIds.join(", ")}</p>
+                        <Show when={item.dependencies.length}>
+                          <p>{t("app.work.blocked", { tasks: item.dependencies.join(", ") })}</p>
+                        </Show>
+                        <div class="studio-plan-line">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            aria-pressed={selected().includes(item.id) ? "true" : "false"}
+                            onClick={() =>
+                              pick(
+                                selected().includes(item.id)
+                                  ? selected().filter((id) => id !== item.id)
+                                  : [...selected(), item.id],
+                              )
+                            }
+                          >
+                            {t(selected().includes(item.id) ? "app.work.selected" : "app.work.select")}
+                          </Button>
+                          <Show when={canEdit()}>
+                            <Button size="sm" variant="ghost" onClick={() => setEditing(item)}>
+                              {t("app.work.edit")}
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => move(item.id, -1)}>
+                              {t("app.work.up")}
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => move(item.id, 1)}>
+                              {t("app.work.down")}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setItems(items().filter((row) => row.id !== item.id));
+                                pick([]);
+                              }}
+                            >
+                              {t("app.work.remove")}
+                            </Button>
+                          </Show>
+                        </div>
+                      </article>
+                    )}
+                  </For>
+                </Show>
+              </Show>
             </Show>
-            <Show
-              when={mission()}
-              fallback={
-                <Show when={!preview()}>
-                  <div class="studio-plan-card">
-                    <h3>{t("app.work.none")}</h3>
-                    <p>{t("app.work.missionGuide")}</p>
-                    <p>
-                      {t("app.work.target")} · {props.title} · {props.model}
-                    </p>
+            <Show when={tab() === "run"}>
+              <Show when={preview()}>
+                <div class="studio-plan-card">
+                  <h3>{t("app.work.scopePreview")}</h3>
+                  <p>
+                    {t("app.work.target")} · {props.title} · {props.model}
+                  </p>
+                  <For each={scope()}>
+                    {(item) => (
+                      <div>
+                        <strong>
+                          {item.id} · {item.title}
+                        </strong>
+                        <p>{item.instructions}</p>
+                        <p>{criteriaFor(item)}</p>
+                      </div>
+                    )}
+                  </For>
+                  <p>{t("app.work.checks")}</p>
+                  <Show when={allowed("start") && props.codex}>{budgetField()}</Show>
+                  <Show when={!validScope()}>
+                    <p role="alert">{t("app.work.needsSync")}</p>
+                  </Show>
+                  <div class="studio-plan-line">
                     <Show when={!props.codex}>
                       <p>{t("app.work.codex")}</p>
                     </Show>
-                    <div class="studio-plan-line">
-                      <Button variant="outline" onClick={() => setTab(snapshot().version ? "tasks" : "prd")}>
-                        {t(snapshot().version ? "app.work.tasks" : "app.work.prd")}
+                    <Show when={allowed("start") && props.codex}>
+                      <Button
+                        disabled={locked() || dirty() || !validScope() || !validBudget()}
+                        onClick={() =>
+                          void send({ kind: "start", taskIds: scope().map((item) => item.id), budgetMinutes: budget() })
+                        }
+                      >
+                        {t("app.work.start")}
                       </Button>
-                      <Show when={selected().length && allowed("start")}>
+                    </Show>
+                    <Button variant="ghost" onClick={() => setPreview(false)}>
+                      {t("common.cancel")}
+                    </Button>
+                  </div>
+                </div>
+              </Show>
+              <Show
+                when={mission()}
+                fallback={
+                  <Show when={!preview()}>
+                    <div class="studio-plan-card">
+                      <h3>{t("app.work.none")}</h3>
+                      <p>{t("app.work.missionGuide")}</p>
+                      <p>
+                        {t("app.work.target")} · {props.title} · {props.model}
+                      </p>
+                      <Show when={!props.codex}>
+                        <p>{t("app.work.codex")}</p>
+                      </Show>
+                      <div class="studio-plan-line">
+                        <Button variant="outline" onClick={() => setTab(snapshot().version ? "tasks" : "prd")}>
+                          {t(snapshot().version ? "app.work.tasks" : "app.work.prd")}
+                        </Button>
+                        <Show when={selected().length && allowed("start")}>
+                          <Button
+                            disabled={locked() || dirty()}
+                            onClick={() => {
+                              setEnteredBudget(undefined);
+                              setPreview(true);
+                            }}
+                          >
+                            {t("app.work.scopePreview")} · {scope().length}
+                          </Button>
+                        </Show>
+                      </div>
+                    </div>
+                  </Show>
+                }
+              >
+                {(run) => (
+                  <>
+                    <div class="studio-plan-line">
+                      <Badge>{t(states[run().state])}</Badge>
+                      <span>{t("app.work.attempt", { number: run().attempt })}</span>
+                      <span>
+                        {t("app.work.elapsed", {
+                          seconds: Math.floor(run().elapsedMs / 1000),
+                          minutes: currentBudget(),
+                        })}
+                      </span>
+                    </div>
+                    <Show when={run().waitReason}>{(reason) => <strong>{t(reasons[reason()])}</strong>}</Show>
+                    <Show when={allowed("resume") && editBudget()}>{budgetField()}</Show>
+                    <For each={run().taskIds}>
+                      {(id, index) => (
+                        <p>
+                          <Show when={index() === run().index}>
+                            <Badge>{t("app.work.current")}</Badge>
+                          </Show>{" "}
+                          {id} · {items().find((item) => item.id === id)?.title}
+                          <Show when={snapshot().acceptedOutputs?.[index()]}>
+                            {(digest) => (
+                              <span>
+                                <br />
+                                {t("app.work.acceptedOutput")} · {digest()}
+                              </span>
+                            )}
+                          </Show>
+                          <Show when={items().find((item) => item.id === id)}>
+                            {(item) => (
+                              <span>
+                                <br />
+                                {criteriaFor(item())}
+                              </span>
+                            )}
+                          </Show>
+                        </p>
+                      )}
+                    </For>
+                    <Show when={run().buildOutcome}>{(outcome) => <p>{t(buildOutcomes[outcome()])}</p>}</Show>
+                    <Show when={run().historySaved !== undefined}>
+                      <p>{t(run().historySaved ? "app.work.savedHistory" : "app.work.missedHistory")}</p>
+                    </Show>
+                    <Show when={run().evidence}>
+                      {(evidence) => (
+                        <div class="studio-plan-card">
+                          <h3>{t("app.work.evidence")}</h3>
+                          <Show when={evidence().stale}>
+                            <p role="alert">{t("app.work.staleEvidence")}</p>
+                          </Show>
+                          <p>{evidence().files.join(", ")}</p>
+                          <p>
+                            {t("app.work.result")} · {evidence().outputDigest}
+                          </p>
+                        </div>
+                      )}
+                    </Show>
+                    <div class="studio-plan-line">
+                      <For each={controls}>
+                        {(kind) => (
+                          <Show when={allowed(kind)}>
+                            <Button
+                              variant="outline"
+                              disabled={locked() || dirty() || (kind === "resume" && editBudget() && !validBudget())}
+                              onClick={() => {
+                                if (kind === "resume" && editBudget() && budget() !== currentBudget())
+                                  void send({ kind: "resume", budgetMinutes: budget() });
+                                else void send({ kind });
+                              }}
+                            >
+                              {t(controlKeys[kind])}
+                            </Button>
+                          </Show>
+                        )}
+                      </For>
+                      <Show when={allowed("review") && run().waitReason === "review"}>
+                        <label class="studio-confirm" for={`check-${snapshot().agentId}`}>
+                          <Checkbox
+                            id={`check-${snapshot().agentId}`}
+                            checked={confirmed()}
+                            onChange={(event) => setConfirmed(event.currentTarget.checked)}
+                          />
+                          {t(run().index === run().taskIds.length - 1 ? "app.work.integration" : "app.work.confirm")}
+                        </label>
                         <Button
-                          disabled={locked() || dirty()}
-                          onClick={() => {
-                            setEnteredBudget(undefined);
-                            setPreview(true);
-                          }}
+                          disabled={locked() || dirty() || !confirmed() || run().evidence?.stale === true}
+                          onClick={() => void send({ kind: "review", accept: true })}
                         >
-                          {t("app.work.scopePreview")} · {scope().length}
+                          {t("app.work.accept")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={locked() || dirty()}
+                          onClick={() => void send({ kind: "review", accept: false })}
+                        >
+                          {t("app.work.reject")}
                         </Button>
                       </Show>
                     </div>
-                  </div>
-                </Show>
-              }
-            >
-              {(run) => (
-                <>
-                  <div class="studio-plan-line">
-                    <Badge>{t(states[run().state])}</Badge>
-                    <span>{t("app.work.attempt", { number: run().attempt })}</span>
-                    <span>
-                      {t("app.work.elapsed", { seconds: Math.floor(run().elapsedMs / 1000), minutes: currentBudget() })}
-                    </span>
-                  </div>
-                  <Show when={run().waitReason}>{(reason) => <strong>{t(reasons[reason()])}</strong>}</Show>
-                  <Show when={allowed("resume") && editBudget()}>{budgetField()}</Show>
-                  <For each={run().taskIds}>
-                    {(id, index) => (
-                      <p>
-                        <Show when={index() === run().index}>
-                          <Badge>{t("app.work.current")}</Badge>
-                        </Show>{" "}
-                        {id} · {items().find((item) => item.id === id)?.title}
-                        <Show when={snapshot().acceptedOutputs?.[index()]}>
-                          {(digest) => (
-                            <span>
-                              <br />
-                              {t("app.work.acceptedOutput")} · {digest()}
-                            </span>
-                          )}
-                        </Show>
-                        <Show when={items().find((item) => item.id === id)}>
-                          {(item) => (
-                            <span>
-                              <br />
-                              {criteriaFor(item())}
-                            </span>
-                          )}
-                        </Show>
-                      </p>
-                    )}
-                  </For>
-                  <Show when={run().buildOutcome}>{(outcome) => <p>{t(buildOutcomes[outcome()])}</p>}</Show>
-                  <Show when={run().historySaved !== undefined}>
-                    <p>{t(run().historySaved ? "app.work.savedHistory" : "app.work.missedHistory")}</p>
-                  </Show>
-                  <Show when={run().evidence}>
-                    {(evidence) => (
-                      <div class="studio-plan-card">
-                        <h3>{t("app.work.evidence")}</h3>
-                        <Show when={evidence().stale}>
-                          <p role="alert">{t("app.work.staleEvidence")}</p>
-                        </Show>
-                        <p>{evidence().files.join(", ")}</p>
-                        <p>
-                          {t("app.work.result")} · {evidence().outputDigest}
-                        </p>
-                      </div>
-                    )}
-                  </Show>
-                  <div class="studio-plan-line">
-                    <For each={controls}>
-                      {(kind) => (
-                        <Show when={allowed(kind)}>
-                          <Button
-                            variant="outline"
-                            disabled={locked() || dirty() || (kind === "resume" && editBudget() && !validBudget())}
-                            onClick={() => {
-                              if (kind === "resume" && editBudget() && budget() !== currentBudget())
-                                void send({ kind: "resume", budgetMinutes: budget() });
-                              else void send({ kind });
-                            }}
-                          >
-                            {t(controlKeys[kind])}
-                          </Button>
-                        </Show>
-                      )}
-                    </For>
-                    <Show when={allowed("review") && run().waitReason === "review"}>
-                      <label class="studio-confirm" for={`check-${snapshot().agentId}`}>
-                        <Checkbox
-                          id={`check-${snapshot().agentId}`}
-                          checked={confirmed()}
-                          onChange={(event) => setConfirmed(event.currentTarget.checked)}
-                        />
-                        {t(run().index === run().taskIds.length - 1 ? "app.work.integration" : "app.work.confirm")}
-                      </label>
-                      <Button
-                        disabled={locked() || dirty() || !confirmed() || run().evidence?.stale === true}
-                        onClick={() => void send({ kind: "review", accept: true })}
-                      >
-                        {t("app.work.accept")}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={locked() || dirty()}
-                        onClick={() => void send({ kind: "review", accept: false })}
-                      >
-                        {t("app.work.reject")}
-                      </Button>
-                    </Show>
-                  </div>
-                </>
-              )}
-            </Show>
-            <div class="studio-plan-line">
-              <Button variant="outline" disabled={locked() || dirty()} onClick={() => void send({ kind: "read" })}>
-                {t("app.work.reload")}
-              </Button>
-              <Show when={props.onHistory}>
-                <Button variant="outline" disabled={dirty()} onClick={() => props.onHistory?.()}>
-                  {t("app.gameStudio.history")}
-                </Button>
+                  </>
+                )}
               </Show>
-            </div>
-          </Show>
-        </div>
-      </div>
-      <div class="studio-plan-actions">
-        <Show when={dirty() && !editing()}>
-          <Button disabled={locked() || !!editing()} onClick={save}>
-            {t("common.save")}
-          </Button>
-        </Show>
-        <Show
-          when={
-            allowed("generate") &&
-            !dirty() &&
-            tab() !== "run" &&
-            !editing() &&
-            !snapshot().archived &&
-            snapshot().sequence > 0
-          }
-        >
-          <Show
-            when={pending() === "generate" && allowed("cancel")}
-            fallback={
-              <>
-                <Show
-                  when={tab() === "overview" || tab() === "prd"}
-                  fallback={
-                    <Button
-                      disabled={locked() || !snapshot().version}
-                      onClick={() => void send({ kind: "generate", target: "items" })}
-                    >
-                      {t("app.work.generateTasks")}
-                    </Button>
-                  }
-                >
-                  <Button
-                    disabled={locked() || !brief().trim()}
-                    onClick={() => void send({ kind: "generate", target: "prd" }, "prd")}
-                  >
-                    {t("app.work.generate")}
+              <div class="studio-plan-line">
+                <Button variant="outline" disabled={locked() || dirty()} onClick={() => void send({ kind: "read" })}>
+                  {t("app.work.reload")}
+                </Button>
+                <Show when={props.onHistory}>
+                  <Button variant="outline" disabled={dirty()} onClick={() => props.onHistory?.()}>
+                    {t("app.gameStudio.history")}
                   </Button>
                 </Show>
-                <span>{t("app.work.privacy")}</span>
-              </>
-            }
-          >
-            <Button variant="outline" onClick={() => void send({ kind: "cancel" })}>
-              {t("common.cancel")}
+              </div>
+            </Show>
+          </div>
+        </div>
+        <div class="studio-plan-actions">
+          <Show when={tab() === "prd" && allowed("approve") && !matchesApproval()}>
+            <Button
+              disabled={
+                locked() || taskDirty() || !prd().requirements.length || matchesApproval() || !prd().overview.trim()
+              }
+              onClick={() => void approveAndPropose()}
+            >
+              {t(canGenerate() ? "app.work.approveAndPropose" : "app.work.approve")}
             </Button>
           </Show>
-        </Show>
-        <Show when={selected().length && tab() !== "run" && allowed("start") && !editing()}>
-          <Button
-            disabled={locked() || dirty()}
-            onClick={() => {
-              setEnteredBudget(undefined);
-              setPreview(true);
-              setTab("run");
-            }}
+          <Show when={dirty() && !editing()}>
+            <Button disabled={locked() || !!editing()} onClick={save}>
+              {t("common.save")}
+            </Button>
+          </Show>
+          <Show
+            when={
+              canGenerate() &&
+              (!dirty() || pending() === "generate") &&
+              tab() !== "run" &&
+              (tab() !== "prd" || !prd().overview.trim() || pending() === "generate") &&
+              !editing() &&
+              !snapshot().archived &&
+              snapshot().sequence > 0
+            }
           >
-            {t("app.work.scopePreview")} · {scope().length}
-          </Button>
-          <Button variant="ghost" onClick={() => pick([])}>
-            {t("app.work.clear")}
-          </Button>
-        </Show>
-        <Show when={pending()}>
-          <span role="status">{t("app.work.pending")}</span>
-        </Show>
+            <Show
+              when={pending() === "generate" && allowed("cancel")}
+              fallback={
+                <>
+                  <Show
+                    when={tab() === "overview" || tab() === "prd"}
+                    fallback={
+                      <Button
+                        disabled={locked() || !matchesApproval()}
+                        onClick={() => void send({ kind: "generate", target: "items" })}
+                      >
+                        {t("app.work.generateTasks")}
+                      </Button>
+                    }
+                  >
+                    <Button
+                      variant={prd().overview.trim() ? "outline" : "default"}
+                      disabled={locked() || !brief().trim()}
+                      onClick={() => void send({ kind: "generate", target: "prd" }, "prd")}
+                    >
+                      {t("app.work.generate")}
+                    </Button>
+                  </Show>
+                  <span>{t("app.work.privacy")}</span>
+                </>
+              }
+            >
+              <Button variant="outline" onClick={() => void send({ kind: "cancel" })}>
+                {t("common.cancel")}
+              </Button>
+            </Show>
+          </Show>
+          <Show when={selected().length && tab() !== "run" && allowed("start") && !editing()}>
+            <Button
+              disabled={locked() || dirty()}
+              onClick={() => {
+                setEnteredBudget(undefined);
+                setPreview(true);
+                setTab("run");
+              }}
+            >
+              {t("app.work.scopePreview")} · {scope().length}
+            </Button>
+            <Button variant="ghost" onClick={() => pick([])}>
+              {t("app.work.clear")}
+            </Button>
+          </Show>
+          <Show when={pending()}>
+            <span role="status">{t("app.work.pending")}</span>
+          </Show>
+        </div>
       </div>
     </section>
   );

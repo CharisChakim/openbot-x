@@ -265,6 +265,7 @@ export type PageRailPage =
   | "library"
   | "game-studio"
   | "providers"
+  | "x-relay"
   | "crm"
   | "email"
   | "marketplace"
@@ -303,6 +304,7 @@ export interface PageRailProps {
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
   onAgents: () => void;
+  onXRelay?: (() => void) | undefined;
   onDashboard?: ((button: HTMLElement) => void) | undefined;
   onDashboardWindow?: (() => void) | undefined;
   onWorkflows?: (() => void) | undefined;
@@ -653,6 +655,17 @@ export function PageRail(props: PageRailProps) {
           >
             <RailIcon name="agents" />
           </RailButton>
+          <Show when={props.onXRelay}>
+            {(open) => (
+              <RailButton
+                label={t("customProvider.xRelay.title")}
+                current={props.current === "x-relay"}
+                onClick={() => open()()}
+              >
+                <Plug class="rail-icon" aria-hidden="true" />
+              </RailButton>
+            )}
+          </Show>
           <For each={shownPinnedPages()} keyed={(page) => page.id}>
             {(page) => (
               <RailButton

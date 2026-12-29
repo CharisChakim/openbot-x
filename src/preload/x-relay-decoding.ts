@@ -27,9 +27,20 @@ export function decodeXRelayResult(value: unknown): XRelayResult {
     route: decodeOneOf(a.route, X_RELAY_ROUTES, "route"),
     model: requiredString(a, "model"),
     keyConfigured: requiredBoolean(a, "keyConfigured"),
+    allowedAgents: decodeList(a.allowedAgents, "X Relay scope", (agent) => ({ id: requiredString(agent, "id") })),
   }));
   if (accounts.length > 3 || new Set(accounts.map((a) => a.route)).size !== accounts.length)
     throw new Error("Invalid X Relay accounts.");
+  const byRoute = decodeList(d.byRoute, "X Relay provider usage", (row) => ({
+    route: decodeOneOf(row.route, X_RELAY_ROUTES, "route"),
+    requests: decodeCount(row.requests, "requests"),
+    attempted: decodeCount(row.attempted, "attempted"),
+    failed: decodeCount(row.failed, "failed"),
+    input: counts(decodeRecord(row.input, "input")),
+    output: counts(decodeRecord(row.output, "output")),
+  }));
+  if (byRoute.length > 3 || new Set(byRoute.map((row) => row.route)).size !== byRoute.length)
+    throw new Error("Invalid X Relay provider usage.");
   const agents = decodeList(d.agents, "X Relay agents", (a) => ({
     id: requiredString(a, "id"),
     name: requiredString(a, "name"),
@@ -42,6 +53,7 @@ export function decodeXRelayResult(value: unknown): XRelayResult {
   return {
     dashboard: {
       accounts,
+      byRoute,
       agents,
       requests: decodeCount(d.requests, "requests"),
       attempted: decodeCount(d.attempted, "attempted"),

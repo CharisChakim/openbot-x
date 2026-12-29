@@ -4,7 +4,7 @@ productName: Rakitron
 extraMetadata:
   name: openbot-x
   productName: Rakitron
-  version: 0.96.9-x.5
+  version: 0.96.9-x.6
 win:
   executableName: OpenBot X
   icon: build/openbot-x/icon.ico

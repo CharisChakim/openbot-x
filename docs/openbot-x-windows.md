@@ -21,7 +21,7 @@ Use a copy of synthetic data for database migration tests.
 | Browser | Run `bun scripts/browser-site-logins-e2e.ts`. Grant access to two agents on a test site. Revoke one agent, then both. Verify that only authorized agents can reuse the sign-in. |
 | Files | Click a generated picture and a gallery picture. Check that both open in the built-in viewer. Close the viewer and check that the chat stays open. In Dashboard, pick an HTML element and ask for a change. Verify the source labels. |
 | Native tools | Check local voice transcription, Remote Desktop readiness and the Computer Use driver. Record live connection and device tests separately. |
-| Providers | Keep Nougate and X Relay inactive. Preserve existing entries without using their credentials. |
+| Providers | Open X Relay from the rail. Check Accounts and Agent access separately. Use a disposable profile. Do not sign in or send a provider request during smoke tests. |
 
 Run `bun scripts/openbot-x-release-notes-e2e.ts` to check release matching, translation fallback,
 and rejection of malformed notes. Keep the old application and its matching offline profile

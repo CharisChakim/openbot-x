@@ -3,7 +3,8 @@ import { decodeXRelayResult } from "./x-relay-decoding";
 
 const count = { reportedTotal: null, reportedRequests: 0, unknownRequests: 0 };
 const dashboard = {
-  accounts: [{ route: "openai-responses", model: "gpt-5-mini", keyConfigured: false }],
+  accounts: [{ route: "openai-responses", model: "gpt-5-mini", keyConfigured: false, allowedAgents: [] }],
+  byRoute: [],
   agents: [{ id: "agent", name: "Test agent" }],
   requests: 0,
   attempted: 0,
@@ -21,7 +22,24 @@ test("only declared metadata crosses preload; no credentials passed through", ()
   const result = decodeXRelayResult({
     dashboard: {
       ...dashboard,
-      accounts: [{ ...dashboard.accounts[0], ciphertext: "synthetic-key" }],
+      accounts: [
+        {
+          ...dashboard.accounts[0],
+          ciphertext: "synthetic-key",
+          allowedAgents: [{ id: "agent", secret: "synthetic-key" }],
+        },
+      ],
+      byRoute: [
+        {
+          route: "openai-responses",
+          requests: 1,
+          attempted: 1,
+          failed: 0,
+          input: count,
+          output: count,
+          secret: "synthetic-key",
+        },
+      ],
       credential: "synthetic-key",
     },
   });

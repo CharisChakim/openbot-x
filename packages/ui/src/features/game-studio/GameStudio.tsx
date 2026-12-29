@@ -1,6 +1,5 @@
 import type { StudioStarterApp } from "@openbot/contracts/game-studio";
 import {
-  Badge,
   Button,
   buttonVariants,
   Download,
@@ -16,10 +15,10 @@ import {
   Plus,
   Share2,
   Trash2,
+  WandSparkles,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
-import controller from "../../assets/game-studio/controller.webp";
 import { useText } from "../../text";
 import type { AgentDockChatVoice } from "../agent-dock/AgentDockChat";
 import type { SendShortcut } from "../conversation/send-shortcut";
@@ -303,8 +302,9 @@ export function GameStudio(props: {
       onDrop={drop.onDrop}
     >
       <div class="studio-start">
-        <img class="studio-hero" src={controller} alt="" draggable={false} />
-        <Badge>{t("app.gameStudio.experimental")}</Badge>
+        <div class="studio-creation-mark" aria-hidden="true">
+          <WandSparkles size={28} />
+        </div>
         <h1>{t("app.gameStudio.question")}</h1>
         <Show when={props.onPlan}>
           <p class="studio-creator-guide">{t("app.work.creatorGuide")}</p>
@@ -331,30 +331,53 @@ export function GameStudio(props: {
             else props.onSend();
           }}
         />
-        <Show when={props.onPlan && (!!props.idea.trim() || hasStudioFiles(props.files))}>
-          <div class="studio-plan-create studio-creator-actions">
-            <Button
-              type="button"
-              disabled={busy() || !props.idea.trim() || hasStudioFiles(props.files)}
-              onClick={() => props.onPlan?.(props.idea)}
-            >
-              {t("app.work.begin")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy() || props.files.uploads.length > 0}
-              onClick={props.onSend}
-            >
-              {t("app.work.quick")}
-            </Button>
-            <Show when={hasStudioFiles(props.files)}>
-              <p role="status">{t("app.work.planAttachments")}</p>
+        <Show when={props.onPlan}>
+          <div class="studio-creator-actions">
+            <p class="studio-creator-notice">
+              {t(
+                props.modelPicker?.provider === "codex"
+                  ? "app.work.creatorPrivacy"
+                  : "app.work.creatorPrivacyPlanningOnly",
+              )}
+            </p>
+            <Show when={!!props.idea.trim() || hasStudioFiles(props.files)}>
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                disabled={busy() || props.files.uploads.length > 0}
+                onClick={props.onSend}
+              >
+                {t("app.work.quick")}
+              </Button>
             </Show>
           </div>
+          <Show when={hasStudioFiles(props.files)}>
+            <p role="status">{t("app.work.planAttachments")}</p>
+          </Show>
         </Show>
-        <h2>{t("app.gameStudio.starters")}</h2>
-        <StudioStarters disabled={busy()} onOpen={props.onOpenStarter} />
+        <Show when={props.onPlan && !props.idea.trim() && !hasStudioFiles(props.files)}>
+          <h2>{t("app.work.templateTitle")}</h2>
+          <div class="studio-idea-templates">
+            <For each={["dashboard", "inventory", "workflow"] as const}>
+              {(template) => (
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={busy()}
+                  onClick={() => props.onDraftChange(t(`app.work.template.${template}.prompt`))}
+                >
+                  <strong>{t(`app.work.template.${template}.title`)}</strong>
+                  <span>{t(`app.work.template.${template}.summary`)}</span>
+                </Button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show when={!props.onPlan || (!props.idea.trim() && !hasStudioFiles(props.files))}>
+          <h2>{t("app.gameStudio.starters")}</h2>
+          <StudioStarters disabled={busy()} onOpen={props.onOpenStarter} />
+        </Show>
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import { type AgentProviderId, isUpdateActivePhase } from "@openbot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
@@ -233,6 +234,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
         windowPage.showAgents();
         if (layout.sidebarClosed()) layout.setSidebarClosed(false);
       }}
+      onXRelay={OPENBOT_X_BUILD && activeServer()?.kind === "local" ? windowPage.openXRelay : undefined}
       onDashboard={dashboardRailAction()}
       onDashboardWindow={dashboardWindowAction()}
       onWorkflows={() => windowPage.openWorkflows(null)}

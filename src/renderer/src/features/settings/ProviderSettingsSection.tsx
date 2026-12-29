@@ -96,7 +96,6 @@ import { createProviderPromptCache, type ProviderPromptCacheSource } from "./pro
 import { createProviderPromptSuggestions, type ProviderPromptSuggestionsSource } from "./provider-prompt-suggestions";
 import { createProviderVoiceAudio, type ProviderVoiceAudioSource } from "./provider-voice-audio";
 import { createSettingsGeneralStore, type SettingsGeneralStore } from "./stores/general-store";
-import { XRelayLocalPanel } from "./XRelayLocalPanel";
 
 interface DefaultProviderSettings extends CreationPreference {
   save: (provider: AgentProviderId, model?: AgentModelId | null, effort?: AgentReasoningEffort) => Promise<void>;
@@ -329,7 +328,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
   return (
     <div class="settings-provider-section">
       <Show when={OPENBOT_X_BUILD && props.localEndpoints}>
-        <XRelayLocalPanel />
+        <Text tone="muted">{i18n.t("customProvider.xRelay.moved")}</Text>
       </Show>
       <ProviderSettingsPage
         options={props.store.providerOptions()}

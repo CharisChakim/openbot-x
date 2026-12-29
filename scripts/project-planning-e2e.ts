@@ -190,6 +190,19 @@ try {
   const result = ok(await run({ ...base(), kind: "generate", target: "items" }));
   assert.equal(result.proposal?.[0]?.title, manual.title);
   checks.push("65, 111, 431 tasks, malformed dependencies, cycles, bounds, manual changes");
+  const revisedCriteria = {
+    ...prd,
+    requirements: prd.requirements.map((r) => ({ ...r, criteria: "Keep saved stock on restart" })),
+  };
+  const revised = ok(await run({ ...base(), kind: "save", brief: result.brief, prd: revisedCriteria }));
+  assert.equal(revised.proposal, null);
+  assert.deepEqual(await run({ ...base(), kind: "sync", items: result.proposal ?? [] }), {
+    kind: "error",
+    code: "stale",
+  });
+  assert.deepEqual(await run({ ...base(), kind: "start", taskIds: ["T1"] }), { kind: "error", code: "stale" });
+  assert.equal(store.read(agentId).mission, null);
+  checks.push("Editing acceptance criteria clears the proposal and blocks stale sync and Mission start");
   for (let revision = 2; revision <= 34; revision++) {
     ok(await run({ ...base(), kind: "save", brief: "Updated", prd: { ...prd, overview: `Revision ${revision}` } }));
     ok(await run({ ...base(), kind: "approve" }));

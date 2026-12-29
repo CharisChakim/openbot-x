@@ -33,7 +33,7 @@ export type WindowPage =
   | "credits"
   | "pricing";
 
-export type DesktopWindowPage = WindowPage | "nouride";
+export type DesktopWindowPage = WindowPage | "nouride" | "x-relay";
 
 export type WindowPageKind = "agents" | "settings" | "titled";
 
@@ -93,6 +93,7 @@ const context = createSimpleContext({
       if (serverId) open(serverId);
     }
     const [creditsOpen, setCreditsOpen] = createSignal<{ serverId: string | null } | null>(null);
+    const [xRelayOpen, setXRelayOpen] = createSignal(false);
     const [nourideMode, setNourideMode] = createSignal<"chat" | "connect" | null>(null);
     function closeCredits() {
       if (untrack(creditsOpen)) setCreditsOpen(null);
@@ -119,12 +120,16 @@ const context = createSimpleContext({
       if (pricingLeave()) return "pricing";
       if (creditsShown() && creditsOpen()) return "credits";
       const base = basePage();
+      if (base === "agents" && xRelayOpen() && activeServer()?.kind === "local") return "x-relay";
       return base === "agents" && nourideMode() ? "nouride" : base;
     });
 
     createEffect(basePage, (next, previous) => {
       if (previous !== undefined) leavePricing();
-      if (next !== "agents") setNourideMode(null);
+      if (next !== "agents") {
+        setNourideMode(null);
+        setXRelayOpen(false);
+      }
     });
 
     createEffect(settings.appSettingsOpenRequest, (request, previous) => {
@@ -167,6 +172,7 @@ const context = createSimpleContext({
     createEffect(activeServerId, (serverId, previous) => {
       if (previous === undefined || serverId === previous || !serverId) return;
       setNourideMode(null);
+      setXRelayOpen(false);
       if (previous) closeCredits();
       if (untrack(serverSettings.serverSettingsOpen)) untrack(() => serverSettings.openServerSettings(serverId, null));
     });
@@ -194,6 +200,7 @@ const context = createSimpleContext({
 
     function showAgents() {
       setNourideMode(null);
+      setXRelayOpen(false);
       leavePricing();
       closeCredits();
       settings.setAppSettingsOpen(false);
@@ -247,6 +254,11 @@ const context = createSimpleContext({
       }),
       openCredits,
       nourideMode,
+      openXRelay() {
+        if (!OPENBOT_X_BUILD || activeServer()?.kind !== "local") return;
+        showAgents();
+        setXRelayOpen(true);
+      },
       openNouride(mode: "chat" | "connect" = "chat") {
         showAgents();
         setNourideMode(mode);

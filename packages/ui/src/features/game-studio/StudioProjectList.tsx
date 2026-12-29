@@ -4,12 +4,12 @@ import {
   ContextMenu,
   DropdownMenu,
   Ellipsis,
-  Gamepad,
   LabelTooltip,
   LabelTooltipTrigger,
   Pencil,
   Plus,
   Trash2,
+  WandSparkles,
 } from "@openbot/ui";
 import { createSignal, For, Show } from "solid-js";
 import { TypingDots } from "../../components/TypingDots";
@@ -84,7 +84,7 @@ function StudioProjectRow(props: {
           aria-current={current()}
           onClick={() => props.onSelect()}
         >
-          <Gamepad aria-hidden="true" />
+          <WandSparkles aria-hidden="true" />
           <span class="studio-row-name" dir="auto">
             {props.project.name}
           </span>

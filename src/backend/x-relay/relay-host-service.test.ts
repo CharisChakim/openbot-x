@@ -57,6 +57,7 @@ test("separate sealed credential, agent scope, persistent redacted usage and dis
   const metadata = JSON.stringify(host.dashboard(allTime));
   assert(!metadata.includes("ciphertext"));
   assert(!metadata.includes("fabricated-secret"));
+  assert.deepEqual(host.dashboard(allTime).accounts[0]?.allowedAgents, [{ id: "agent-a" }]);
   await assert.rejects(
     host.send({ ...req, agentId: "agent-b" }),
     (e) => e instanceof RelayError && e.code === "key-unavailable",
@@ -69,9 +70,18 @@ test("separate sealed credential, agent scope, persistent redacted usage and dis
   host = await createRelayHost(options);
   assert.equal(host.dashboard(allTime).usage.requests, 2);
   assert.equal(host.dashboard(allTime).usage.inputTokens.reportedTotal, 12);
+  await host.setAccess(req.route, []);
+  host = await createRelayHost(options);
+  assert.equal(host.dashboard(allTime).accounts[0]?.keyConfigured, true);
+  await assert.rejects(host.send(req), (e) => e instanceof RelayError && e.code === "key-unavailable");
+  assert.equal(calls, 1);
+  await host.setAccess(req.route, ["agent-a"]);
+  assert.deepEqual(host.dashboard(allTime).accounts[0]?.allowedAgents, [{ id: "agent-a" }]);
+  assert(!JSON.stringify(disk).includes("fabricated-secret"));
   await host.disconnect("openai-responses");
   host = await createRelayHost(options);
   assert.equal(host.dashboard(allTime).accounts[0]?.keyConfigured, false);
+  assert.deepEqual(host.dashboard(allTime).accounts[0]?.allowedAgents, []);
   await assert.rejects(host.send(req), (e) => e instanceof RelayError && e.code === "key-unavailable");
   assert.equal(calls, 1);
 });

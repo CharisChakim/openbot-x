@@ -12,9 +12,19 @@ export function parseXRelayRequest(value: unknown): XRelayRequest {
   const route = X_RELAY_ROUTES.find((id) => id === value.route);
   if (!route) return invalid();
   switch (value.action) {
+    case "authorize":
+      return { action: "authorize", range, route };
+    case "connect":
+      return { action: "connect", range, route, key: requireString(value.key, "key", 4096).trim() };
+    case "exchange":
+      if (route !== "openrouter-free") return invalid();
+      return { action: "exchange", range, route, code: requireString(value.code, "code", 4096).trim() };
+    case "access":
     case "configure": {
-      if (!Array.isArray(value.agentIds) || value.agentIds.length < 1 || value.agentIds.length > 64) return invalid();
+      if (!Array.isArray(value.agentIds) || value.agentIds.length > 64) return invalid();
       const agentIds = [...new Set(value.agentIds.map((id: unknown) => requireString(id, "agentId", 128)))];
+      if (value.action === "access") return { action: "access", range, route, agentIds };
+      if (!agentIds.length) return invalid();
       return { action: "configure", range, route, key: requireString(value.key, "key", 4096), agentIds };
     }
     case "disconnect":

@@ -1329,6 +1329,7 @@ async function registerIpcHandlers({
     }),
     ...xRelayIpcHandlers({
       getHost: getXRelayHost,
+      openExternal: (url) => shell.openExternal(url),
       getOwner: nourideOwner,
       sessionSignal: () => nourideSession.signal,
       isMain: (sender) => windowHolder.current?.webContents === sender,

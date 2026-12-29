@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { GameEngineStatus, StudioShareInput, StudioShareResult } from "@openbot/contracts/game-studio";
 import type { AgentEvent, ChatWindowTarget, OpenBotDesktopApi } from "@openbot/contracts/ipc";
+import type { ProjectWorkSnapshot } from "@openbot/contracts/project-work";
 import { translateFor } from "@openbot/i18n";
 import { chromium, type Page } from "playwright-core";
 import { dockStoryOptions, fixtureOption } from "./browser-fixture";
@@ -356,31 +357,103 @@ async function checkCreator(page: Page) {
   const studio = page.locator(".studio-page");
   const editor = studio.locator(".composer-editor-surface:visible");
   const quick = studio.getByRole("button", { name: t("app.work.quick"), exact: true });
-  const createPlan = studio
-    .locator(".studio-creator-actions")
-    .getByRole("button", { name: t("app.work.begin"), exact: true });
+  const createPlan = studio.locator(".studio-prompt").getByRole("button", { name: t("app.work.begin"), exact: true });
   await page.goto(`${storybook}/iframe.html?id=features-app-studio--start-with-an-idea&viewMode=story`);
   await editor.waitFor({ timeout: 40_000 });
   await studio.getByText(t("app.work.creatorGuide"), { exact: true }).waitFor();
   assert.equal(await quick.count(), 0);
-  assert.equal(await createPlan.count(), 0);
+  assert.ok(await createPlan.isDisabled());
   const observed = await page.evaluateHandle(() => {
     const { agent, gameStudio } = window.openbot;
     const originalCreate = agent.createAgent;
     const originalWork = gameStudio.projectWork;
-    const creates: { quiet: boolean; idea: string }[] = [];
+    const creates: { quiet: boolean; idea: string; provider: string | undefined }[] = [];
     const operations: string[] = [];
     agent.createAgent = async (input, serverId) => {
-      creates.push({ quiet: input.quietStart === true, idea: input.initialMessage });
+      creates.push({ quiet: input.quietStart === true, idea: input.initialMessage, provider: input.provider });
       return originalCreate(input, serverId);
     };
+    // Storybook only: emulate a validated host response with fabricated text. No provider is invoked.
+    const drafts = new Map<string, ProjectWorkSnapshot>();
     gameStudio.projectWork = async (input, serverId) => {
       operations.push(input.kind);
-      return originalWork(input, serverId);
+      let project = drafts.get(input.agentId);
+      if (!project) {
+        const base = await originalWork({ kind: "read", agentId: input.agentId }, serverId);
+        if (base.kind !== "ok") return base;
+        project = { ...base.project, operations: [...base.project.operations, "generate", "cancel", "start"] };
+        drafts.set(input.agentId, project);
+      }
+      if (input.kind === "read") return { kind: "ok", project: structuredClone(project) };
+      if (input.expectedSequence !== project.sequence) return { kind: "error", code: "conflict" };
+      switch (input.kind) {
+        case "save":
+          project.brief = input.brief;
+          project.prd = structuredClone(input.prd);
+          break;
+        case "generate":
+          if (input.target === "prd") {
+            const refined = project.brief.includes("One device");
+            project.prd = {
+              overview:
+                "Offline stock tracker for a small shop. CSV is outside the MVP. " +
+                (refined ? "One device, no cloud login." : "Clarification: How many devices?"),
+              requirements: [
+                {
+                  id: "R1",
+                  title: "Show stock tracker",
+                  criteria: refined ? "Keep stock changes on one device" : "Display sample products",
+                },
+              ],
+              features: "Stock levels and adjustments",
+              flows: "Choose a product, then adjust stock",
+              architecture: "Self-contained HTML",
+              data: "Sample products",
+              stack: "HTML, CSS, JavaScript",
+            };
+          } else {
+            if (!project.version) return { kind: "error", code: "invalid" };
+            project.proposal = [
+              {
+                id: "T1",
+                title: "Build stock tracker",
+                criteria: project.prd.requirements[0]?.criteria ?? "",
+                taskKind: "build",
+                phase: "MVP",
+                feature: "Tracker",
+                subfeature: "Local inventory",
+                instructions: "Build the fixture tracker",
+                priority: "P0",
+                dependencies: [],
+                requirementIds: ["R1"],
+                manual: false,
+              },
+            ];
+          }
+          break;
+        case "approve":
+          project.version++;
+          project.versions.push({
+            version: project.version,
+            approvedAt: Date.now(),
+            prd: structuredClone(project.prd),
+          });
+          project.proposal = null;
+          break;
+        case "sync":
+          project.items = structuredClone(input.items);
+          project.syncedVersion = project.version;
+          project.proposal = null;
+          break;
+        default:
+          return { kind: "error", code: "unavailable" };
+      }
+      project.sequence++;
+      return { kind: "ok", project: structuredClone(project) };
     };
     return { creates, operations };
   });
-  const idea = "Build a simple tracker for fabricated test projects.";
+  const idea = "Build an offline inventory app for a small shop. CSV is outside the MVP.";
   await editor.fill(idea);
   await quick.waitFor();
   await createPlan.waitFor();
@@ -388,17 +461,66 @@ async function checkCreator(page: Page) {
   await page.setViewportSize({ width: 380, height: 720 });
   await page.screenshot({ path: resolve(out, "creator-unified-380.png") });
   await page.setViewportSize({ width: 1440, height: 760 });
+  // Planning is supported by Claude; Missions require Codex. Pick the connected fixture
+  // model explicitly instead of depending on the current default Studio model.
+  const modelPicker = studio.locator(".provider-model-trigger:visible");
+  await modelPicker.click();
+  await page
+    .getByRole("tab", { name: /^ChatGPT:/i })
+    .first()
+    .click();
+  await page.locator(".provider-model-option:visible").filter({ hasText: "GPT-6 Luna" }).first().click();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".studio-page .provider-model-trigger")].some((button) =>
+      button.textContent?.includes("GPT-6 Luna"),
+    ),
+  );
+  if ((await modelPicker.getAttribute("aria-expanded")) === "true") await modelPicker.click();
   await createPlan.click();
-  const brief = studio.getByRole("textbox", { name: t("app.work.brief"), exact: true });
-  await brief.waitFor();
-  assert.equal(await brief.inputValue(), idea);
-  await studio.getByRole("button", { name: t("app.work.run"), exact: true }).click();
-  await studio.getByText(t("app.work.missionGuide"), { exact: true }).waitFor();
+  const planDocument = studio.getByRole("article").filter({ hasText: "CSV is outside the MVP" });
+  await planDocument.getByText(/How many devices/).waitFor();
+  await page.screenshot({ path: resolve(out, "creator-generated-spec.png") });
+  await page.setViewportSize({ width: 380, height: 720 });
+  await page.screenshot({ path: resolve(out, "creator-plan-380.png") });
+  await page.setViewportSize({ width: 1440, height: 760 });
+  const reply = studio.getByRole("textbox", { name: t("app.work.refineTitle"), exact: true });
+  await reply.fill("One device, no cloud login.");
+  await studio.getByRole("button", { name: t("app.work.refineAction"), exact: true }).click();
+  await planDocument.getByText(/One device, no cloud login/).waitFor();
+  await page.screenshot({ path: resolve(out, "creator-refined-spec.png") });
+  await studio.getByRole("button", { name: t("app.work.approveAndPropose"), exact: true }).click();
+  const apply = studio.getByRole("button", { name: t("app.work.applyReviewTasks"), exact: true });
+  await apply.waitFor();
+  await page.screenshot({ path: resolve(out, "creator-task-proposal.png") });
   assert.equal(await studio.getByRole("button", { name: t("app.work.start"), exact: true }).count(), 0);
-  await page.screenshot({ path: resolve(out, "creator-mission.png") });
+  await studio.getByRole("button", { name: t("app.work.prd"), exact: true }).click();
+  await studio.getByRole("button", { name: t("app.work.edit"), exact: true }).click();
+  const criteria = studio.getByRole("textbox", { name: t("app.work.criteria"), exact: true });
+  await criteria.fill("Keep stock on one device after a restart.");
+  await studio.getByRole("button", { name: t("app.work.tasks"), exact: true }).click();
+  await studio.getByText(t("app.work.needsSync"), { exact: true }).first().waitFor();
+  assert.equal(await apply.count(), 0);
+  assert.ok(
+    !(await observed.evaluate((value) => value.operations)).some((kind) => kind === "sync" || kind === "start"),
+  );
+  await studio.getByRole("button", { name: t("app.work.prd"), exact: true }).click();
+  await studio.getByRole("button", { name: t("app.work.approveAndPropose"), exact: true }).click();
+  await apply.waitFor();
+  await studio
+    .getByText(/Keep stock on one device after a restart/)
+    .first()
+    .waitFor();
+  await apply.click();
+  await studio.getByRole("button", { name: t("app.work.all"), exact: true }).click();
+  await studio.getByRole("button", { name: new RegExp("^" + t("app.work.scopePreview")) }).click();
+  await studio.getByRole("button", { name: t("app.work.start"), exact: true }).waitFor();
+  await page.screenshot({ path: resolve(out, "creator-mission-scope.png") });
   const planCalls = await observed.evaluate((value) => value);
-  assert.deepEqual(planCalls.creates, [{ quiet: true, idea }]);
-  assert.equal(planCalls.operations.filter((kind) => kind === "save").length, 1);
+  assert.deepEqual(planCalls.creates, [{ quiet: true, idea, provider: "codex" }]);
+  assert.deepEqual(
+    planCalls.operations.filter((kind) => kind !== "read"),
+    ["save", "generate", "save", "generate", "approve", "generate", "save", "approve", "generate", "sync"],
+  );
   assert.ok(!planCalls.operations.includes("start"));
   await studio
     .getByRole("button", { name: t("app.gameStudio.newProject"), exact: true })
@@ -407,13 +529,19 @@ async function checkCreator(page: Page) {
   await editor.fill("Quick build a fabricated demo.");
   await quick.click();
   await studio.getByRole("log").getByText("Quick build a fabricated demo.", { exact: true }).waitFor();
-  assert.deepEqual(await observed.evaluate((value) => value.creates.at(-1)), {
-    quiet: false,
-    idea: "Quick build a fabricated demo.",
-  });
+  assert.deepEqual(
+    await observed.evaluate((value) => {
+      const last = value.creates.at(-1);
+      return last && { quiet: last.quiet, idea: last.idea };
+    }),
+    {
+      quiet: false,
+      idea: "Quick build a fabricated demo.",
+    },
+  );
   await observed.dispose();
   report.checks.push(
-    "The shared creator defaults to a quiet plan, saves the idea, exposes Mission without dispatch, and keeps Quick build explicit.",
+    "The creator drafts through a fabricated provider fixture, refines the PRD without retyping, blocks an outdated proposal after a criteria change, applies a new proposal, then previews a Mission without dispatch. Quick build remains explicit.",
   );
 }
 

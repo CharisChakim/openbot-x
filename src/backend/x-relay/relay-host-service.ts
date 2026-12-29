@@ -53,8 +53,7 @@ const isStatus = (value: unknown): value is number | null =>
   value === null || (typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599);
 const object = (v: unknown): DynamicRecord => (isDynamicRecord(v) ? v : {});
 function scopedAgents(input: readonly string[]): string[] {
-  if (!Array.isArray(input) || input.length < 1 || input.length > 64 || !input.every(isId))
-    throw new Error("invalid-agent-scope");
+  if (!Array.isArray(input) || input.length > 64 || !input.every(isId)) throw new Error("invalid-agent-scope");
   return [...new Set(input)];
 }
 function decodeCredential(value: unknown): Credential {
@@ -215,6 +214,16 @@ export async function createRelayHost(options: Options) {
       state = { ...state, credentials };
     });
   };
+  const setAccess = (route: RelayRouteId, ids: readonly string[]) => {
+    const allowedAgentIds = scopedAgents(ids);
+    return enqueue(async () => {
+      const current = byRoute(route);
+      if (!current) throw new Error("relay-account-missing");
+      const credentials = state.credentials.map((c) => (c === current ? { ...c, allowedAgentIds } : c));
+      await save({ ...state, credentials });
+      state = { ...state, credentials };
+    });
+  };
   const disconnect = async (route: RelayRouteId): Promise<void> => {
     if (!isRoute(route)) throw new Error("invalid-route");
     return enqueue(async () => {
@@ -242,7 +251,11 @@ export async function createRelayHost(options: Options) {
   const dashboard = (filters: UsageFilters) => {
     const s = relay.snapshot();
     return {
-      accounts: s.accounts.map((account) => ({ ...account, keyConfigured: !!byRoute(account.route) })),
+      accounts: s.accounts.map((account) => ({
+        ...account,
+        keyConfigured: !!byRoute(account.route),
+        allowedAgents: (byRoute(account.route)?.allowedAgentIds ?? []).map((id) => ({ id })),
+      })),
       usage: usageDashboard(state.usage, filters),
       capacity: capacityGuidance(s.capacity.active, s.capacity.maxConcurrent),
       compression: s.compression,
@@ -251,5 +264,5 @@ export async function createRelayHost(options: Options) {
       keyringAvailable: options.cipher.canPersist(),
     };
   };
-  return { configure, disconnect, send, dashboard };
+  return { configure, setAccess, disconnect, send, dashboard };
 }
