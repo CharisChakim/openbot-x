@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -128,7 +129,34 @@ describe("OpenBotDatabase", () => {
     expect(database.connection.prepare("PRAGMA journal_mode").get()).toMatchObject({
       journal_mode: "wal",
     });
-    expect((await stat(database.path)).mode & 0o777).toBe(0o600);
+    if (process.platform === "win32") {
+      const access = execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          `
+          $ErrorActionPreference = "Stop"
+          $acl = [System.IO.File]::GetAccessControl($env:TEST_DB_PATH)
+          $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+          $public = @("S-1-1-0", "S-1-5-7", "S-1-5-11", "S-1-5-32-545", "S-1-5-32-546")
+          $trusted = @($user.Value, "S-1-5-18", "S-1-5-32-544")
+          $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+          $unsafe = $rules | Where-Object {
+            $_.AccessControlType -eq "Allow" -and
+              ($_.IdentityReference.Value -in $public -or
+               (!$_.IsInherited -and $_.IdentityReference.Value -notin $trusted))
+          }
+          $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Equals($user) -and !$unsafe
+          `,
+        ],
+        { encoding: "utf8", env: { ...process.env, TEST_DB_PATH: database.path }, windowsHide: true },
+      );
+      expect(access.trim()).toBe("True");
+    } else {
+      expect((await stat(database.path)).mode & 0o777).toBe(0o600);
+    }
     expect(database.connection.prepare("SELECT version FROM schema_migrations ORDER BY version").all()).toEqual(
       appliedVersions(8),
     );
@@ -1408,6 +1436,7 @@ describe("OpenBotDatabase", () => {
     database.close();
 
     const analyticsRelease = new DatabaseSync(database.path);
+    removeProjectWorkSchema(analyticsRelease);
     for (const table of ["memories", "routines", "routine_triggers", "routine_runs"])
       analyticsRelease.exec(`DROP TABLE projection_channel_${table}`);
     for (const table of ["assignments", "tasks", "messages", "summaries", "reads", "contexts"])
@@ -1460,6 +1489,7 @@ describe("OpenBotDatabase", () => {
     database.close();
 
     const legacy = new DatabaseSync(database.path);
+    removeProjectWorkSchema(legacy);
     removeProviderHistorySchema(legacy);
     legacy.prepare("DELETE FROM schema_migrations WHERE version >= 29").run();
     if (failFirst) legacy.exec("CREATE TABLE provider_history_imports_thread (conflict TEXT)");
@@ -1538,6 +1568,7 @@ describe("OpenBotDatabase", () => {
     database.close();
 
     const legacy = new DatabaseSync(database.path);
+    removeProjectWorkSchema(legacy);
     removeProviderHistorySchema(legacy);
     legacy.exec(`
       PRAGMA foreign_keys = OFF;
@@ -1603,6 +1634,7 @@ describe("OpenBotDatabase", () => {
     database.close();
 
     const legacy = new DatabaseSync(database.path);
+    removeProjectWorkSchema(legacy);
     removeProviderHistorySchema(legacy);
     legacy.exec(`
       DROP TABLE projection_mcp_servers;
@@ -1663,6 +1695,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       removeProviderHistorySchema(legacy);
       legacy.exec(`
         DROP TABLE projection_messaging_history;
@@ -1739,6 +1772,7 @@ describe("OpenBotDatabase", () => {
     database.close();
 
     const legacy = new DatabaseSync(database.path);
+    removeProjectWorkSchema(legacy);
     removeProviderHistorySchema(legacy);
     legacy.exec(`
       INSERT INTO projection_mcp_servers
@@ -2640,6 +2674,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       legacy.exec(`
       DELETE FROM schema_migrations WHERE version >= 17;
       PRAGMA foreign_keys = OFF;
@@ -2762,6 +2797,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       legacy.exec(`
       DELETE FROM schema_migrations WHERE version >= 22;
       PRAGMA foreign_keys = OFF;
@@ -2899,6 +2935,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       const list = providers.map((provider) => `'${provider}'`).join(", ");
       legacy.exec(`
       DELETE FROM schema_migrations WHERE version > ${source};
@@ -3055,6 +3092,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       const list = providers.map((provider) => `'${provider}'`).join(", ");
       legacy.exec(`
       DELETE FROM schema_migrations WHERE version > ${source};
@@ -3224,6 +3262,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       const list = providers.map((provider) => `'${provider}'`).join(", ");
       legacy.exec(`
       DELETE FROM schema_migrations WHERE version > ${source};
@@ -3412,6 +3451,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       legacy.exec(`
         ALTER TABLE projection_agent_routines DROP COLUMN limit_policy;
         ALTER TABLE projection_channel_routines DROP COLUMN limit_policy;
@@ -3544,6 +3584,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       const list = providers.map((provider) => `'${provider}'`).join(", ");
       legacy.exec(`
       DELETE FROM schema_migrations WHERE version > ${source};
@@ -3785,6 +3826,7 @@ describe("OpenBotDatabase", () => {
       database.close();
 
       const legacy = new DatabaseSync(database.path);
+      removeProjectWorkSchema(legacy);
       legacy.exec(`
         DROP TABLE routine_flow_steps;
         DROP TABLE routine_flow_links;
@@ -3901,6 +3943,7 @@ describe("OpenBotDatabase", () => {
   it("checks the file after a migration at a start after a clean close", async () => {
     const database = await createDatabase();
     const userDataPath = database.userDataPath;
+    removeProjectWorkSchema(database.connection);
     database.connection.exec("DROP TABLE projection_agent_threads; DELETE FROM schema_migrations WHERE version >= 38");
     damageProbeTable(database);
 
@@ -4248,7 +4291,18 @@ function withoutAttachments(message: ConversationMessage): ConversationMessage {
   return result;
 }
 
+function removeProjectWorkSchema(db: DatabaseSync): void {
+  db.exec(`
+    DROP TABLE studio_mission_inputs;
+    DROP TABLE studio_project_versions;
+    DROP TABLE studio_project_batches;
+    DROP TABLE studio_project_events;
+    DROP TABLE studio_projects;
+  `);
+}
+
 function removeSchemaAfterVersion14(db: DatabaseSync): void {
+  removeProjectWorkSchema(db);
   for (const table of ["memories", "routines", "routine_triggers", "routine_runs"])
     db.exec(`DROP TABLE projection_channel_${table}`);
   for (const table of ["assignments", "tasks", "messages", "summaries", "reads", "contexts"])
