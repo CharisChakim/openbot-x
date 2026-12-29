@@ -1,3 +1,4 @@
+import { mermaidMayLoadRemoteContent } from "@openbot/contracts/chat-preview";
 import type {
   ProjectItem,
   ProjectPrd,
@@ -7,9 +8,12 @@ import type {
   ProjectWorkSnapshot,
 } from "@openbot/contracts/project-work";
 import { PROJECT_BRIEF_LIMIT, PROJECT_TASK_KINDS } from "@openbot/contracts/project-work";
-import { Badge, Button, Checkbox, Input, Textarea } from "@openbot/ui";
+import { Badge, Button, Checkbox, Input, NativeSelect, Textarea } from "@openbot/ui";
 import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { documentColorScheme } from "../../document-color-scheme";
 import { useText } from "../../text";
+import { DiagramCanvas } from "../conversation/DiagramCanvas";
+import { type MermaidDiagram, mermaidDiagram } from "../conversation/mermaid-diagram";
 import { ProjectBrief } from "./ProjectBrief";
 import { approvePlanAndPropose, mayDraftNewPlan, refinePlan } from "./project-work-flow";
 
@@ -24,6 +28,7 @@ const keys = {
   roadmap: "app.work.roadmap",
   tasks: "app.work.tasks",
   run: "app.work.run",
+  requirements: "app.work.requirements",
   features: "app.work.features",
   flows: "app.work.flows",
   architecture: "app.work.architecture",
@@ -36,6 +41,181 @@ const keys = {
   criteria: "app.work.criteria",
   instructions: "app.work.instructions",
 } as const;
+
+function PrdDiagram(props: { source: string; title: string }) {
+  const { t } = useText();
+  const [diagram, setDiagram] = createSignal<MermaidDiagram>();
+  createEffect(
+    () => ({ source: props.source, scheme: documentColorScheme() }),
+    ({ source, scheme }) => {
+      if (mermaidMayLoadRemoteContent(source)) {
+        setDiagram({ status: "invalid", message: "" });
+        return;
+      }
+      let active = true;
+      setDiagram(undefined);
+      void mermaidDiagram(source, scheme).then((result) => {
+        if (active) setDiagram(result);
+      });
+      return () => {
+        active = false;
+      };
+    },
+  );
+  const url = () => {
+    const value = diagram();
+    return value?.status === "ready" ? value.url : undefined;
+  };
+  return (
+    <div
+      class="studio-prd-diagram"
+      ref={(element) => {
+        element.addEventListener(
+          "wheel",
+          (event) => {
+            if (
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey &&
+              Math.abs(event.deltaY) > Math.abs(event.deltaX)
+            ) {
+              event.stopPropagation();
+            }
+          },
+          { capture: true, passive: true },
+        );
+      }}
+    >
+      <Show when={diagram()} fallback={<p role="status">{t("chat.preview.drawing")}</p>}>
+        <Show
+          when={url()}
+          fallback={
+            <p>
+              {t(
+                diagram()?.status === "unavailable" ? "chat.preview.diagramUnavailable" : "chat.preview.diagramInvalid",
+              )}
+              <br />
+              {props.source}
+            </p>
+          }
+        >
+          {(image) => <DiagramCanvas url={image()} title={props.title} />}
+        </Show>
+      </Show>
+    </div>
+  );
+}
+
+const readerSections = ["overview", "requirements", "features", "flows", "architecture", "data", "stack"] as const;
+
+function ProjectPrdReader(props: { prd: ProjectPrd }) {
+  const { t } = useText();
+  const headings = new Map<keyof ProjectPrd, HTMLHeadingElement>();
+  const visible = createMemo(() =>
+    readerSections.filter((key) => (key === "requirements" ? props.prd.requirements.length : props.prd[key].trim())),
+  );
+  const [active, setActive] = createSignal<keyof ProjectPrd>("overview");
+  let navigation: HTMLElement | undefined;
+  let jumpPosition: number | undefined;
+  const jump = (key: keyof ProjectPrd) => {
+    const heading = headings.get(key);
+    const scroll = navigation?.closest(".studio-plan-scroll");
+    if (!heading || !scroll || !navigation) return;
+    heading.focus({ preventScroll: true });
+    scroll.scrollTop +=
+      heading.getBoundingClientRect().top - scroll.getBoundingClientRect().top - navigation.offsetHeight;
+    jumpPosition = scroll.scrollTop;
+    setActive(key);
+  };
+  onSettled(() => {
+    const nav = navigation;
+    const scroll = nav?.closest(".studio-plan-scroll");
+    if (!nav || !scroll) return;
+    const track = () => {
+      if (scroll.scrollTop === jumpPosition) return;
+      jumpPosition = undefined;
+      const edge = nav.getBoundingClientRect().bottom + 2;
+      let current: keyof ProjectPrd = "overview";
+      for (const key of readerSections) {
+        const heading = headings.get(key);
+        if (heading?.isConnected && heading.getBoundingClientRect().top <= edge) current = key;
+      }
+      setActive(current);
+    };
+    scroll.addEventListener("scroll", track);
+    return () => scroll.removeEventListener("scroll", track);
+  });
+  return (
+    <article class="studio-prd-reader">
+      <nav ref={(element) => (navigation = element)} aria-label={t("app.work.prd")}>
+        <NativeSelect
+          size="sm"
+          aria-label={t("app.work.prd")}
+          value={active()}
+          onChange={(event) => {
+            const key = readerSections.find((entry) => entry === event.currentTarget.value);
+            if (key) jump(key);
+          }}
+        >
+          <For each={visible()}>{(key) => <option value={key}>{t(keys[key])}</option>}</For>
+        </NativeSelect>
+        <For each={visible()}>
+          {(key) => (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-current={active() === key ? "location" : undefined}
+              onClick={() => jump(key)}
+            >
+              {t(keys[key])}
+            </Button>
+          )}
+        </For>
+      </nav>
+      <For each={visible()}>
+        {(key) => (
+          <>
+            <h3
+              tabindex="-1"
+              ref={(heading) => {
+                headings.set(key, heading);
+              }}
+            >
+              {t(keys[key])}
+            </h3>
+            {key === "requirements" ? (
+              <For each={props.prd.requirements}>
+                {(item) => (
+                  <div>
+                    <strong>
+                      {item.id} · {item.title}
+                    </strong>
+                    <p>{item.criteria}</p>
+                  </div>
+                )}
+              </For>
+            ) : (
+              <For each={props.prd[key].split(/^[ \t]*```mermaid[ \t]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*\r?$/gimu)}>
+                {(part, index) => (
+                  <Show
+                    when={index() % 2 === 1}
+                    fallback={
+                      <Show when={part.trim()}>
+                        <p>{part}</p>
+                      </Show>
+                    }
+                  >
+                    <PrdDiagram source={part.trim()} title={t(keys[key]) + " " + (index() + 1) / 2} />
+                  </Show>
+                )}
+              </For>
+            )}
+          </>
+        )}
+      </For>
+    </article>
+  );
+}
 
 export function ProjectWork(props: {
   initial: ProjectWorkSnapshot;
@@ -513,36 +693,7 @@ export function ProjectWork(props: {
               </div>
             </Show>
             <Show when={tab() === "prd"}>
-              <Show
-                when={editPrd() || !snapshot().prd.overview}
-                fallback={
-                  <article class="studio-prd-reader">
-                    <For each={sections}>
-                      {(key) => (
-                        <>
-                          <Show when={prd()[key].trim()}>
-                            <h3>{t(keys[key])}</h3>
-                            <p>{prd()[key]}</p>
-                          </Show>
-                          <Show when={key === "overview" && prd().requirements.length > 0}>
-                            <h3>{t("app.work.requirements")}</h3>
-                            <For each={prd().requirements}>
-                              {(item) => (
-                                <div>
-                                  <strong>
-                                    {item.id} · {item.title}
-                                  </strong>
-                                  <p>{item.criteria}</p>
-                                </div>
-                              )}
-                            </For>
-                          </Show>
-                        </>
-                      )}
-                    </For>
-                  </article>
-                }
-              >
+              <Show when={editPrd() || !snapshot().prd.overview} fallback={<ProjectPrdReader prd={prd()} />}>
                 <For each={sections}>
                   {(key) => (
                     <>

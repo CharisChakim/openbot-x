@@ -1,4 +1,11 @@
-import { X_RELAY_ROUTES, type XRelayCount, type XRelayResult } from "@openbot/contracts/ipc";
+import {
+  X_RELAY_GATEWAY_FLOWS,
+  X_RELAY_GATEWAY_STATUSES,
+  X_RELAY_ROUTES,
+  type XRelayCount,
+  type XRelayGatewayState,
+  type XRelayResult,
+} from "@openbot/contracts/ipc";
 import {
   decodeCount,
   decodeList,
@@ -19,9 +26,33 @@ function counts(record: DynamicRecord): XRelayCount {
     unknownRequests: decodeCount(record.unknownRequests, "unknownRequests"),
   };
 }
+function decodeGateway(g: DynamicRecord): XRelayGatewayState {
+  return {
+    status: decodeOneOf(g.status, X_RELAY_GATEWAY_STATUSES, "gateway status"),
+    origin: requiredString(g, "origin"),
+    ...(g.providerId === undefined ? {} : { providerId: requiredString(g, "providerId") }),
+    ...(g.userCode === undefined ? {} : { userCode: requiredString(g, "userCode") }),
+    providers: decodeList(g.providers, "providers", (p) => ({
+      id: requiredString(p, "id"),
+      displayName: requiredString(p, "displayName"),
+      count: decodeCount(p.count, "count"),
+      limit: p.limit === null ? null : decodeCount(p.limit, "limit"),
+      modelCount: decodeCount(p.modelCount, "modelCount"),
+      flow: p.flow === null ? null : decodeOneOf(p.flow, X_RELAY_GATEWAY_FLOWS, "flow"),
+      isCustom: requiredBoolean(p, "isCustom"),
+    })),
+    accounts: decodeList(g.accounts, "accounts", (a) => ({
+      label: requiredString(a, "label"),
+      status: decodeOneOf(a.status, ["connected", "cooldown", "expired"], "account status"),
+      ...(a.lastActive === undefined ? {} : { lastActive: decodeCount(a.lastActive, "lastActive") }),
+    })),
+  };
+}
+
 export function decodeXRelayResult(value: unknown): XRelayResult {
   const r = decodeRecord(value, "X Relay result");
   if (r.error !== undefined) return { error: requiredString(r, "error") };
+  if (r.gateway !== undefined) return { gateway: decodeGateway(decodeRecord(r.gateway, "gateway")) };
   const d = decodeRecord(r.dashboard, "X Relay dashboard");
   const accounts = decodeList(d.accounts, "X Relay accounts", (a) => ({
     route: decodeOneOf(a.route, X_RELAY_ROUTES, "route"),

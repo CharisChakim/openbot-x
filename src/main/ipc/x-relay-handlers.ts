@@ -7,6 +7,7 @@ import { Effect } from "effect";
 import { dialog, type WebContents } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { ROUTES } from "../../backend/x-relay/relay-core.ts";
+import { createXRelayGateway } from "../x-relay-gateway";
 import type { createXRelayLocalHost } from "../x-relay-local-host";
 import { authorizedHandler, type IpcGroupHandlers } from "./define-ipc-group";
 import { parseXRelayRequest } from "./x-relay-inputs";
@@ -22,6 +23,7 @@ export interface XRelayDependencies {
 }
 const rangeMs = { "24h": 86400000, "7d": 604800000, "30d": 2592000000 };
 export function xRelayIpcHandlers(d: XRelayDependencies): Pick<IpcGroupHandlers, "xRelay"> {
+  const gateway = createXRelayGateway(d);
   let pending: { owner: string; signal: AbortSignal; verifier: string; expires: number } | undefined;
   const denied = () => ({ error: d.translate("customProvider.xRelay.denied") });
   return {
@@ -38,6 +40,10 @@ export function xRelayIpcHandlers(d: XRelayDependencies): Pick<IpcGroupHandlers,
           const valid = () => owner === d.getOwner() && !signal.aborted;
           const canUse = (ids: readonly string[]) => ids.every((id) => d.agents().some((a) => a.id === id));
           try {
+            if (input.action === "gateway") {
+              const result = await gateway(input.request, owner, signal);
+              return valid() ? result : denied();
+            }
             const host = await d.getHost(owner);
             if (!valid()) return denied();
             let reply: string | undefined;

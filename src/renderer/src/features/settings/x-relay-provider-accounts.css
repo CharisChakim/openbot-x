@@ -1,0 +1,36 @@
+.x-relay-provider-accounts .x-relay-account-heading,
+.x-relay-provider-accounts .x-relay-account-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+.x-relay-provider-accounts .x-relay-account-heading {
+  flex-wrap: wrap;
+}
+.x-relay-provider-accounts .x-relay-account-tabs {
+  overflow-x: auto;
+  flex: none;
+  padding-bottom: var(--openbot-space-2);
+  border-bottom: 1px solid var(--openbot-border);
+}
+.x-relay-provider-accounts .x-relay-account-tabs .ui-button {
+  flex: none;
+}
+.x-relay-provider-accounts .x-relay-account-tabs [aria-pressed="true"] {
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
+.x-relay-provider-accounts .x-relay-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.x-relay-provider-accounts .x-relay-account-count {
+  margin-inline-start: auto;
+  font-size: var(--openbot-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-secondary);
+}
+.x-relay-provider-accounts .provider-settings-stack {
+  min-width: 0;
+  flex: none;
+}

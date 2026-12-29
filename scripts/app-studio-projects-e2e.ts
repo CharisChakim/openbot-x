@@ -406,9 +406,36 @@ async function checkCreator(page: Page) {
                 },
               ],
               features: "Stock levels and adjustments",
-              flows: "Choose a product, then adjust stock",
-              architecture: "Self-contained HTML",
-              data: "Sample products",
+              flows: refined
+                ? "Choose a product, then adjust stock.\n```mermaid\nflowchart TD\n  Pick[Choose product] --> Edit[Adjust quantity]\n  Edit --> Save[Save adjustment]\n```"
+                : "Choose a product, then adjust stock",
+              architecture: refined
+                ? [
+                    "The stock list and adjustment form share one local store.",
+                    "```mermaid",
+                    "flowchart LR",
+                    "  Form[Adjustment form] --> Stock[Stock store]",
+                    "  Stock --> List[Product list]",
+                    "```",
+                    "An adjustment refreshes the list after saving.",
+                    "```mermaid",
+                    "sequenceDiagram",
+                    "  Form->>Store: Save adjustment",
+                    "  Store-->>List: Updated quantity",
+                    "```",
+                    "A cancelled edit leaves the stock unchanged.",
+                    "```mermaid",
+                    "stateDiagram-v2",
+                    "  Viewing --> Editing: Adjust",
+                    "  Editing --> Viewing: Cancel",
+                    "  Editing --> Saved: Save",
+                    "  Saved --> Viewing: Refresh",
+                    "```",
+                  ].join("\n")
+                : "Self-contained HTML",
+              data: refined
+                ? "Each adjustment belongs to a product.\n```mermaid\nerDiagram\n  PRODUCT ||--o{ ADJUSTMENT : records\n```"
+                : "Sample products",
               stack: "HTML, CSS, JavaScript",
             };
           } else {
@@ -488,6 +515,37 @@ async function checkCreator(page: Page) {
   await studio.getByRole("button", { name: t("app.work.refineAction"), exact: true }).click();
   await planDocument.getByText(/One device, no cloud login/).waitFor();
   await page.screenshot({ path: resolve(out, "creator-refined-spec.png") });
+  const jump = (name: string) =>
+    planDocument.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+  const architecture = t("app.work.architecture");
+  const data = t("app.work.data");
+  for (const title of [t("app.work.flows"), architecture, architecture, architecture, data].map(
+    (name, index) => name + " " + (name === architecture ? index : 1),
+  )) {
+    const image = planDocument.getByRole("img", { name: title, exact: true });
+    await image.waitFor();
+    await image.evaluate((element: HTMLImageElement) => element.decode());
+  }
+  await jump(architecture);
+  await page.screenshot({ path: resolve(out, "creator-architecture.png") });
+  const zoom = planDocument.getByRole("toolbar", { name: t("chat.preview.zoomLabel") });
+  const first = zoom.nth(1);
+  const original = await first.innerText();
+  const other = await zoom.nth(2).innerText();
+  await first.getByRole("button", { name: t("chat.preview.zoomIn") }).click();
+  await first.getByText(original, { exact: true }).waitFor({ state: "hidden" });
+  assert.equal(await zoom.nth(2).innerText(), other);
+  await first.getByRole("button", { name: t("chat.preview.zoomOut") }).click();
+  await first.getByText(original, { exact: true }).waitFor();
+  await first.getByRole("button", { name: t("chat.preview.zoomIn") }).click();
+  await first.getByRole("button", { name: t("chat.preview.zoomFit", { zoom: await first.innerText() }) }).click();
+  await first.getByText(original, { exact: true }).waitFor();
+  await page.setViewportSize({ width: 380, height: 720 });
+  await planDocument.getByRole("combobox", { name: t("app.work.prd") }).selectOption({ label: data });
+  await page.screenshot({ path: resolve(out, "creator-schema-380.png") });
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await jump(t("app.work.overview"));
+  report.checks.push("The refined PRD renders five diagrams. Zoom and reset affect only the selected diagram.");
   await studio.getByRole("button", { name: t("app.work.approveAndPropose"), exact: true }).click();
   const apply = studio.getByRole("button", { name: t("app.work.applyReviewTasks"), exact: true });
   await apply.waitFor();

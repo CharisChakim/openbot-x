@@ -44,3 +44,34 @@ test("provider sign-in cannot select a callback, grant agents, or exchange a cod
     agentIds: [],
   });
 });
+
+test("gateway login accepts only dashboard origins and provider paths are fixed", () => {
+  const parse = (request: unknown) => parseXRelayRequest({ action: "gateway", request });
+  for (const origin of [
+    "https://example.org/dashboard/llm-gateway",
+    "http://127.0.0.1:3000/dashboard/",
+    "http://[::1]:2222",
+  ]) {
+    expect(parse({ op: "login", origin })).toEqual({
+      action: "gateway",
+      request: { op: "login", origin: new URL(origin).origin },
+    });
+  }
+  for (const origin of [
+    "http://example.org",
+    "https://user@example.org",
+    "https://example.org/?token=abc",
+    "https://example.org/#abc",
+    "https://example.org/admin",
+    "file:///dashboard",
+    "https://example.org/../dashboard",
+    "https://example.org\\@other.test",
+  ]) {
+    expect(() => parse({ op: "login", origin })).toThrow();
+  }
+  expect(() => parse({ op: "dashboard", page: "//example.org" })).toThrow();
+  expect(() => parse({ op: "accounts", providerId: "../admin" })).toThrow();
+  expect(() => parse({ op: "start", providerId: "a%2fadmin" })).toThrow();
+  expect(parse({ op: "open", url: "file:///unsafe" })).toEqual({ action: "gateway", request: { op: "open" } });
+  expect(parse({ op: "verify", device_code: "untrusted" })).toEqual({ action: "gateway", request: { op: "verify" } });
+});

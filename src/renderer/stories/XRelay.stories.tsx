@@ -1,8 +1,15 @@
-import type { XRelayDashboard, XRelayRequest, XRelayResult } from "@openbot/contracts/ipc";
+import type {
+  XRelayDashboard,
+  XRelayGatewayRequest,
+  XRelayGatewayState,
+  XRelayRequest,
+  XRelayResult,
+} from "@openbot/contracts/ipc";
 import { PageRail } from "@openbot/ui/features/window/PageRail";
 import { createSignal, Show } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { XRelayLocalPanel } from "../src/features/settings/XRelayLocalPanel";
+import { XRelayProviderFixture } from "./XRelayProviderFixture";
 
 const tokens = (reportedTotal: number | null, reportedRequests: number, unknownRequests: number) => ({
   reportedTotal,
@@ -54,10 +61,90 @@ const fixture: XRelayDashboard = {
   keyringAvailable: true,
   persistence: "ready",
 };
+function createGatewayFixture() {
+  const providers: XRelayGatewayState["providers"] = [
+    {
+      id: "codex",
+      displayName: "OpenAI Codex",
+      count: 1,
+      limit: 3,
+      modelCount: 4,
+      flow: "oauth-redirect",
+      isCustom: false,
+    },
+    {
+      id: "antigravity",
+      displayName: "Google Antigravity",
+      count: 0,
+      limit: 3,
+      modelCount: 3,
+      flow: "oauth-redirect",
+      isCustom: false,
+    },
+    {
+      id: "claudecode",
+      displayName: "Claude Code",
+      count: 0,
+      limit: 3,
+      modelCount: 2,
+      flow: "oauth-redirect",
+      isCustom: false,
+    },
+    {
+      id: "copilot",
+      displayName: "GitHub Copilot",
+      count: 0,
+      limit: 1,
+      modelCount: 3,
+      flow: "device-code",
+      isCustom: false,
+    },
+    { id: "kiro", displayName: "Kiro AI", count: 0, limit: 3, modelCount: 2, flow: "device-code", isCustom: false },
+  ];
+  let gateway: XRelayGatewayState = { origin: "", status: "offline", providers: [], accounts: [] };
+  return (input: XRelayGatewayRequest): XRelayResult => {
+    const selected = providers.find((p) => p.id === gateway.providerId);
+    if (input.op === "login")
+      gateway = { origin: new URL(input.origin).origin, status: "login", providers: [], accounts: [] };
+    if (input.op === "refresh" && gateway.status === "login") gateway = { ...gateway, status: "ready", providers };
+    if (input.op === "accounts") {
+      gateway.providerId = input.providerId;
+      gateway.accounts = Array.from(
+        { length: providers.find((p) => p.id === input.providerId)?.count ?? 0 },
+        (_, i) => ({ label: `ada+${i + 1}@example.com`, status: "connected" as const }),
+      );
+    }
+    if (input.op === "start") {
+      if (!selected || selected.id !== input.providerId || selected.limit === selected.count) throw new Error();
+      gateway.status = selected.flow === "device-code" ? "device" : "oauth";
+      if (gateway.status === "device") gateway.userCode = "DEMO-1234";
+    }
+    if (input.op === "verify" && gateway.status === "device") gateway.status = "pending";
+    else if (
+      (input.op === "complete" && gateway.status === "oauth" && input.callback === "demo-callback") ||
+      (input.op === "verify" && gateway.status === "pending")
+    ) {
+      if (!selected) throw new Error();
+      selected.count += 1;
+      gateway.accounts.push({ label: `ada+${selected.count}@example.com`, status: "connected" });
+      gateway.status = "ready";
+      delete gateway.userCode;
+    } else if (input.op === "complete") return { error: "Fixture rejected an unexpected sign-in code." };
+    if (input.op === "cancel") {
+      gateway.status = "ready";
+      delete gateway.userCode;
+    }
+    if (input.op === "logout") gateway = { origin: "", status: "offline", providers: [], accounts: [] };
+    return { gateway: structuredClone(gateway) };
+  };
+}
+
 function GatewayFixture() {
+  const gateway = createGatewayFixture();
   const [open, setOpen] = createSignal(false);
   let dashboard = structuredClone(fixture);
   async function run(request: XRelayRequest): Promise<XRelayResult> {
+    if (request.action === "gateway") return gateway(request.request);
     if (
       request.action === "configure" ||
       request.action === "connect" ||
@@ -119,7 +206,7 @@ function GatewayFixture() {
       />
       <div style={{ flex: 1, "min-width": 0 }}>
         <Show when={open()} fallback={<p>Fixture: open X Relay directly from the navigation rail.</p>}>
-          <XRelayLocalPanel onClose={() => setOpen(false)} run={run} />
+          <XRelayLocalPanel accounts={<XRelayProviderFixture />} onClose={() => setOpen(false)} run={run} />
         </Show>
       </div>
     </div>

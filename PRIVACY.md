@@ -433,7 +433,15 @@ When you link agents, the desktop checks the selected Nouride conversation and t
 
 ## X Relay in OpenBot X for Windows
 
-X Relay opens the provider's key page on request. For OpenRouter sign-in it opens
+Provider accounts uses the same sign-in and account storage as Provider settings.
+When you connect to Nougate, X Relay opens the selected Nouride server in a separate
+browser session in memory. It does not import your browser cookies. The server receives
+your sign-in requests and any authorization code you submit. It stores the connected
+provider accounts. X Relay requests the provider list and the selected account pool.
+The desktop shows account labels, status and last use. End session clears the local
+session. To remove a provider account, use the account controls in Nougate.
+
+For Custom APIs, X Relay opens the provider's key page on request. For OpenRouter sign-in it opens
 the official authorization page with a PKCE challenge. The desktop sends the one-time
 code and verifier directly to OpenRouter for an API key. The system keyring protects
 the saved key. Replacing it clears agent access. Disconnecting removes the local key.

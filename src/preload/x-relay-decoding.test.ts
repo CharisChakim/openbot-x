@@ -52,3 +52,34 @@ test("malformed route/capacity and token counts rejected", () => {
   ).toThrow();
   expect(() => decodeXRelayResult({ dashboard: { ...dashboard, input: { ...count, reportedTotal: -1 } } })).toThrow();
 });
+
+test("gateway results contain only public fields and known states", () => {
+  const gateway = {
+    status: "device",
+    origin: "https://example.org",
+    providerId: "kiro",
+    userCode: "ABCD",
+    providers: [
+      {
+        id: "kiro",
+        displayName: "Kiro",
+        count: 1,
+        limit: null,
+        modelCount: 5,
+        isCustom: false,
+        flow: "device-code",
+        config: "private",
+      },
+    ],
+    accounts: [{ label: "Team", status: "connected", lastActive: 17, accessToken: "private", refreshToken: "private" }],
+    device_code: "private",
+    redirectUrl: "private",
+  };
+  const result = decodeXRelayResult({ gateway });
+  expect(JSON.stringify(result)).not.toContain("private");
+  expect(result).toMatchObject({ gateway: { status: "device", userCode: "ABCD", accounts: [{ label: "Team" }] } });
+  expect(() => decodeXRelayResult({ gateway: { ...gateway, status: "arbitrary" } })).toThrow();
+  expect(() =>
+    decodeXRelayResult({ gateway: { ...gateway, providers: [{ ...gateway.providers[0], count: -1 }] } }),
+  ).toThrow();
+});

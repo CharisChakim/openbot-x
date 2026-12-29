@@ -13,7 +13,9 @@ import {
   Textarea,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
+import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import { XRelayGateway } from "./XRelayGateway";
 import "./x-relay-page.css";
 
 type Tab = "overview" | "accounts" | "usage" | "keys" | "playground" | "settings";
@@ -23,10 +25,70 @@ const routes: Record<XRelayRoute, { name: string; detail: string }> = {
   "openrouter-free": { name: "OpenRouter", detail: "Free model pool" },
 };
 
-export function XRelayLocalPanel(props: {
+type RelayProps = {
   onClose: () => void;
+  accounts: JSX.Element;
   run?: (input: XRelayRequest) => Promise<XRelayResult>;
-}) {
+};
+export function XRelayLocalPanel(props: RelayProps) {
+  const { t } = useText();
+  const [source, setSource] = createSignal<"native" | "nougate" | "custom">("native");
+  const sources = [
+    { id: "native", label: "customProvider.xRelay.nativeAccounts" },
+    { id: "nougate", label: "customProvider.xRelay.gatewayName" },
+    { id: "custom", label: "customProvider.xRelay.customApis" },
+  ] as const;
+  const invoke = (input: XRelayRequest) => (props.run ?? window.openbot.xRelay.run)(input);
+  return (
+    <section class="x-relay-page" aria-label={t("customProvider.xRelay.title")}>
+      <header class="x-relay-header">
+        <Button size="icon-sm" variant="ghost" aria-label={t("common.back")} onClick={props.onClose}>
+          <ArrowLeft aria-hidden="true" />
+        </Button>
+        <Heading as="h1" size="sm">
+          {t("customProvider.xRelay.title")}
+        </Heading>
+        <div class="x-relay-compact">
+          <NativeSelect
+            aria-label={t("customProvider.xRelay.accountSource")}
+            value={source()}
+            onChange={(event) => {
+              const item = sources.find((entry) => entry.id === event.currentTarget.value);
+              if (item) setSource(item.id);
+            }}
+          >
+            <For each={sources}>{(item) => <option value={item.id}>{t(item.label)}</option>}</For>
+          </NativeSelect>
+        </div>
+        <nav class="x-relay-sources" aria-label={t("customProvider.xRelay.accountSource")}>
+          <For each={sources}>
+            {(item) => (
+              <Button
+                size="sm"
+                variant={source() === item.id ? "outline" : "ghost"}
+                aria-pressed={source() === item.id ? "true" : "false"}
+                onClick={() => setSource(item.id)}
+              >
+                {t(item.label)}
+              </Button>
+            )}
+          </For>
+        </nav>
+      </header>
+      <Switch>
+        <Match when={source() === "native"}>{props.accounts}</Match>
+        <Match when={source() === "nougate"}>
+          <XRelayGateway run={invoke} />
+        </Match>
+        <Match when={source() === "custom"}>
+          <CustomApiPanel run={invoke} />
+        </Match>
+      </Switch>
+    </section>
+  );
+}
+
+function CustomApiPanel(props: { run: (input: XRelayRequest) => Promise<XRelayResult> }) {
   const { t } = useText();
   const [tab, setTab] = createSignal<Tab>("overview");
   const [view, setView] = createSignal<XRelayDashboard | null>(null);
@@ -64,7 +126,8 @@ export function XRelayLocalPanel(props: {
     setError("");
     if (input.action !== "status") setReply("");
     try {
-      const result = await (props.run ?? window.openbot.xRelay.run)(input);
+      const result = await props.run(input);
+      if ("gateway" in result) throw new Error();
       if ("error" in result) {
         if (input.action === "exchange") setCodeMode(false);
         setError(result.error);
@@ -243,23 +306,7 @@ export function XRelayLocalPanel(props: {
     </article>
   );
   return (
-    <section class="x-relay-page" aria-label={t("customProvider.xRelay.title")}>
-      <header class="x-relay-header">
-        <Button size="icon-sm" variant="ghost" aria-label={t("common.back")} onClick={props.onClose}>
-          <ArrowLeft aria-hidden="true" />
-        </Button>
-        <Heading as="h1" size="sm">
-          {t("customProvider.xRelay.title")}
-        </Heading>
-        <span class="x-relay-header-separator">/</span>
-        <Text tone="muted">{tabs.find((item) => item.id === tab())?.label()}</Text>
-        <div class="x-relay-header-actions">
-          <Text tone="muted">{t("customProvider.xRelay.localOnly")}</Text>
-          <Button size="sm" variant="outline" disabled={busy()} onClick={refresh}>
-            {t("customProvider.xRelay.refresh")}
-          </Button>
-        </div>
-      </header>
+    <>
       <div class="x-relay-workspace">
         <aside class="x-relay-nav">
           <div class="x-relay-identity">
@@ -273,7 +320,7 @@ export function XRelayLocalPanel(props: {
               <Text tone="muted">{t("customProvider.xRelay.gatewayLabel")}</Text>
             </div>
           </div>
-          <nav aria-label={t("customProvider.xRelay.title")}>
+          <nav aria-label={t("customProvider.xRelay.customApis")}>
             <For each={tabs}>
               {(item) => (
                 <Button
@@ -339,6 +386,9 @@ export function XRelayLocalPanel(props: {
                 </Show>
                 <div class="x-relay-page-heading">
                   <Heading as="h2">{tabs.find((item) => item.id === tab())?.label()}</Heading>
+                  <Button size="sm" variant="outline" disabled={busy()} onClick={refresh}>
+                    {t("customProvider.xRelay.refresh")}
+                  </Button>
                   <Show when={tab() === "overview" || tab() === "usage"}>
                     <Label>
                       {t("customProvider.xRelay.range")}
@@ -694,6 +744,6 @@ export function XRelayLocalPanel(props: {
           </Dialog.Overlay>
         </Dialog.Portal>
       </Dialog.Root>
-    </section>
+    </>
   );
 }

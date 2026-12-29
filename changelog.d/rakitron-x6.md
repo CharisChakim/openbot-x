@@ -1,7 +1,7 @@
 ### Added
 
-- Open X Relay from the navigation rail. Connect an API account, manage agent access separately and test a prompt in the Playground.
-- Start an App Studio plan with one idea. Discuss changes beside the PRD and review tasks before you approve a Codex Mission.
+- Open X Relay from the navigation rail. Sign in to built-in providers with your browser or a device code. Connect to Nougate to manage its account pools. Use Custom APIs for keys and agent access.
+- Start an App Studio plan with one idea. Open a section of the PRD, inspect diagrams and discuss changes before you approve a Codex Mission.
 
 ### Fixed
 

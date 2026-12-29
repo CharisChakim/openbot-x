@@ -16,6 +16,7 @@ import type { FollowUpSearch } from "../follow-ups/FollowUps";
 import { SchedulePanel } from "../schedule/SchedulePanel";
 import { useServers } from "../servers/servers-context";
 import { XRelayLocalPanel } from "../settings/XRelayLocalPanel";
+import { XRelayProviderAccounts } from "../settings/XRelayProviderAccounts";
 import { UsageMachine } from "../usage/UsageMachine";
 import { useUsage } from "../usage/usage-context";
 import { CreditsPage } from "./CreditsPage";
@@ -35,7 +36,10 @@ export function WindowPageView(props: { followUps: FollowUpSearch | undefined })
   const hostName = (serverId: string) =>
     servers().find((server) => server.id === serverId)?.name ?? t("app.page.serverFallback");
   return (
-    <Show when={windowPage.page() !== "x-relay"} fallback={<XRelayLocalPanel onClose={windowPage.showAgents} />}>
+    <Show
+      when={windowPage.page() !== "x-relay"}
+      fallback={<XRelayLocalPanel onClose={windowPage.showAgents} accounts={<XRelayProviderAccounts />} />}
+    >
       <Show
         when={windowPage.page() !== "pricing"}
         fallback={<div class="window-page-portal" ref={windowPage.setPricingMount} />}

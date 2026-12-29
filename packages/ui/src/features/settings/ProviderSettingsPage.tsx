@@ -832,7 +832,7 @@ const API_KEY_ACCOUNT_TEXT: Partial<Record<AgentProviderId, KeyDialogText>> = {
   },
 };
 
-function AccountsSection(props: SectionProps) {
+export function AccountsSection(props: SectionProps) {
   const { t, format, errorMessage, sourceText } = useText();
   const accounts = () => props.option.accounts ?? [];
   const apiKeyAccountOffered = () => accountApiKeySignInOffered(props.option.id, props.accountActions);
@@ -886,7 +886,7 @@ function AccountsSection(props: SectionProps) {
         .join(),
       props.accountActions?.usageResets,
     ],
-    readUsageResets,
+    () => untrack(readUsageResets),
   );
   const resetsLeft = (accountId: string) =>
     usageResets().find((reading) => reading.accountId === accountId)?.available ?? 0;
@@ -922,7 +922,7 @@ function AccountsSection(props: SectionProps) {
   const poolOffered = () =>
     Boolean(props.accountActions?.setPool) &&
     (Boolean(pool()) || (poolsProviderAccounts(props.option.id) && planAccounts().length > 1));
-  const poolLabelId = `provider-settings-${props.option.id}-pool-label`;
+  const poolLabelId = () => `provider-settings-${props.option.id}-pool-label`;
   const maxAccounts = () => props.accountActions?.maxAccounts ?? MAX_PROVIDER_ACCOUNTS;
   const setPool = (enabled: boolean, leftOut: readonly string[], strategy?: ProviderAccountPoolStrategy) =>
     run(props.option.name, () => props.accountActions?.setPool?.(props.option.id, enabled, leftOut, strategy));
@@ -1002,14 +1002,14 @@ function AccountsSection(props: SectionProps) {
         <Show when={poolOffered()}>
           <Item class="settings-modal-row">
             <ItemContent>
-              <ItemTitle id={poolLabelId}>{t("provider.account.pool")}</ItemTitle>
+              <ItemTitle id={poolLabelId()}>{t("provider.account.pool")}</ItemTitle>
               <ItemDescription>{t(poolDescription())}</ItemDescription>
             </ItemContent>
             <ItemActions>
               <Switch
                 checked={Boolean(pool())}
                 disabled={props.disabled === true}
-                aria-labelledby={poolLabelId}
+                aria-labelledby={poolLabelId()}
                 onChange={(enabled: boolean) => setPool(enabled, pool()?.leftOut ?? [])}
               />
             </ItemActions>
@@ -1434,7 +1434,7 @@ function AccountRow(
                   {t("provider.action.signInWithCode")}
                 </DropdownMenu.Item>
               </Show>
-              <Show when={apiKey()}>
+              <Show when={apiKey() && props.onSignInProvider}>
                 <DropdownMenu.Item onSelect={() => void props.onSignInProvider?.(props.option.id)}>
                   <KeyRound aria-hidden="true" />
                   {t("provider.settings.changeKey")}
@@ -1531,7 +1531,7 @@ function LowUsageBadge(props: {
   );
 }
 
-function SignInSection(props: SectionProps & { keyShown: boolean; runtimeMissing: boolean }) {
+export function SignInSection(props: SectionProps & { keyShown: boolean; runtimeMissing: boolean }) {
   const { t, format, sourceText, errorMessage } = useText();
   const row = () => props.row;
   const disconnectOffered = () =>
@@ -1823,7 +1823,7 @@ function ApiKeySection(props: SectionProps) {
   );
 }
 
-function RuntimeSection(props: SectionProps) {
+export function RuntimeSection(props: SectionProps) {
   const { t, format, sourceText } = useText();
   const row = () => props.row;
   const runtime = () => row().runtimeStatus();
@@ -2522,7 +2522,7 @@ function EnvironmentSection(props: {
   );
 }
 
-function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
+export function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
   const { t } = useText();
   const [query, setQuery] = createSignal("");
   const order = createMemo<readonly AgentModelId[]>((previous = []) => {
@@ -2623,7 +2623,7 @@ function ModelsSection(props: { control: ProviderModelVisibilityControl }) {
   );
 }
 
-function UseSection(props: SectionProps) {
+export function UseSection(props: SectionProps) {
   const { t, errorMessage } = useText();
   const [change, setChange] = createStore<{ pending: boolean; error: string | null }>({
     pending: false,
