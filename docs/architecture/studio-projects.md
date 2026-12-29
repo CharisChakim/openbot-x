@@ -2,7 +2,7 @@
 
 ## Start a project
 
-Open App Studio and select Plan a project. Enter the app name. You can also open an existing Studio app and add a plan. Quick build and the four starter apps keep their current behavior.
+Open App Studio and describe your idea in the single creator input. If planning is available, Create plan opens a quiet project with the idea saved as its initial brief. Quick build appears after input as an explicit shortcut that starts building immediately; existing starter apps still open as before. For planning, remove composer attachments and review a Markdown or text import in the brief editor. Existing Studio apps can still add or reopen a plan. The Mission tab is the existing execution and review view, for the project’s own agent.
 
 Write the brief and answer the questions that apply. Review text from a UTF-8 Markdown or text file before adding it. The limit for the complete brief is 16,000 characters. Remove sensitive information. Draft the PRD manually or ask the selected provider for a proposal. Approve the PRD when the requirements and acceptance criteria are correct. This approval does not run the agent.
 

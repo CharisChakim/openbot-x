@@ -15,6 +15,7 @@ import {
   LOCAL_SERVER_ID,
   type QuitGuard,
   type ServerSummary,
+  withoutWorkflowBuilder,
 } from "@openbot/contracts/ipc";
 import { createFormat, localeDirection, resolveLocale, translateFor, withHourCycle } from "@openbot/i18n";
 import { localizeSourceText } from "@openbot/i18n/source-languages";
@@ -190,7 +191,13 @@ import { placeWindowButtons } from "./window-buttons";
 import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { clearWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
-import { applyWindowsTaskbarIcon, setWindowTaskbarIdentity, type WindowsTaskbarIdentity } from "./windows-taskbar-icon";
+import {
+  applyWindowsTaskbarIcon,
+  makeRakitronOpticalIcon,
+  setWindowTaskbarIdentity,
+  type WindowsTaskbarIdentity,
+} from "./windows-taskbar-icon";
+import { createXRelayLocalHost } from "./x-relay-local-host";
 
 guardConsoleOutput([process.stdout, process.stderr], () => {
   if (!app.isPackaged) app.quit();
@@ -745,6 +752,7 @@ function updateWindowsTaskbarIcon(icon: NativeImage | null): void {
     windowsTaskbarIconGate.withPermit(
       applyWindowsTaskbarIcon({
         icon,
+        opticalSmallFrames: openBotX,
         appId: WINDOWS_APP_USER_MODEL_ID,
         executablePath: process.execPath,
         userDataPath: app.getPath("userData"),
@@ -785,10 +793,12 @@ function showAppIcon(icon: NativeImage): void {
     setDockIcon(icon);
     return;
   }
+  const windowIcon = (image: NativeImage) =>
+    process.platform === "win32" && app.isPackaged && openBotX ? makeRakitronOpticalIcon(image) : image;
   if (!appIconColorImage)
-    app.on("browser-window-created", (_event, window) => window.setIcon(appIconColorImage ?? icon));
+    app.on("browser-window-created", (_event, window) => window.setIcon(windowIcon(appIconColorImage ?? icon)));
   appIconColorImage = icon;
-  for (const window of BrowserWindow.getAllWindows()) window.setIcon(icon);
+  for (const window of BrowserWindow.getAllWindows()) window.setIcon(windowIcon(icon));
   backgroundTray?.setIcon(icon);
 }
 
@@ -1096,6 +1106,7 @@ async function registerIpcHandlers({
     teamIpcHandlers,
     terminalIpcHandlers,
     nourideIpcHandlers,
+    xRelayIpcHandlers,
     updateIpcHandlers,
     vaultIpcHandlers,
     voiceIpcHandlers,
@@ -1106,6 +1117,7 @@ async function registerIpcHandlers({
 
   const nourideOwner = () => (openBotX ? centralAuthPrincipalId(centralAuth.getState()) : null);
   const nourideClient = createNourideClient(app.getPath("userData"));
+  const getXRelayHost = createXRelayLocalHost(app.getPath("userData"));
   const nourideBridge = createNourideBridge({
     service,
     client: nourideClient,
@@ -1321,6 +1333,22 @@ async function registerIpcHandlers({
       translate: language.translate,
       reportUploadProgress: forwardInstanceTransferUploadProgress,
       reportDownloadProgress: forwardInstanceTransferDownloadProgress,
+    }),
+    ...xRelayIpcHandlers({
+      getHost: getXRelayHost,
+      getOwner: nourideOwner,
+      sessionSignal: () => nourideSession.signal,
+      isMain: (sender) => windowHolder.current?.webContents === sender,
+      agents: () =>
+        withoutWorkflowBuilder(service.listAgents())
+          .filter(
+            (agent) =>
+              !agent.hiddenAt &&
+              !agent.setupGuide &&
+              host.channelPersonAgentLevel(host.channelActor().id, agent.id) === "manage",
+          )
+          .map(({ id, name }) => ({ id, name })),
+      translate: language.translate,
     }),
     ...nourideIpcHandlers({
       client: nourideClient,

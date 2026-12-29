@@ -548,6 +548,7 @@ import {
   decodeWorkflowVersions,
   decodeWorkflowWebhookSecret,
 } from "./workflow-decoding";
+import { decodeXRelayResult } from "./x-relay-decoding";
 
 const attachmentImportListeners = new Set<(event: AttachmentImportEvent) => void>();
 const secondaryWindowServerId = (() => {
@@ -2034,6 +2035,7 @@ const openbotApi: OpenBotDesktopApi = {
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),
   },
   nouride: bridgeGroup(IPC_ENDPOINTS.nouride, { run: decodeNourideResult }),
+  xRelay: bridgeGroup(IPC_ENDPOINTS.xRelay, { run: decodeXRelayResult }),
   update: bridgeGroup(IPC_ENDPOINTS.update, {
     getStatus: decodeUpdateStatus,
     check: decodeUpdateStatus,

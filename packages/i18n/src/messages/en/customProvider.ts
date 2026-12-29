@@ -1,6 +1,41 @@
 import { defineMessages } from "../../message";
 
 export const messages = defineMessages("customProvider", {
+  "customProvider.xRelay.title": "X Relay",
+  "customProvider.xRelay.accountLabel": "{route} · {model} · {status}",
+  "customProvider.xRelay.range24h": "24h",
+  "customProvider.xRelay.range7d": "7d",
+  "customProvider.xRelay.range30d": "30d",
+  "customProvider.xRelay.denied": "X Relay access was not authorized.",
+  "customProvider.xRelay.failed": "X Relay could not complete this action. No automatic retry was attempted.",
+  "customProvider.xRelay.previewUnavailable": "X Relay is unavailable in the browser preview.",
+  "customProvider.xRelay.description":
+    "Local official API-only playground and metadata dashboard. No model is enabled for agent chat yet. No consumer subscription login is relayed.",
+  "customProvider.xRelay.refresh": "Refresh status",
+  "customProvider.xRelay.keySaved": "key saved, connection not verified",
+  "customProvider.xRelay.noKey": "not configured",
+  "customProvider.xRelay.unknown": "unknown",
+  "customProvider.xRelay.usage": "Recorded usage (provider-reported totals only; unknown responses are not estimated).",
+  "customProvider.xRelay.range": "Time range",
+  "customProvider.xRelay.metrics":
+    "{requests} recorded · {attempted} network attempts · {failed} errors · input {input} · output {output} · cached {cached}.",
+  "customProvider.xRelay.capacity":
+    "Local slots: {active}/{max}. Provider quota, billed cost, compression savings and RAM target are not verified.",
+  "customProvider.xRelay.storage": "Secure storage or usage persistence is unavailable.",
+  "customProvider.xRelay.credentials":
+    "Official API key and explicitly authorized local agents. No OAuth callback or subscription tokens.",
+  "customProvider.xRelay.apiKey": "API key",
+  "customProvider.xRelay.save": "Save key and scope",
+  "customProvider.xRelay.disconnect": "Disconnect",
+  "customProvider.xRelay.playground":
+    "Explicit text-only playground test. A vendor API request may be billed. Native confirmation is required for each send.",
+  "customProvider.xRelay.prompt": "Test prompt",
+  "customProvider.xRelay.send": "Review & send",
+  "customProvider.xRelay.confirmSend": "Send the text below to {provider}? The provider may charge your API account.",
+  "customProvider.xRelay.confirmConfigure":
+    "Store an official {provider} API key and authorize the listed local agents for this relay route?",
+  "customProvider.xRelay.confirmDisconnect":
+    "Disconnect {provider} from X Relay? New requests using this key will be blocked.",
   "customProvider.registry.title": "ACP registry",
   "customProvider.registry.description":
     "Install agents on this server. Remove runtime keeps agent settings, credentials, and conversations.",

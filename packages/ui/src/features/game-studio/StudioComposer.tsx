@@ -16,6 +16,7 @@ export function StudioComposer(props: {
   onDismissSuggestion: () => void;
   focusRequest: number;
   sendShortcut: SendShortcut;
+  sendLabel?: string | undefined;
   modelLocked: boolean;
   sending: boolean;
   disabled: boolean;
@@ -55,6 +56,7 @@ export function StudioComposer(props: {
         onDismissSuggestion={props.onDismissSuggestion}
         focusRequest={props.focusRequest}
         sendShortcut={props.sendShortcut}
+        sendLabel={props.sendLabel}
         sending={props.sending || props.files.uploads.length > 0}
         hasFiles={props.files.attached.length > 0}
         files={<StudioFileRow files={props.files} sending={props.sending} />}

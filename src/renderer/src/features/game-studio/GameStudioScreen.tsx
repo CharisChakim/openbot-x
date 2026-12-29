@@ -13,7 +13,7 @@ import type {
   CustomProviderSummary,
   ServerSummary,
 } from "@openbot/contracts/ipc";
-import type { ProjectWorkSnapshot } from "@openbot/contracts/project-work";
+import { PROJECT_BRIEF_LIMIT, type ProjectWorkSnapshot } from "@openbot/contracts/project-work";
 import { AGENT_CREATE_OPERATION_CAPABILITY } from "@openbot/contracts/team-protocol/agent-create-operation-v1";
 import { AGENT_QUIET_START_CAPABILITY } from "@openbot/contracts/team-protocol/agent-quiet-start-v1";
 import { PROJECT_WORK_CAPABILITY, supportsTeamCapability } from "@openbot/contracts/team-protocol/current";
@@ -41,6 +41,7 @@ import { savedAppProblem, trackedShare, trackedStudioAction } from "./game-studi
 import type { GameStudioDraft, StudioModelChoice } from "./game-studio-draft";
 import { GAME_STUDIO_PROMPT } from "./game-studio-prompt";
 import { resolveStudioModel } from "./studio-model";
+import { seedStudioBrief } from "./studio-plan-seed";
 import type { StudioProject, StudioProjectPort } from "./studio-project-port";
 import { readStudioListHidden, writeStudioListHidden } from "./studio-projects-storage";
 import { createStudioVoice } from "./studio-voice";
@@ -402,7 +403,41 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
     });
   }
 
-  async function create(title: string, request: Partial<CreateAgentInput> & Pick<CreateAgentInput, "initialMessage">) {
+  async function plan(text: string) {
+    const brief = text.trim();
+    if (!props.canPlan || draft.state.sending || !mounted() || props.draft.serverId !== draft.serverId) return;
+    if (files.attached.length || files.uploads.length || draft.files.adding(null)) {
+      actionToast.warning(t("app.work.planAttachments"));
+      return;
+    }
+    if (!brief) return;
+    if (brief.length > PROJECT_BRIEF_LIMIT) {
+      actionToast.warning(t("app.work.invalidFile"));
+      return;
+    }
+    // Keep typed or transcribed text recoverable until the host confirms the brief.
+    draft.change(brief);
+    // Do not copy potentially sensitive brief text into the agent name.
+    await create(
+      t("app.gameStudio.myGame"),
+      {
+        ...readyModel(),
+        initialMessage: brief,
+        quietStart: true,
+      },
+      brief,
+    );
+  }
+
+  function submit(text: string) {
+    return props.canPlan ? plan(text) : send(text);
+  }
+
+  async function create(
+    title: string,
+    request: Partial<CreateAgentInput> & Pick<CreateAgentInput, "initialMessage">,
+    initialBrief?: string,
+  ) {
     const { avatarSeed, avatarHue } = createFirstAgentDraft();
     const names = [...props.agentNames, ...props.projects.map((project) => project.name)];
     const input = draft.begin({
@@ -417,6 +452,22 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
     try {
       const agent = await trackedStudioAction("create", props.server?.kind, () => props.create(input));
       createdId = agent.id;
+      if (initialBrief !== undefined) {
+        const work = props.port.projectWork;
+        const saved =
+          work &&
+          (await seedStudioBrief(
+            (input) =>
+              mounted() && props.draft.serverId === draft.serverId && props.canPlan
+                ? work(input)
+                : Promise.resolve({ kind: "error", code: "access" }),
+            agent.id,
+            initialBrief,
+            crypto.randomUUID(),
+          ));
+        if (saved && draft.state.typed.trim() === initialBrief) draft.change("");
+        else if (!saved && mounted()) actionToast.warning(t("app.work.planSeedFailed"));
+      }
       if (mounted() && props.ready && props.draft.serverId === draft.serverId) {
         if (request.quietStart) props.onPlanned(agent.id);
         props.onCreated(agent);
@@ -440,7 +491,7 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
       seatKey: "game-studio",
       draft: () => draft.state.typed,
       setDraft: draft.change,
-      send: (text) => void send(text),
+      send: (text) => void submit(text),
       focus,
     },
     () => draft.state.sending,
@@ -456,20 +507,7 @@ function NewStudioProject(props: StudioScreenProps & { canPlan: boolean; onPlann
       modelPicker={picker()}
       voice={microphone}
       onDraftChange={draft.change}
-      onPlan={
-        props.canPlan
-          ? (title) => {
-              if (!props.canPlan || draft.state.sending || !mounted() || props.draft.serverId !== draft.serverId)
-                return;
-              const model = readyModel();
-              void create(title, {
-                initialMessage: title,
-                quietStart: true,
-                ...(model ? { provider: model.provider, model: model.model } : {}),
-              });
-            }
-          : undefined
-      }
+      onPlan={props.canPlan ? (idea) => void plan(idea) : undefined}
       onOpenStarter={(app) => void openStarter(app)}
       onSend={() => void send(draft.state.typed)}
     />

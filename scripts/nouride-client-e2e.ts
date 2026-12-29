@@ -133,9 +133,21 @@ try {
     "https://host/?token=foo",
     "https://host/#abc",
     "https://host/path",
+    "https://host/dashboard/llm-gateway",
+    "https://host//dashboard",
+    "https://host/dashboard//",
+    "https://host/dashboard/../",
+    "https://host/dashboard?token=foo",
+    "https://host/dashboard#fragment",
+    "https://user@host/dashboard",
+    "http://192.0.2.10/dashboard",
+    "http://localhost.example.org/dashboard",
     "file:///tmp",
   ]) {
-    await fails({ ...connect, url: value }, "invalid");
+    await fails({ ...connect, url: value }, "invalid-url");
+  }
+  for (const value of ["", "bad token", "x\r\ny", "127.0.0.1", "Test"]) {
+    await fails({ ...connect, token: value }, "invalid-token");
   }
   assert.equal(seen.length, 0);
   await fails({ ...connect, token: "wrong" }, "auth");
@@ -152,11 +164,18 @@ try {
   assert.equal(second.servers?.length, 2);
   await fails({ ...connect, token: "wrong" }, "auth");
   assert.equal((await run({ action: "agents", serverId: first.serverId })).agents?.length, 1);
-  const { serverId, replacedServerId } = await run({ ...connect, url: `${url}/` });
+  const slash = await run({ ...connect, url: `${url}/` });
+  assert(slash.serverId);
+  assert.equal(slash.replacedServerId, first.serverId);
+  assert.notEqual(slash.serverId, first.serverId);
+  const { serverId, replacedServerId, servers } = await run({ ...connect, url: `${url}/dashboard/` });
   assert(serverId);
-  assert.equal(replacedServerId, first.serverId);
-  assert.notEqual(serverId, first.serverId);
+  assert.equal(replacedServerId, slash.serverId);
+  assert.notEqual(serverId, slash.serverId);
+  assert.equal(servers?.find((item) => item.id === serverId)?.url, url);
+  assert.equal(servers?.length, 2);
   await fails({ action: "agents", serverId: first.serverId }, "denied");
+  await fails({ action: "agents", serverId: slash.serverId }, "denied");
   assert(!(await readFile(vault)).includes(token));
   client = createNourideControl(directory, desktop);
   const stored = await run({ action: "list" });

@@ -101,6 +101,10 @@ export function nourideIpcHandlers({
           return { error: translate("error.nouride.unsupported") };
         case "storage":
           return { error: translate("error.nouride.storage") };
+        case "invalid-url":
+          return { error: translate("error.nouride.invalidUrl") };
+        case "invalid-token":
+          return { error: translate("error.nouride.invalidToken") };
         case "invalid":
           return { error: translate("error.nouride.invalid") };
         case "attachment":

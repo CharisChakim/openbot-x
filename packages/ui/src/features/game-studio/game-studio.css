@@ -1350,6 +1350,19 @@
 .studio-plan-create .ui-input {
   flex: 1 1 200px;
 }
+.studio-creator-guide {
+  text-align: center;
+  color: var(--openbot-text-secondary);
+  margin: 0 0 var(--openbot-space-4);
+}
+.studio-creator-actions {
+  justify-content: center;
+}
+.studio-creator-actions p {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--openbot-text-secondary);
+}
 .studio-plan-actions {
   padding: var(--openbot-space-2) var(--openbot-space-4);
   border-block-end: 1px solid var(--openbot-border);

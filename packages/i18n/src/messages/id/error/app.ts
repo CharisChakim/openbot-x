@@ -17,8 +17,11 @@ export const messages = {
     "OpenBot tidak dapat membuka jendela file karena desktop Linux ini tidak dapat memuat gambarnya. Instal atau perbaiki bubblewrap, dan instal portal desktop dengan pemilih file, misalnya xdg-desktop-portal-gtk. Lalu mulai ulang OpenBot.",
   "error.nouride.auth": "Nouride menolak token kontrol. Periksa token, lalu hubungkan lagi.",
   "error.nouride.network": "Server Nouride tidak dapat dijangkau. Periksa URL dan koneksinya.",
-  "error.nouride.invalid":
-    "Masukkan URL server Nouride dan token kontrol yang valid. Gunakan HTTPS, atau HTTP pada komputer ini.",
+  "error.nouride.invalid": "Permintaan Nouride tidak valid. Periksa masukan dan coba lagi.",
+  "error.nouride.invalidUrl":
+    "Masukkan origin server Nouride atau alamat /dashboard yang tepat. Gunakan HTTPS, atau HTTP hanya pada komputer ini. Jangan sertakan kredensial, kueri, fragmen, atau jalur lain.",
+  "error.nouride.invalidToken":
+    "Masukkan token kontrol lama Nouride yang valid di kolom token. Jangan sertakan token di URL atau nama server.",
   "error.nouride.unsupported": "Server ini tidak mendukung kontrol Nouride yang diperlukan Rakitron.",
   "error.nouride.storage": "Koneksi Nouride tidak dapat disimpan di penyimpanan aman komputer ini.",
   "error.nouride.attachment": "Lampirkan hingga 4 file, masing-masing maksimal 8 MiB.",

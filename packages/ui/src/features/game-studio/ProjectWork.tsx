@@ -732,7 +732,32 @@ export function ProjectWork(props: {
               when={mission()}
               fallback={
                 <Show when={!preview()}>
-                  <p>{t("app.work.none")}</p>
+                  <div class="studio-plan-card">
+                    <h3>{t("app.work.none")}</h3>
+                    <p>{t("app.work.missionGuide")}</p>
+                    <p>
+                      {t("app.work.target")} · {props.title} · {props.model}
+                    </p>
+                    <Show when={!props.codex}>
+                      <p>{t("app.work.codex")}</p>
+                    </Show>
+                    <div class="studio-plan-line">
+                      <Button variant="outline" onClick={() => setTab(snapshot().version ? "tasks" : "prd")}>
+                        {t(snapshot().version ? "app.work.tasks" : "app.work.prd")}
+                      </Button>
+                      <Show when={selected().length && allowed("start")}>
+                        <Button
+                          disabled={locked() || dirty()}
+                          onClick={() => {
+                            setEnteredBudget(undefined);
+                            setPreview(true);
+                          }}
+                        >
+                          {t("app.work.scopePreview")} · {scope().length}
+                        </Button>
+                      </Show>
+                    </div>
+                  </div>
                 </Show>
               }
             >

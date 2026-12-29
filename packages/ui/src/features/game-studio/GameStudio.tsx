@@ -8,7 +8,6 @@ import {
   Ellipsis,
   History,
   IconButton,
-  Input,
   LabelTooltip,
   LabelTooltipTrigger,
   PanelLeft,
@@ -280,14 +279,12 @@ export function GameStudio(props: {
   voice?: AgentDockChatVoice | undefined;
   onDraftChange: (value: string) => void;
   onOpenStarter: (app: StudioStarterApp) => void;
-  onPlan?: ((title: string) => void) | undefined;
+  onPlan?: ((idea: string) => void) | undefined;
   onSend: () => void;
 }) {
   const { t } = useText();
   const idle = () => !props.voice || props.voice.phase === "idle";
   const busy = () => props.sending || !idle();
-  const [planning, setPlanning] = createSignal(false);
-  const [title, setTitle] = createSignal("");
   const [exampleHidden, setExampleHidden] = createSignal(false);
   const example = () => {
     const idea = EXAMPLE_IDEAS[props.projectCount % EXAMPLE_IDEAS.length];
@@ -310,71 +307,54 @@ export function GameStudio(props: {
         <Badge>{t("app.gameStudio.experimental")}</Badge>
         <h1>{t("app.gameStudio.question")}</h1>
         <Show when={props.onPlan}>
-          <div class="studio-plan-line">
+          <p class="studio-creator-guide">{t("app.work.creatorGuide")}</p>
+        </Show>
+        <StudioComposer
+          id="game-studio"
+          draft={props.idea}
+          placeholder={t(props.voice ? "app.gameStudio.placeholder" : "app.gameStudio.typeIdea")}
+          suggestion={example()}
+          onDismissSuggestion={() => setExampleHidden(true)}
+          focusRequest={props.focusRequest}
+          sendShortcut={props.sendShortcut}
+          sendLabel={props.onPlan ? t("app.work.begin") : undefined}
+          modelLocked={busy()}
+          sending={props.sending}
+          disabled={props.sending}
+          files={props.files}
+          dropping={drop.dropping()}
+          voice={props.voice}
+          modelPicker={props.modelPicker}
+          onDraftChange={props.onDraftChange}
+          onSend={() => {
+            if (props.onPlan) props.onPlan(props.idea);
+            else props.onSend();
+          }}
+        />
+        <Show when={props.onPlan && (!!props.idea.trim() || hasStudioFiles(props.files))}>
+          <div class="studio-plan-create studio-creator-actions">
             <Button
-              variant="ghost"
-              aria-pressed={!planning() ? "true" : "false"}
-              disabled={busy()}
-              onClick={() => setPlanning(false)}
+              type="button"
+              disabled={busy() || !props.idea.trim() || hasStudioFiles(props.files)}
+              onClick={() => props.onPlan?.(props.idea)}
+            >
+              {t("app.work.begin")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy() || props.files.uploads.length > 0}
+              onClick={props.onSend}
             >
               {t("app.work.quick")}
             </Button>
-            <Button
-              variant="ghost"
-              aria-pressed={planning() ? "true" : "false"}
-              disabled={busy()}
-              onClick={() => setPlanning(true)}
-            >
-              {t("app.work.plan")}
-            </Button>
+            <Show when={hasStudioFiles(props.files)}>
+              <p role="status">{t("app.work.planAttachments")}</p>
+            </Show>
           </div>
         </Show>
-        <Show
-          when={planning() && props.onPlan}
-          fallback={
-            <>
-              <StudioComposer
-                id="game-studio"
-                draft={props.idea}
-                placeholder={t(props.voice ? "app.gameStudio.placeholder" : "app.gameStudio.typeIdea")}
-                suggestion={example()}
-                onDismissSuggestion={() => setExampleHidden(true)}
-                focusRequest={props.focusRequest}
-                sendShortcut={props.sendShortcut}
-                modelLocked={busy()}
-                sending={props.sending}
-                disabled={props.sending}
-                files={props.files}
-                dropping={drop.dropping()}
-                voice={props.voice}
-                modelPicker={props.modelPicker}
-                onDraftChange={props.onDraftChange}
-                onSend={props.onSend}
-              />
-              <h2>{t("app.gameStudio.starters")}</h2>
-              <StudioStarters disabled={busy()} onOpen={props.onOpenStarter} />
-            </>
-          }
-        >
-          <form
-            class="studio-plan-create"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (title().trim() && !busy()) props.onPlan?.(title().trim());
-            }}
-          >
-            <Input
-              aria-label={t("app.work.title")}
-              placeholder={t("app.work.title")}
-              value={title()}
-              onValueChange={setTitle}
-              disabled={busy()}
-            />
-            <Button type="submit" disabled={!title().trim() || busy()}>
-              {t("app.work.begin")}
-            </Button>
-          </form>
-        </Show>
+        <h2>{t("app.gameStudio.starters")}</h2>
+        <StudioStarters disabled={busy()} onOpen={props.onOpenStarter} />
       </div>
     </section>
   );

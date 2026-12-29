@@ -26,7 +26,15 @@ export const messages = {
   "app.work.prd": "PRD",
   "app.work.roadmap": "Peta jalan",
   "app.work.tasks": "Tugas",
-  "app.work.run": "Jalankan",
+  "app.work.run": "Mission",
+  "app.work.creatorGuide":
+    "Jelaskan ide, perjelas kebutuhan, tinjau PRD dan tugas, lalu setujui Mission. Buat rencana tidak menjalankan agent; Buat langsung adalah jalan pintas yang dipilih secara eksplisit.",
+  "app.work.planAttachments":
+    "Lepaskan lampiran untuk merencanakan, lalu tinjau dan impor ringkasan Markdown atau teks di rencana. Buat langsung dapat langsung menggunakan lampiran.",
+  "app.work.planSeedFailed":
+    "Proyek dibuat, tetapi ringkasan awal tidak dapat disimpan. Ide Anda masih ada di draf proyek baru.",
+  "app.work.missionGuide":
+    "Setujui PRD, sinkronkan tugas, pilih pekerjaan, lalu tinjau cakupannya. Mission mengirim tugas terpilih secara berurutan kepada agent proyek ini. Setiap tugas perlu ditinjau. Mission ini tidak menugaskan agent lain.",
   "app.work.brief": "Siapa yang akan memakai aplikasi ini? Masalah apa yang ingin diselesaikan?",
   "app.work.scope": "Jelaskan cakupan rilis pertama, batasan, asumsi, pertanyaan terbuka, dan cara menguji aplikasi.",
   "app.work.generate": "Susun draf PRD",

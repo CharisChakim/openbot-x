@@ -131,7 +131,15 @@ export const messages = defineMessages("app", {
   "app.work.prd": "PRD",
   "app.work.roadmap": "Roadmap",
   "app.work.tasks": "Tasks",
-  "app.work.run": "Run",
+  "app.work.run": "Mission",
+  "app.work.creatorGuide":
+    "Describe your idea, clarify requirements, review the PRD and tasks, then approve a Mission. Create plan does not run the agent; Quick build is an explicit shortcut.",
+  "app.work.planAttachments":
+    "Remove attachments to plan, then review and import a Markdown or text brief in the plan. Quick build can use the attached files immediately.",
+  "app.work.planSeedFailed":
+    "The project was created but the initial brief could not be saved. Your idea is still in the new project draft.",
+  "app.work.missionGuide":
+    "Approve the PRD, synchronize tasks, select the desired work, and review its scope. Missions send the selected tasks in order to this project’s agent. Each task requires review. Separate agents are not assigned by this Mission.",
   "app.work.brief": "Who will use this app? What problem should it solve?",
   "app.work.scope": "Include the first release, exclusions, assumptions, open questions and how to test the app.",
   "app.work.generate": "Draft PRD",

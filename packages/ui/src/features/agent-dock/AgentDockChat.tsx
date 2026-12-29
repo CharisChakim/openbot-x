@@ -752,6 +752,7 @@ export function AgentDockComposer(props: {
   sending: boolean;
   disabled?: boolean;
   sendShortcut?: SendShortcut;
+  sendLabel?: string | undefined;
   voice?: AgentDockChatVoice | undefined;
   attachments?: DraftAttachment[];
   onPasteFiles?: (
@@ -782,7 +783,7 @@ export function AgentDockComposer(props: {
     props.onSend();
   }
   function sendButton() {
-    const label = () => (recording() ? t("composer.send.voice") : t("agent.dock.send"));
+    const label = () => (recording() ? t("composer.send.voice") : (props.sendLabel ?? t("agent.dock.send")));
     const stop = () => (recording() || transcribing() || hasContent() ? undefined : props.stop);
     return (
       <Show

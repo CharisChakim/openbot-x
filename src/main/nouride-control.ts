@@ -35,6 +35,12 @@ function serverOrigin(value: string) {
   return url.origin;
 }
 
+// A copied dashboard address is convenient at connection time. The stored server URL is always an origin.
+function connectOrigin(value: string) {
+  const dashboard = /^(https?:\/\/[^\s\\/?#@]+)\/dashboard\/?$/u.exec(value);
+  return serverOrigin(dashboard?.[1] ?? value);
+}
+
 const id = Schema.NonEmptyString.check(Schema.isMaxLength(512), Schema.isPattern(/^(?!\.{1,2}$)[^\p{Cc}\p{Cs}]+$/u));
 const credential = Schema.Struct({
   id,
@@ -249,11 +255,14 @@ export function createNourideControl(directory: string, desktop: Desktop) {
   ): Effect.fn.Return<NourideResult & { replacedServerId?: string | undefined }, Error> {
     if (!owner.trim()) return yield* Effect.fail(denied());
     if (input.action === "connect") {
-      const url = yield* Effect.try({ try: () => serverOrigin(input.url.trim()), catch: invalid });
+      const url = yield* Effect.try({
+        try: () => connectOrigin(input.url.trim()),
+        catch: () => new Error("invalid-url"),
+      });
       const token = input.token.trim();
       const name = input.name.trim() || new URL(url).host;
       if (!/^[\x21-\x7e]+$/u.test(token) || url.includes(token) || name.includes(token))
-        return yield* Effect.fail(invalid());
+        return yield* Effect.fail(new Error("invalid-token"));
       const server = { id: randomUUID(), name, url, token, owner };
       yield* json(server, "/status", status);
       return yield* modify(owner, server);

@@ -2,6 +2,42 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/customProvider";
 
 export const messages = {
+  "customProvider.xRelay.title": "X Relay",
+  "customProvider.xRelay.accountLabel": "{route} · {model} · {status}",
+  "customProvider.xRelay.range24h": "24 jam",
+  "customProvider.xRelay.range7d": "7 hari",
+  "customProvider.xRelay.range30d": "30 hari",
+  "customProvider.xRelay.denied": "Akses X Relay tidak diizinkan.",
+  "customProvider.xRelay.failed": "X Relay tidak dapat menyelesaikan tindakan ini. Tidak ada percobaan ulang otomatis.",
+  "customProvider.xRelay.previewUnavailable": "X Relay tidak tersedia dalam pratinjau browser.",
+  "customProvider.xRelay.description":
+    "Playground API resmi lokal dan dasbor metadata. Belum ada model yang diaktifkan untuk chat agent. Tidak merelay login langganan konsumen.",
+  "customProvider.xRelay.refresh": "Segarkan status",
+  "customProvider.xRelay.keySaved": "key tersimpan, koneksi belum diverifikasi",
+  "customProvider.xRelay.noKey": "belum dikonfigurasi",
+  "customProvider.xRelay.unknown": "tidak diketahui",
+  "customProvider.xRelay.usage":
+    "Penggunaan tercatat (total yang dilaporkan provider saja; respons tak diketahui tidak diestimasi).",
+  "customProvider.xRelay.range": "Rentang waktu",
+  "customProvider.xRelay.metrics":
+    "{requests} tercatat · {attempted} percobaan jaringan · {failed} gagal · input {input} · output {output} · cache {cached}.",
+  "customProvider.xRelay.capacity":
+    "Slot lokal: {active}/{max}. Kuota provider, tagihan, penghematan kompresi, dan target RAM belum terverifikasi.",
+  "customProvider.xRelay.storage": "Penyimpanan aman atau penyimpanan penggunaan tidak tersedia.",
+  "customProvider.xRelay.credentials":
+    "API key resmi dan agent lokal yang diizinkan secara eksplisit. Tanpa token langganan atau callback OAuth.",
+  "customProvider.xRelay.apiKey": "API key",
+  "customProvider.xRelay.save": "Simpan key dan cakupan",
+  "customProvider.xRelay.disconnect": "Putuskan koneksi",
+  "customProvider.xRelay.playground":
+    "Uji playground teks secara eksplisit. API vendor dapat mengenakan biaya. Konfirmasi native diperlukan setiap kali mengirim.",
+  "customProvider.xRelay.prompt": "Prompt uji",
+  "customProvider.xRelay.send": "Tinjau & kirim",
+  "customProvider.xRelay.confirmSend": "Kirim teks berikut ke {provider}? Provider dapat menagih akun API Anda.",
+  "customProvider.xRelay.confirmConfigure":
+    "Simpan API key resmi {provider} dan izinkan agent lokal yang tercantum untuk rute relay ini?",
+  "customProvider.xRelay.confirmDisconnect":
+    "Putuskan {provider} dari X Relay? Permintaan baru yang memakai key ini akan diblokir.",
   "customProvider.registry.title": "Registri ACP",
   "customProvider.registry.description":
     "Instal agen di server ini. Hapus runtime tetap mempertahankan pengaturan, kredensial, dan percakapan agen.",

@@ -19,7 +19,11 @@ const app = defineMessages("error.app", {
 const nouride = defineMessages("error.nouride", {
   "error.nouride.auth": "Nouride refused the control token. Check the token and connect again.",
   "error.nouride.network": "Could not reach the Nouride server. Check its URL and connection.",
-  "error.nouride.invalid": "Enter a valid Nouride server URL and control token. Use HTTPS, or HTTP on this computer.",
+  "error.nouride.invalid": "Invalid Nouride request. Check the input and try again.",
+  "error.nouride.invalidUrl":
+    "Enter the Nouride server origin or its exact /dashboard address. Use HTTPS, or HTTP on this computer only. Do not include credentials, queries, fragments or other paths.",
+  "error.nouride.invalidToken":
+    "Enter a valid legacy Nouride control token in the token field. Do not include the token in the server URL or name.",
   "error.nouride.unsupported": "This server does not support the Nouride controls required by Rakitron.",
   "error.nouride.storage": "Could not save the Nouride connection in this computer’s secure storage.",
   "error.nouride.attachment": "Attach up to 4 files of 8 MiB each.",

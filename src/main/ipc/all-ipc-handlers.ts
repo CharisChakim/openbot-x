@@ -70,3 +70,4 @@ export { updateIpcHandlers } from "./update-handlers";
 export { vaultIpcHandlers } from "./vault-handlers";
 export { voiceIpcHandlers } from "./voice-handlers";
 export { workflowIpcHandlers } from "./workflow-handlers";
+export { xRelayIpcHandlers } from "./x-relay-handlers";

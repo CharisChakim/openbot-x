@@ -890,6 +890,7 @@ import type {
   WorkflowVersionInput,
   WorkflowWebhookSecret,
 } from "./ipc-workflows";
+import type { XRelayRequest, XRelayResult } from "./ipc-x-relay";
 import type {
   LicenseCheckoutRequest,
   LicensePlanRequest,
@@ -1928,6 +1929,7 @@ export const IPC_ENDPOINTS = {
     extensionSignInRequestsChanged: event<undefined>()("auth:extension-sign-in-requests-changed"),
   },
   nouride: { run: request<NourideRequest, NourideResult>()("nouride:run") },
+  xRelay: { run: request<XRelayRequest, XRelayResult>()("x-relay:run") },
   update: {
     getStatus: request<undefined, UpdateStatus>()("update:get-status"),
     check: request<undefined, UpdateStatus>()("update:check"),
@@ -2723,6 +2725,7 @@ export const IPC_GROUP_PATHS = {
   agentTemplates: "agentTemplates",
   auth: "auth",
   nouride: "nouride",
+  xRelay: "xRelay",
   update: "update",
   notifications: "notifications",
   agent: "agent",

@@ -248,6 +248,7 @@ import {
   type AssistanceSnapshot,
   defaultAssistanceSettings,
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import { translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { STORY_MARKETPLACE_AGENTS } from "@openbot/ui/features/marketplace/marketplace-story-fixtures";
 import {
@@ -4481,6 +4482,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onSyncChanged: () => () => undefined,
     },
     browser: mockBrowser.browser,
+    xRelay: { run: async () => ({ error: translateFor("en")("customProvider.xRelay.previewUnavailable") }) },
     nouride: {
       run: async (input) => {
         if (input.action === "list")

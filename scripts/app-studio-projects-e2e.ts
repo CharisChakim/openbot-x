@@ -352,6 +352,71 @@ async function checkProblems(page: Page) {
   );
 }
 
+async function checkCreator(page: Page) {
+  const studio = page.locator(".studio-page");
+  const editor = studio.locator(".composer-editor-surface:visible");
+  const quick = studio.getByRole("button", { name: t("app.work.quick"), exact: true });
+  const createPlan = studio
+    .locator(".studio-creator-actions")
+    .getByRole("button", { name: t("app.work.begin"), exact: true });
+  await page.goto(`${storybook}/iframe.html?id=features-app-studio--start-with-an-idea&viewMode=story`);
+  await editor.waitFor({ timeout: 40_000 });
+  await studio.getByText(t("app.work.creatorGuide"), { exact: true }).waitFor();
+  assert.equal(await quick.count(), 0);
+  assert.equal(await createPlan.count(), 0);
+  const observed = await page.evaluateHandle(() => {
+    const { agent, gameStudio } = window.openbot;
+    const originalCreate = agent.createAgent;
+    const originalWork = gameStudio.projectWork;
+    const creates: { quiet: boolean; idea: string }[] = [];
+    const operations: string[] = [];
+    agent.createAgent = async (input, serverId) => {
+      creates.push({ quiet: input.quietStart === true, idea: input.initialMessage });
+      return originalCreate(input, serverId);
+    };
+    gameStudio.projectWork = async (input, serverId) => {
+      operations.push(input.kind);
+      return originalWork(input, serverId);
+    };
+    return { creates, operations };
+  });
+  const idea = "Build a simple tracker for fabricated test projects.";
+  await editor.fill(idea);
+  await quick.waitFor();
+  await createPlan.waitFor();
+  await page.screenshot({ path: resolve(out, "creator-unified.png") });
+  await page.setViewportSize({ width: 380, height: 720 });
+  await page.screenshot({ path: resolve(out, "creator-unified-380.png") });
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await createPlan.click();
+  const brief = studio.getByRole("textbox", { name: t("app.work.brief"), exact: true });
+  await brief.waitFor();
+  assert.equal(await brief.inputValue(), idea);
+  await studio.getByRole("button", { name: t("app.work.run"), exact: true }).click();
+  await studio.getByText(t("app.work.missionGuide"), { exact: true }).waitFor();
+  assert.equal(await studio.getByRole("button", { name: t("app.work.start"), exact: true }).count(), 0);
+  await page.screenshot({ path: resolve(out, "creator-mission.png") });
+  const planCalls = await observed.evaluate((value) => value);
+  assert.deepEqual(planCalls.creates, [{ quiet: true, idea }]);
+  assert.equal(planCalls.operations.filter((kind) => kind === "save").length, 1);
+  assert.ok(!planCalls.operations.includes("start"));
+  await studio
+    .getByRole("button", { name: t("app.gameStudio.newProject"), exact: true })
+    .first()
+    .click();
+  await editor.fill("Quick build a fabricated demo.");
+  await quick.click();
+  await studio.getByRole("log").getByText("Quick build a fabricated demo.", { exact: true }).waitFor();
+  assert.deepEqual(await observed.evaluate((value) => value.creates.at(-1)), {
+    quiet: false,
+    idea: "Quick build a fabricated demo.",
+  });
+  await observed.dispose();
+  report.checks.push(
+    "The shared creator defaults to a quiet plan, saves the idea, exposes Mission without dispatch, and keeps Quick build explicit.",
+  );
+}
+
 async function checkFiles(page: Page) {
   const studio = page.locator(".studio-page");
   const editor = studio.locator('[contenteditable="true"]:visible');
@@ -428,7 +493,9 @@ async function checkFiles(page: Page) {
   const lastSent = () => page.evaluate(() => window.sentFiles.at(-1));
 
   await prompt.getByRole("button", { name: t("app.gameStudio.addFiles"), exact: true }).waitFor();
-  assert.ok(await send.isDisabled());
+  const planSend = prompt.getByRole("button", { name: t("app.work.begin"), exact: true });
+  if (await planSend.count()) assert.ok(await planSend.first().isDisabled());
+  else assert.ok(await send.isDisabled());
   await chooser.setInputFiles([picture, sound]);
   await count(2);
   await page.screenshot({ path: resolve(out, "files-start.png") });
@@ -453,7 +520,9 @@ async function checkFiles(page: Page) {
   await page.setViewportSize({ width: 380, height: 720 });
   await page.screenshot({ path: resolve(out, "files-start-380.png") });
   await page.setViewportSize({ width: 1140, height: 760 });
-  await send.click();
+  const quick = studio.getByRole("button", { name: t("app.work.quick"), exact: true });
+  if (await quick.count()) await quick.click();
+  else await send.click();
   await sent.locator("img").first().waitFor();
   const created = await page.evaluate(() => window.sentFiles.filter(({ action }) => action === "create"));
   assert.deepEqual(created, [{ action: "create", text: t("app.gameStudio.fileIdea"), files: 3 }]);
@@ -1394,7 +1463,7 @@ const browser = await chromium.launch({
   ...(browserExecutable ? { executablePath: resolve(browserExecutable) } : { channel: "chrome" }),
   args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
 });
-async function check(story: (typeof stories)[number] | "problems" | "builds" | "files" | "share") {
+async function check(story: (typeof stories)[number] | "problems" | "builds" | "files" | "share" | "creator") {
   const page = await browser.newPage({ viewport: { width: 1440, height: 760 }, reducedMotion: "reduce" });
   page.setDefaultTimeout(10_000);
   page.setDefaultNavigationTimeout(40_000);
@@ -1406,6 +1475,7 @@ async function check(story: (typeof stories)[number] | "problems" | "builds" | "
     else if (story === "builds") await checkBuiltPages(page);
     else if (story === "files") await checkFiles(page);
     else if (story === "share") await checkShare(page);
+    else if (story === "creator") await checkCreator(page);
     else await checkStudio(page, story);
     assert.deepEqual(errors, []);
   } catch (error) {
@@ -1439,9 +1509,14 @@ async function warmStorybook() {
 }
 try {
   await warmStorybook();
-  const parts = [...stories, "problems" as const, "builds" as const, "files" as const, "share" as const].filter(
-    (part) => !only || part === only,
-  );
+  const parts = [
+    ...stories,
+    "problems" as const,
+    "builds" as const,
+    "files" as const,
+    "share" as const,
+    "creator" as const,
+  ].filter((part) => !only || part === only);
   assert.ok(parts.length, `Unknown part: ${only}`);
   const results = await Promise.allSettled(parts.map(check));
   const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));

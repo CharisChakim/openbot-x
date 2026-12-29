@@ -15,6 +15,7 @@ const ICO_ENTRY_BYTES = 16;
 
 interface WindowsTaskbarIconOptions {
   icon: NativeImage | null;
+  opticalSmallFrames?: boolean;
   appId: string;
   executablePath: string;
   userDataPath: string;
@@ -53,14 +54,32 @@ function encodeIco(frames: readonly { size: number; png: Buffer }[]): Buffer {
   return Buffer.concat([directory, ...frames.map((frame) => frame.png)]);
 }
 
-function icoFromImage(image: NativeImage): Buffer {
+// Rakitron's kite fits optically smaller than a square at taskbar scales.
+export function makeRakitronOpticalIcon(image: NativeImage): NativeImage {
+  const { width, height } = image.getSize();
+  const x = Math.round(width * 0.04);
+  const y = Math.round(height * 0.04);
+  return x > 0 && y > 0 && width > 2 * x && height > 2 * y
+    ? image.crop({ x, y, width: width - 2 * x, height: height - 2 * y })
+    : image;
+}
+
+function icoFromImage(image: NativeImage, opticalSmallFrames: boolean): Buffer {
+  const smallIcon = opticalSmallFrames ? makeRakitronOpticalIcon(image) : image;
   return encodeIco(
-    ICON_SIZES.map((size) => ({ size, png: image.resize({ width: size, height: size, quality: "best" }).toPNG() })),
+    ICON_SIZES.map((size) => ({
+      size,
+      png: (size <= 48 ? smallIcon : image).resize({ width: size, height: size, quality: "best" }).toPNG(),
+    })),
   );
 }
 
-const writeIconFile = Effect.fn("WindowsTaskbarIcon.writeIconFile")(function* (folder: string, icon: NativeImage) {
-  const bytes = yield* taskbarIconSync(() => icoFromImage(icon));
+const writeIconFile = Effect.fn("WindowsTaskbarIcon.writeIconFile")(function* (
+  folder: string,
+  icon: NativeImage,
+  opticalSmallFrames: boolean,
+) {
+  const bytes = yield* taskbarIconSync(() => icoFromImage(icon, opticalSmallFrames));
   const path = join(folder, `${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}.ico`);
   if (yield* fileExists(path)) return path;
   const temporaryPath = `${path}.${process.pid}.tmp`;
@@ -154,7 +173,10 @@ export const applyWindowsTaskbarIcon = Effect.fn("WindowsTaskbarIcon.apply")(fun
   const iconFolder = join(options.userDataPath, ICON_FOLDER);
   const result = yield* Effect.result(
     Effect.gen(function* () {
-      const iconPath = options.icon === null ? options.executablePath : yield* writeIconFile(iconFolder, options.icon);
+      const iconPath =
+        options.icon === null
+          ? options.executablePath
+          : yield* writeIconFile(iconFolder, options.icon, options.opticalSmallFrames ?? false);
       let failed = false;
       for (const folder of shortcutFolders(options)) {
         if (yield* updateShortcutsIn(folder, options, iconFolder, iconPath)) failed = true;
