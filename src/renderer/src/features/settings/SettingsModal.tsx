@@ -110,7 +110,8 @@ export interface SettingsModalProps {
   onRestartWhenIdle: () => Promise<void>;
   onCancelIdleRestart?: () => Promise<void>;
   onRestartNow?: () => Promise<void>;
-  account: CentralAuthUser;
+  account: CentralAuthUser | null;
+  onSignIn?: () => void;
   onUpdateAccountName: (name: string) => Promise<void>;
   onUpdateAccountAvatar: (image: AvatarImageInput | null) => Promise<void>;
   onSetChatColor: (color: AvatarColor | null) => Promise<void>;
@@ -155,21 +156,41 @@ export interface SettingsModalProps {
   page: SettingsPagePlacement | undefined;
 }
 
+function AccountProfile(
+  props: SettingsModalProps & { account: CentralAuthUser; active: boolean; onOpenBilling: () => void },
+) {
+  const profile = createSettingsProfileStore(props, () => props.active);
+  const profileActivity = createProfileActivityStore(
+    () => props.open && props.active,
+    () => props.activeServer,
+    (stats) => renderProfileShareImage(props.account, stats),
+  );
+  return (
+    <SettingsProfileTab
+      store={profile}
+      account={props.account}
+      activity={profileActivity}
+      canListSessions={Boolean(props.onListAccountSessions)}
+      canRevokeSession={Boolean(props.onRevokeAccountSession)}
+      onSignOut={props.onSignOut}
+      extensionSignIn={props.extensionSignIn}
+      extensionSignInReloadKey={props.extensionSignInReloadKey}
+      accountDeletion={props.accountDeletion}
+      onOpenBilling={props.onOpenBilling}
+    />
+  );
+}
+
 export function SettingsModal(props: SettingsModalProps) {
   const i18n = useI18n();
   const [activeTab, setActiveTab] = createSignal<SettingsTab>(
     untrack(() => (props.initialTab === "hosted-servers" ? "billing" : props.initialTab)) ?? "general",
   );
   let modalElement: HTMLElement | undefined;
-  const profile = createSettingsProfileStore(props, () => activeTab() === "profile");
-  const profileActivity = createProfileActivityStore(
-    () => props.open && activeTab() === "profile",
-    () => props.activeServer,
-    (stats) => renderProfileShareImage(props.account, stats),
-  );
+
   const pairingServer = () => mobileConnectServer(props.servers);
   const canPairPhone = () => !props.servers || !!pairingServer();
-  const pairingKey = () => JSON.stringify([props.account.id, props.activeServer?.id, pairingServer()?.id]);
+  const pairingKey = () => JSON.stringify([props.account?.id, props.activeServer?.id, pairingServer()?.id]);
   const pairingDescription = () => {
     const server = pairingServer();
     if (server) return i18n.t("server.local.pairingHost", { name: server.name });
@@ -341,7 +362,7 @@ export function SettingsModal(props: SettingsModalProps) {
             platform={appPlatform()}
             onUpdateSetting={updateSetting}
             selectMount={modalElement}
-            chatColor={props.account.chatColor ?? null}
+            chatColor={props.account?.chatColor ?? null}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -355,7 +376,7 @@ export function SettingsModal(props: SettingsModalProps) {
             platform={appPlatform()}
             onUpdateSetting={updateSetting}
             selectMount={modalElement}
-            chatColor={props.account.chatColor ?? null}
+            chatColor={props.account?.chatColor ?? null}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -369,7 +390,7 @@ export function SettingsModal(props: SettingsModalProps) {
             platform={appPlatform()}
             onUpdateSetting={updateSetting}
             selectMount={modalElement}
-            chatColor={props.account.chatColor ?? null}
+            chatColor={props.account?.chatColor ?? null}
             onSetChatColor={props.onSetChatColor}
           />
         </Tabs.Content>
@@ -459,18 +480,23 @@ export function SettingsModal(props: SettingsModalProps) {
         </Tabs.Content>
 
         <Tabs.Content value="profile" class="settings-modal-tab-panel profile-panel" data-tab="profile">
-          <SettingsProfileTab
-            store={profile}
-            account={props.account}
-            activity={profileActivity}
-            canListSessions={Boolean(props.onListAccountSessions)}
-            canRevokeSession={Boolean(props.onRevokeAccountSession)}
-            onSignOut={props.onSignOut}
-            extensionSignIn={props.extensionSignIn}
-            extensionSignInReloadKey={props.extensionSignInReloadKey}
-            accountDeletion={props.accountDeletion}
-            onOpenBilling={() => setActiveTab("billing")}
-          />
+          <Show
+            when={props.account}
+            fallback={
+              <Button variant="outline" onClick={() => props.onSignIn?.()}>
+                {i18n.t("provider.action.signIn")}
+              </Button>
+            }
+          >
+            {(account) => (
+              <AccountProfile
+                {...props}
+                account={account()}
+                active={activeTab() === "profile"}
+                onOpenBilling={() => setActiveTab("billing")}
+              />
+            )}
+          </Show>
         </Tabs.Content>
 
         <Tabs.Content value="billing" class="settings-modal-tab-panel" data-tab="billing">

@@ -28,7 +28,6 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 import { windowExtent, windowShape } from "../../window-shape";
-import { importPastedFiles } from "../conversation/stores/composer-actions";
 import { openScreenAsk } from "../screen-ask/screen-ask-preference";
 import {
   AGENT_DOCK_STRIP_FEEL,
@@ -118,7 +117,8 @@ export function AgentDockSurface() {
   let edgeStrip = false;
   let near = false;
   let tuckTimer: ReturnType<typeof setTimeout> | undefined;
-  let sent: { interactive: boolean; keyboard: boolean } | null = null;
+  let chatCanSuspend = false;
+  let sent: { interactive: boolean; keyboard: boolean; canSuspend: boolean } | null = null;
   let dockShape: readonly AgentDockShapeRect[] | null = null;
   let dockExtent: AgentDockExtent | null = null;
   let restInward: number | null = null;
@@ -129,6 +129,10 @@ export function AgentDockSurface() {
 
   const apply = (next: AgentDockPresentation | null) => {
     received = true;
+    if (next?.serverId !== presentation()?.serverId) {
+      chatCanSuspend = false;
+      sent = null;
+    }
     setPresentation(next);
   };
 
@@ -261,8 +265,17 @@ export function AgentDockSurface() {
   const sync = () => {
     updateTuck();
     if (FITTED_WINDOW) syncExtent();
-    const next = { interactive: pointerIn, keyboard: chatOpen || menuOpen() };
-    if (next.interactive === sent?.interactive && next.keyboard === sent.keyboard) return;
+    const next = {
+      interactive: pointerIn,
+      keyboard: chatOpen || menuOpen(),
+      canSuspend: chatCanSuspend && !inUse() && !menuWanted && !dockMoving,
+    };
+    if (
+      next.interactive === sent?.interactive &&
+      next.keyboard === sent.keyboard &&
+      next.canSuspend === sent.canSuspend
+    )
+      return;
     sent = next;
     void agentDockPort()
       .agentDock.setInteractive(next)
@@ -442,12 +455,14 @@ export function AgentDockSurface() {
   const filesFor = (server: string): AgentDockFiles => ({
     accepts: (seat) =>
       presentation()?.chats.find((chat) => agentDockSeatKey(chat.seat) === agentDockSeatKey(seat))?.files !== false,
-    import: (picked, attached) =>
-      importPastedFiles(
+    import: async (picked, attached) => {
+      const { importPastedFiles } = await import("../conversation/stores/composer-actions");
+      return importPastedFiles(
         picked,
         () => attached,
         (data) => agentDockPort().agent.importAttachmentData(data, server),
-      ),
+      );
+    },
     discard: (attachments) => {
       for (const attachment of attachments)
         void agentDockPort()
@@ -538,12 +553,18 @@ export function AgentDockSurface() {
             openRequest={screenChat()}
             blurRequest={blurRequest()}
             voice={voice}
+            onCanSuspendChange={(value) => {
+              chatCanSuspend = value;
+              sync();
+            }}
             side={presentation()?.edge ?? "right"}
             tucked={tucked()}
             onShapeChange={
               SHAPED_WINDOW || FITTED_WINDOW
                 ? (parts) => {
+                    const wasMoving = dockMoving;
                     dockMoving = parts === null;
+                    if (wasMoving !== dockMoving && SHAPED_WINDOW) sync();
                     if (dockMoving && slide === "due") slide = "moving";
                     const keepExtent = slide === "due" || (dockMoving && slide === "moving");
                     if (FITTED_WINDOW && keepExtent && dockExtent !== null) return;
@@ -557,7 +578,7 @@ export function AgentDockSurface() {
             }
             onDrag={(phase) => {
               dragging = phase !== "end";
-              updateTuck();
+              sync();
               void agentDockPort()
                 .agentDock.drag(phase)
                 .catch(() => undefined);

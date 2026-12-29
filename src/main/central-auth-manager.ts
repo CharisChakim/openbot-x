@@ -148,6 +148,7 @@ interface CentralAuthManagerOptions {
   startupRetryDelaysMs?: readonly number[];
   companySignInBrowser?: CompanySignInBrowser | null;
   confirmSessionAtStart?: boolean;
+  allowLocalWorkspace?: boolean;
 }
 
 interface StoredMobileConnectLink {
@@ -310,6 +311,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       startupRetryDelaysMs: options.startupRetryDelaysMs ?? STARTUP_RETRY_DELAYS_MS,
       companySignInBrowser: options.companySignInBrowser ?? null,
       confirmSessionAtStart: options.confirmSessionAtStart ?? false,
+      allowLocalWorkspace: options.allowLocalWorkspace ?? false,
     };
   }
 
@@ -2085,7 +2087,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       logger.warn("The stored account session was not read: secure storage is unavailable.");
     }
     if (!this.#sessionToken) {
-      yield* this.#startupRequestEffect("/health/live", { method: "GET" }, decodeRecordHealth);
+      if (!this.#options.allowLocalWorkspace)
+        yield* this.#startupRequestEffect("/health/live", { method: "GET" }, decodeRecordHealth);
       return this.#setState(
         keyringChanged ? { status: "signed_out", reason: "keyring_changed" } : { status: "signed_out" },
       );

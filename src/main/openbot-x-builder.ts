@@ -8,6 +8,8 @@ import { Effect, Schema } from "effect";
 const absolute = Schema.String.check(Schema.makeFilter(isAbsolute));
 const pin = Schema.Struct({
   root: absolute,
+  nativeOverlays: Schema.optional(Schema.Boolean),
+  relaySource: Schema.optional(absolute),
   node: absolute,
   git: absolute,
   bun: absolute,
@@ -42,6 +44,8 @@ export const buildWindowsUpdate = Effect.fn("WindowsUpdate.build")(function* (
   if (!source) return "setup" as const;
   const { config, runner } = source;
   const env: NodeJS.ProcessEnv = {
+    RAKITRON_NATIVE_OVERLAYS: config.nativeOverlays ? "1" : "0",
+    RAKITRON_NOUGATE_SOURCE: config.relaySource ?? join(config.root, "../nouride/internals/nougate"),
     OPENBOT_X_NODE: config.node,
     OPENBOT_X_GIT: config.git,
     OPENBOT_X_BUN: config.bun,

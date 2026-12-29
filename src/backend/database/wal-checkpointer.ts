@@ -10,6 +10,7 @@ const CLOSED = 2;
 const COMMITS_PER_CHECKPOINT = 64;
 const SHORTEST_CHECKPOINT_GAP_MS = 1000;
 const LONGEST_CLOSE_WAIT_MS = 5000;
+const WORKER_IDLE_MS = 15_000;
 export const MAIN_THREAD_CHECKPOINT_PAGES = 2000;
 const BACKSTOP_CHECKPOINT_PAGES = 8000;
 const WORKER_CHECKPOINT_FRAMES = 2000;
@@ -60,6 +61,7 @@ export class WalCheckpointer {
   readonly #connection: DatabaseSync;
   readonly #state = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
   #worker: Worker | null = null;
+  #idleTimer: ReturnType<typeof setTimeout> | undefined;
   #commits = 0;
   #commitsSinceCheckpoint = 0;
   #commitsPerCheckpoint = 1;
@@ -82,6 +84,7 @@ export class WalCheckpointer {
     if (now - this.#lastRequestAt < gap) return;
     this.#commits = 0;
     this.#lastRequestAt = now;
+    clearTimeout(this.#idleTimer);
     try {
       this.#ensureWorker().postMessage(null);
       this.#requested = true;
@@ -91,6 +94,7 @@ export class WalCheckpointer {
   }
 
   close(): void {
+    clearTimeout(this.#idleTimer);
     const worker = this.#worker;
     this.#worker = null;
     this.#stopped = true;
@@ -106,8 +110,20 @@ export class WalCheckpointer {
       workerData: { path: this.#path, state: this.#state.buffer },
     });
     worker.unref();
-    worker.on("message", (message: unknown) => this.#checkpointed(checkpointResult(message)));
-    worker.once("error", (error) => this.#fail(error));
+    worker.on("message", (message: unknown) => {
+      if (this.#worker !== worker) return;
+      this.#checkpointed(checkpointResult(message));
+      if (process.platform !== "win32" || this.#requested || this.#worker !== worker) return;
+      this.#idleTimer = setTimeout(() => {
+        if (this.#worker !== worker || this.#requested || Atomics.load(this.#state, 0) !== IDLE) return;
+        this.#worker = null;
+        void worker.terminate();
+      }, WORKER_IDLE_MS);
+      this.#idleTimer.unref();
+    });
+    worker.once("error", (error) => {
+      if (this.#worker === worker) this.#fail(error);
+    });
     worker.once("exit", (exitCode) => {
       if (this.#worker === worker) this.#fail(new Error(`WAL checkpoint worker exited with code ${exitCode}`));
     });
@@ -138,6 +154,7 @@ export class WalCheckpointer {
   }
 
   #fail(error: unknown): void {
+    clearTimeout(this.#idleTimer);
     if (this.#stopped) return;
     logger.warn(
       "Unable to checkpoint the database off the main thread; the main thread checkpoints it",

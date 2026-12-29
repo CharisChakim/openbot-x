@@ -1,5 +1,5 @@
 import type { McpConnectFlow } from "@openbot/contracts/mcp-connect-flows";
-import { type AppTextKey, type AppTranslate, translateFor } from "@openbot/i18n";
+import { type AppTextKey, type AppTranslate, en } from "@openbot/i18n";
 import type {
   MarketplacePluginDetail,
   MarketplacePluginServer,
@@ -634,10 +634,8 @@ const AUTH_TEXT: Readonly<Record<string, AppTextKey>> = {
   "In Omnisend, open Store settings > API keys and create a key.": "marketplace.plugin.omnisend.hint.apiKey",
 };
 
-const source = translateFor("en");
-
 function translated(t: AppTranslate, value: string, key?: AppTextKey) {
-  if (key === undefined || source(key) !== value) return value;
+  if (key === undefined || en[key] !== value) return value;
   return t(key);
 }
 

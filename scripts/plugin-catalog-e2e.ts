@@ -104,7 +104,11 @@ function slugs(catalog: PluginCatalog): string[] {
   return catalog.plugins.map((plugin) => plugin.slug);
 }
 
-async function catalogRequests(halfHours: number, status: (request: number) => number): Promise<number[]> {
+async function catalogRequests(
+  halfHours: number,
+  status: (request: number) => number,
+  enabled: (step: number) => boolean = () => true,
+): Promise<number[]> {
   const requestedAt: number[] = [];
   let step = 0;
   let served = 0;
@@ -132,7 +136,7 @@ async function catalogRequests(halfHours: number, status: (request: number) => n
   try {
     await Effect.runPromise(
       Effect.gen(function* () {
-        const loop = yield* Effect.forkChild(host.refreshLoop());
+        const loop = yield* Effect.forkChild(host.refreshLoop(() => enabled(step)));
         yield* Effect.promise(settled);
         while (step < halfHours) {
           step += 1;
@@ -264,6 +268,15 @@ async function main(): Promise<void> {
       assert.equal(await Effect.runPromise(host.load()), null);
       assert.equal(host.loaded(), false);
       assert.equal(host.servers().length, bundledServers.length);
+    });
+
+    await check("a host only refreshes the catalog while account access is enabled", async () => {
+      const requestedAt = await catalogRequests(
+        15,
+        () => 200,
+        (step) => step === 2 || step === 15,
+      );
+      assert.deepEqual(requestedAt, [2, 15]);
     });
 
     await check("a running host asks for the catalog each 6 hours", async () => {

@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { parseHostedServerName } from "@openbot/contracts/hosted-servers";
 import type { CentralAuthState } from "@openbot/contracts/ipc";
 import { serverNameIssue } from "@openbot/contracts/validation";
+import { PRODUCT_NAME } from "@openbot/i18n/message";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect } from "effect";
 import QRCode from "qrcode";
@@ -19,7 +20,6 @@ import { serverNameIssueText } from "./team-store";
 const CONTROL_SOCKET_FILE = "control.sock";
 const MAX_BODY_BYTES = 4096;
 const MAX_EMAIL_LENGTH = 254;
-const DEFAULT_SERVER_NAME = "OpenBot";
 
 export interface ServerModeEnvironment {
   controlSocketPath: string;
@@ -146,7 +146,7 @@ export class ServerMode {
         if (this.#options.centralAuth.getState().status !== "signed_in") return;
         const { host } = this.#options;
         const serverName = this.#pendingName;
-        if (!host.getStatus().configured) yield* host.configure({ serverName: serverName ?? DEFAULT_SERVER_NAME });
+        if (!host.getStatus().configured) yield* host.configure({ serverName: serverName ?? PRODUCT_NAME });
         else if (serverName && host.getStatus().serverName !== serverName) yield* host.updateIdentity({ serverName });
         this.#pendingName = null;
         yield* host.start(automatic);

@@ -29,12 +29,15 @@ import { setX11InputShape } from "./linux-x11-input-shape";
 import { keepPanelStationary } from "./mac-panel-activation";
 import { letPointerThrough, type PointerForwardingGate } from "./pointer-forwarding-gate";
 import { sendToRenderer } from "./renderer-ipc";
+import { type ParkedOverlay, parkOverlay } from "./windows-native-overlays";
 import type { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 
 const logger = createOpenBotLogger("agent-dock-window");
 
 const AGENT_DOCK_WINDOW_SIZE = { width: 502, height: 640 } as const;
 
+const DOCK_IDLE_MS = 15_000;
+const DOCK_SETTLE_MS = 2500;
 const DOCK_REOPEN_MAX = 3;
 const DOCK_REOPEN_WINDOW_MS = 60_000;
 
@@ -71,6 +74,8 @@ interface DockWindow {
   reportedExtent?: AgentDockExtent | null;
   interactive?: boolean;
   keyboard?: boolean;
+  canSuspend?: boolean;
+  parkTimer?: ReturnType<typeof setTimeout> | undefined;
   inputShapeTimer?: ReturnType<typeof setTimeout> | undefined;
 }
 
@@ -86,7 +91,9 @@ export class AgentDockWindowController {
   readonly #options: AgentDockWindowControllerOptions;
   #presentation: AgentDockPresentation | null = null;
   #windows: DockWindow[] = [];
+  readonly #parked = new Map<number, ParkedOverlay>();
   #chatOwner: number | null = null;
+  #screenAskWindow: BrowserWindow | null = null;
   readonly #sends = new Map<string, Deferred.Deferred<void, AgentDockFailed>>();
   readonly #reconciliation = Semaphore.makeUnsafe(1);
   #offsets = new Map<number, number>();
@@ -94,6 +101,7 @@ export class AgentDockWindowController {
   #displayMatches: DisplayMatch[] = [];
   #drag: { rendererId: number; pointerY: number; windowY: number } | null = null;
   readonly #followedWindows = new WeakSet<BrowserWindow>();
+  #idleTimer: ReturnType<typeof setTimeout> | undefined;
   #reopens: number[] = [];
   #destroyed = false;
 
@@ -114,6 +122,20 @@ export class AgentDockWindowController {
     return new Set(this.#liveWindows().map(({ rendererId }) => rendererId));
   }
 
+  wakeForScreenAsk(window?: BrowserWindow): void {
+    if (this.#destroyed || this.#options.windowKind !== "tool") return;
+    if (window && this.#screenAskWindow !== window) {
+      this.#screenAskWindow = window;
+      window.once("closed", () => {
+        if (this.#screenAskWindow !== window) return;
+        this.#screenAskWindow = null;
+        for (const entry of this.#windows) this.#schedulePark(entry);
+      });
+    }
+    for (const entry of this.#windows) this.#schedulePark(entry);
+    if (this.#parked.size) void Effect.runPromise(this.reconcileWindow());
+  }
+
   showScreenChat(target: ScreenAskTarget, displayId: number): boolean {
     const dock = this.#presentation;
     if (!dock?.canAskScreen || dock.serverId !== target.serverId) return false;
@@ -130,6 +152,7 @@ export class AgentDockWindowController {
       (dock.seats.length >= AGENT_DOCK_LIMITS.seats || !dock.available.some((agent) => agent.id === target.agentId))
     )
       return false;
+    this.#schedulePark(entry);
     return sendToRenderer(entry.window, IPC_ENDPOINTS.agentDock.screenChat, target);
   }
 
@@ -143,8 +166,13 @@ export class AgentDockWindowController {
       if (isDeepStrictEqual(this.#presentation, presentation)) return Effect.void;
       const previous = this.#presentation;
       this.#presentation = presentation;
-      for (const { window } of this.#liveWindows()) {
-        sendToRenderer(window, IPC_ENDPOINTS.agentDock.presentation, presentation);
+      clearTimeout(this.#idleTimer);
+      const parked = this.#parked.size > 0;
+      if (parked) this.#disposeParked();
+      for (const entry of this.#liveWindows()) {
+        if (previous?.serverId !== presentation?.serverId) entry.canSuspend = false;
+        this.#schedulePark(entry);
+        sendToRenderer(entry.window, IPC_ENDPOINTS.agentDock.presentation, presentation);
       }
       const dragged = this.#draggedDisplayId();
       const dragOffset = dragged === null ? undefined : this.#offsets.get(dragged);
@@ -156,7 +184,7 @@ export class AgentDockWindowController {
         previous?.edge !== presentation?.edge ||
         previous?.sizePercent !== presentation?.sizePercent ||
         !isDeepStrictEqual(previous?.offsets, presentation?.offsets);
-      return moved ? this.reconcileWindow() : Effect.void;
+      return moved || parked ? this.reconcileWindow() : Effect.void;
     });
   }
 
@@ -225,7 +253,7 @@ export class AgentDockWindowController {
     if (!main || main.isDestroyed() || this.#followedWindows.has(main)) return;
     this.#followedWindows.add(main);
     const follow = () => {
-      if (this.#windows.length === 0 || this.#presentation?.display.kind !== "window") return;
+      if (this.#presentation?.display.kind !== "window") return;
       void Effect.runPromise(this.reconcileWindow());
     };
     main.on("moved", follow);
@@ -244,6 +272,7 @@ export class AgentDockWindowController {
     if (!entry) return;
     const { window } = entry;
     entry.interactive = input.interactive;
+    entry.canSuspend = input.canSuspend === true;
     if (this.#options.windowKind !== "x11") this.#letPointerThrough(entry);
     const keyboard = input.keyboard === true;
     window.setFocusable(keyboard);
@@ -252,6 +281,7 @@ export class AgentDockWindowController {
       if (this.#options.windowKind === "x11") forceActivateX11Window(window);
     }
     entry.keyboard = keyboard;
+    this.#schedulePark(entry);
   }
 
   setInputRegion(rendererId: number, rects: AgentDockInputRect[]): void {
@@ -259,6 +289,8 @@ export class AgentDockWindowController {
     if (!entry) return;
     entry.shape = rects;
     this.#applyShape(entry);
+    this.#restoreIfReady(entry);
+    this.#schedulePark(entry);
   }
 
   setExtent(rendererId: number, extent: AgentDockExtent | null): void {
@@ -315,6 +347,7 @@ export class AgentDockWindowController {
       const start = this.#displayOf(entry);
       const windowY = start ? this.#boundsFor(start).y : entry.window.getBounds().y;
       this.#drag = { rendererId, pointerY, windowY };
+      this.#schedulePark(entry);
       return;
     }
     const drag = this.#drag;
@@ -331,6 +364,7 @@ export class AgentDockWindowController {
     }
     if (phase !== "end") return;
     this.#drag = null;
+    this.#schedulePark(entry);
     if (entry.reportedExtent !== undefined && entry.reportedExtent !== entry.extent) {
       this.#fit(entry, entry.reportedExtent);
     }
@@ -396,6 +430,11 @@ export class AgentDockWindowController {
           sendToRenderer(previous.window, IPC_ENDPOINTS.agentDock.closeChat);
         }
         this.#chatOwner = action.seat === null ? null : rendererId;
+        const entry = this.#windows.find((item) => item.rendererId === rendererId);
+        if (entry) {
+          if (action.seat) entry.canSuspend = false;
+          this.#schedulePark(entry);
+        }
       }
       return Effect.gen({ self: this }, function* () {
         const window = yield* this.#ensureMainWindow();
@@ -426,6 +465,7 @@ export class AgentDockWindowController {
     return this.#options.sendMessage(action).pipe(
       Effect.onExit((exit) => {
         if (this.#sends.get(key) === done) this.#sends.delete(key);
+        this.#retireHiddenDock();
         return Deferred.done(done, exit);
       }),
     );
@@ -449,6 +489,89 @@ export class AgentDockWindowController {
     });
   }
 
+  #canPark(entry: DockWindow): boolean {
+    const dock = this.#presentation;
+    return (
+      this.#options.windowKind === "tool" &&
+      !this.#destroyed &&
+      dock !== null &&
+      !this.#screenAskWindow &&
+      !dock.chats.length &&
+      !dock.results.length &&
+      !this.#sends.size &&
+      !this.#drag &&
+      this.#chatOwner === null &&
+      entry.canSuspend === true &&
+      !entry.interactive &&
+      !entry.keyboard &&
+      !!entry.shape?.length &&
+      !this.#parked.has(entry.displayId) &&
+      !entry.window.isDestroyed() &&
+      entry.window.isVisible() &&
+      !entry.window.isFocused() &&
+      ((dock.autoHide && !dock.edgeStrip) ||
+        dock.seats.every(
+          (seat) => !seat.state && (seat.kind !== "agent" || seat.mood === "idle" || seat.mood === "asleep"),
+        ))
+    );
+  }
+
+  #schedulePark(entry: DockWindow): void {
+    clearTimeout(entry.parkTimer);
+    entry.parkTimer = undefined;
+    if (!this.#canPark(entry)) return;
+    const timer = setTimeout(() => {
+      if (!this.#canPark(entry) || entry.parkTimer !== timer) return;
+      const displayId = entry.displayId;
+      let woke = false;
+      const wake = () => {
+        if (woke) return;
+        woke = true;
+        if (this.#parked.has(displayId)) void Effect.runPromise(this.reconcileWindow());
+      };
+      const shape = entry.shape?.map((rect) => zoomedRect(rect, this.#zoom()));
+      void parkOverlay(entry.window, wake, shape)
+        .then((overlay) => {
+          if (!overlay) return;
+          if (entry.parkTimer !== timer || !this.#canPark(entry)) {
+            overlay.dispose();
+            return;
+          }
+          if (woke) {
+            overlay.restore(entry.window);
+            this.#schedulePark(entry);
+            return;
+          }
+          this.#parked.set(displayId, overlay);
+          this.#closeWindow(entry.window);
+        })
+        .catch((error) => logger.warn("Could not park the agent dock.", toLogValue(error)));
+    }, DOCK_SETTLE_MS);
+    entry.parkTimer = timer;
+    timer.unref();
+  }
+
+  #restoreIfReady(entry: DockWindow): void {
+    const overlay = this.#parked.get(entry.displayId);
+    if (!overlay || !entry.shape?.length || !entry.window.isVisible()) return;
+    this.#parked.delete(entry.displayId);
+    overlay.restore(entry.window);
+  }
+
+  #disposeParked(): void {
+    for (const overlay of this.#parked.values()) overlay.dispose();
+    this.#parked.clear();
+  }
+
+  #retireHiddenDock(): void {
+    if (this.#presentation || this.#sends.size || !this.#windows.length || this.#destroyed) return;
+    clearTimeout(this.#idleTimer);
+    this.#idleTimer = setTimeout(() => {
+      if (!this.#presentation && !this.#sends.size) this.#destroyWindow();
+    }, DOCK_IDLE_MS);
+    this.#idleTimer.unref();
+  }
+
   reconcileWindow(): Effect.Effect<void> {
     return this.#reconciliation
       .withPermit(
@@ -460,10 +583,16 @@ export class AgentDockWindowController {
           this.#windows = this.#liveWindows();
           if (this.#presentation === null) {
             for (const { window } of this.#windows) window.hide();
+            this.#retireHiddenDock();
             return Effect.void;
           }
           const targets = this.#targetDisplays();
           const targetIds = new Set(targets.map((display) => display.id));
+          for (const [id, overlay] of this.#parked) {
+            if (targetIds.has(id)) continue;
+            this.#parked.delete(id);
+            overlay.dispose();
+          }
           const spare = this.#windows.filter((entry) => !targetIds.has(entry.displayId));
           const opens: Display[] = [];
           for (const display of targets) {
@@ -477,6 +606,8 @@ export class AgentDockWindowController {
             const bounds = this.#placedBounds(current, display);
             if (!isDeepStrictEqual(current.window.getBounds(), bounds)) current.window.setBounds(bounds, false);
             if (!current.window.isVisible()) this.#show(current.window);
+            this.#restoreIfReady(current);
+            this.#schedulePark(current);
           }
           for (const entry of spare) this.#closeWindow(entry.window);
           return Effect.forEach(opens, (display) =>
@@ -539,6 +670,8 @@ export class AgentDockWindowController {
         window.once("ready-to-show", () => {
           if (!owned() || this.#presentation === null) return;
           this.#show(window);
+          this.#restoreIfReady(entry);
+          this.#schedulePark(entry);
         });
         window.on("move", () => {
           if (!owned()) return;
@@ -581,10 +714,13 @@ export class AgentDockWindowController {
 
   destroy(): void {
     this.#destroyed = true;
+    this.#screenAskWindow = null;
+    clearTimeout(this.#idleTimer);
     this.#destroyWindow();
   }
 
   #destroyWindow(): void {
+    this.#disposeParked();
     for (const { window } of this.#windows) this.#closeWindow(window);
   }
 
@@ -596,6 +732,8 @@ export class AgentDockWindowController {
   #forget(window: BrowserWindow): void {
     const entry = this.#windows.find((item) => item.window === window);
     if (!entry) return;
+    clearTimeout(entry.parkTimer);
+    entry.parkTimer = undefined;
     this.#windows = this.#windows.filter((item) => item !== entry);
     this.#release(entry);
   }

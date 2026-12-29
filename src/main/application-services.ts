@@ -1635,11 +1635,16 @@ export async function createApplicationServices({
         ...desktopShortcuts,
         captureDisplay: (displayId) => {
           computerUsePermissionHelp?.closeScreenRecordingHelp();
+          agentDock?.wakeForScreenAsk();
           return screenCapturer.captureBitmap(displayId);
         },
         getMainWindow: windows.getMainWindow,
         presentMainWindow: showMainWindow,
-        createWindow: (bounds) => createScreenAskWindow(bounds, language.translate),
+        createWindow: (bounds) => {
+          const window = createScreenAskWindow(bounds, language.translate);
+          agentDock?.wakeForScreenAsk(window);
+          return window;
+        },
         loadWindow: loadScreenAskRenderer,
         showInDock: (target, displayId) => agentDock?.showScreenChat(target, displayId) ?? false,
         reportFailure(reason) {
@@ -1700,9 +1705,11 @@ export async function createApplicationServices({
   if (screenAsk) {
     teardown.push(TEARDOWN_ORDER.screenAsk, "screen selection", () => screenAsk.destroy());
   }
+  const allowLocalWorkspace = !runsAsServer && (OPENBOT_X_BUILD || isOpenBotXAppName(app.getName()));
   const centralAuth = createCentralAuthManager({
     companySignInBrowser: { open: (url) => shell.openExternal(url), language: () => language },
     confirmSessionAtStart: hostedServer !== null,
+    allowLocalWorkspace,
   });
   teardown.push(TEARDOWN_ORDER.centralAuth, "the account runtime", () => Effect.runPromise(centralAuth.dispose()));
   centralAuth.on("changed", forwardCentralAuth);
@@ -2976,7 +2983,8 @@ export async function createApplicationServices({
     bundled: [...resolvedBundledPluginServers, ...catalogPluginServersOf(OUTLOOK_MCP_PLUGINS)],
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
-  const refreshCatalog = pluginCatalog.refreshLoop();
+  const accountServicesActive = () => !allowLocalWorkspace || centralAuth.getState().status === "signed_in";
+  const refreshCatalog = pluginCatalog.refreshLoop(accountServicesActive);
   const pluginCatalogRefresh = Effect.runFork(
     OPENBOT_X_BUILD ? Effect.sleep(30_000).pipe(Effect.andThen(refreshCatalog)) : refreshCatalog,
   );
@@ -5214,6 +5222,14 @@ export async function createApplicationServices({
         catch: (cause) => new RemoteWorkflowError({ cause }),
       }),
     getSignedInUser: () => centralAuth.getSignedInUser(),
+    useLocalReadState: () => {
+      if (!allowLocalWorkspace || defaultServerDeleted) return false;
+      const state = centralAuth.getState();
+      return (
+        (state.status === "signed_out" && !state.reason) ||
+        (state.status === "error" && state.issue.code === "auth_api_unavailable")
+      );
+    },
     redeemCentralTicket: (ticket, serverId) =>
       centralAuth.redeemTeamAuthTicket(ticket, serverId).pipe(toRemoteWorkflowError),
     sendTeamInviteEmail: (input) => centralAuth.sendTeamInviteEmail(input).pipe(toRemoteWorkflowError),
@@ -6311,6 +6327,7 @@ export async function createApplicationServices({
     app.isPackaged && !localServerChild
       ? new RequiredUpdate({
           surface: hostedServer || serverModeEnvironment ? "host" : "desktop",
+          enabled: accountServicesActive,
           currentVersion,
           resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
           updater,
@@ -6319,9 +6336,12 @@ export async function createApplicationServices({
         })
       : null;
   if (requiredUpdate) {
-    teardown.push(TEARDOWN_ORDER.requiredUpdate, "the minimum version check", () =>
-      Effect.runPromise(requiredUpdate.dispose()),
-    );
+    const schedule = () => requiredUpdate.start();
+    if (allowLocalWorkspace) centralAuth.on("changed", schedule);
+    teardown.push(TEARDOWN_ORDER.requiredUpdate, "the minimum version check", () => {
+      centralAuth.off("changed", schedule);
+      return Effect.runPromise(requiredUpdate.dispose());
+    });
   }
   const hostInUse = () =>
     service.hasActiveWork().length > 0 ||

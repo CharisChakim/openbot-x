@@ -74,7 +74,7 @@ import { WorkspaceFrame } from "./WorkspaceFrame";
 import { WorkspaceOverlays } from "./WorkspaceOverlays";
 
 export function WorkspaceShell(props: {
-  account: () => CentralAuthUser;
+  account: () => CentralAuthUser | null;
   behindSplash?: () => boolean;
   splashShown?: () => boolean;
   onStartupReady?: () => void;
@@ -592,7 +592,7 @@ export function WorkspaceShell(props: {
               <TasksPanel
                 serverId={serverId()}
                 hostName={servers().find((server) => server.id === serverId())?.name ?? t("app.page.serverFallback")}
-                ownChatColor={props.account().chatColor ?? undefined}
+                ownChatColor={props.account()?.chatColor ?? undefined}
                 onBack={usage.closeUsage}
               />
             )}

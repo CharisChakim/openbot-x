@@ -53,6 +53,7 @@ const ServerScope = createSimpleContext({
   name: "Server scope",
   init: () => {
     const { centralAuth } = useAuth();
+    const { localWorkspace, signInRequested } = useServers();
     const { setupState } = useSetup();
     const { servers, activeServerId, initialServersReady, serverLoadRequest, serversLoaded } = useServers();
     const {
@@ -355,7 +356,9 @@ const ServerScope = createSimpleContext({
 
     createShortcut("globalSearch", () => setGlobalSearchVisibility(true), {
       enabled: () =>
-        Boolean(selectedServer()) && centralAuth().status === "signed_in" && setupState()?.completed === true,
+        Boolean(selectedServer()) &&
+        (centralAuth().status === "signed_in" || (localWorkspace() && !signInRequested())) &&
+        setupState()?.completed === true,
     });
 
     onSettled(() => {

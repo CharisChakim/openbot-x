@@ -1,4 +1,5 @@
 import type { TranslatedLocale } from "@openbot/i18n";
+import { productText } from "@openbot/i18n/message";
 import type { WhatsNewRelease } from "@openbot/ui/features/updates/whats-new";
 import { z } from "zod";
 import arUrl from "./whats-new/ar.json?url&no-inline";
@@ -41,11 +42,13 @@ const TRANSLATED_NOTES_URLS: Record<Exclude<TranslatedLocale, "en">, string> = {
   "zh-Hant": zhHantUrl,
 };
 
+const note = z.string().transform(productText);
+
 const releaseSchema = z.object({
   version: z.string().refine((value) => releaseVersion(value) !== null),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  notices: z.array(z.string()),
-  groups: z.array(z.object({ type: z.enum(["added", "changed", "fixed"]), items: z.array(z.string()) })),
+  notices: z.array(note),
+  groups: z.array(z.object({ type: z.enum(["added", "changed", "fixed"]), items: z.array(note) })),
 });
 
 const whatsNewReleasesSchema = z.array(releaseSchema);

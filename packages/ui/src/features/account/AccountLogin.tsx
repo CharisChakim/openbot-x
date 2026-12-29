@@ -40,6 +40,7 @@ interface AccountLoginProps {
   embedHumanCheck?: boolean;
   consent?: JSX.Element;
   notice?: JSX.Element;
+  onUseLocalWorkspace?: (() => void) | undefined;
   language?: TranslatedLocale;
   onChangeLanguage?: () => void;
   inviteField?: boolean;
@@ -769,6 +770,13 @@ export function AccountLogin(props: AccountLoginProps) {
             {t("account.login.localData")}
           </p>
           <Show when={emailFormShown()}>{props.notice}</Show>
+          <Show when={(emailFormShown() || unavailable()) && props.onUseLocalWorkspace}>
+            {(back) => (
+              <Button type="button" variant="outline" onClick={() => back()()}>
+                {t("onboarding.setup.localRoute")}
+              </Button>
+            )}
+          </Show>
         </footer>
       </div>
       <For each={bursts()}>{(burst) => <Confetti origin={burst.origin} />}</For>

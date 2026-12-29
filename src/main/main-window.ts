@@ -1287,7 +1287,8 @@ function replacementLoad(contents: WebContents, replaced: Error): Promise<void> 
 
 function helperRendererUrl(surface: string): URL {
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
-  const url = new URL("helper.html", developmentUrl ? `${developmentUrl}/` : "openbot-app://app/");
+  const page = surface === "dynamic-island" || surface === "agent-dock" ? `${surface}.html` : "helper.html";
+  const url = new URL(page, developmentUrl ? `${developmentUrl}/` : "openbot-app://app/");
   url.searchParams.set("surface", surface);
   return url;
 }

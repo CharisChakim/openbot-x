@@ -55,6 +55,7 @@ import { SIDEBAR_WAIT_ACTION, SIDEBAR_WAIT_TITLE } from "../sidebar/sidebar-filt
 import type { SidebarWaitReason } from "../sidebar/sidebar-types";
 import type { AgentDockSeat } from "./AgentDock";
 import { type AgentDockThreadChoices, AgentDockThreadMenu } from "./AgentDockThreadMenu";
+import { type AgentDockPendingMessage, isOwn, pendingMessageDelivered } from "./agent-dock-pending";
 
 const VISIBLE_MESSAGES = AGENT_DOCK_LIMITS.messages + AGENT_DOCK_LIMITS.notes;
 const STICK_TO_END_PX = 80;
@@ -86,13 +87,6 @@ export interface AgentDockChatAnswers {
   usageLimitSend: (limit: AgentDockUsageLimit, option: AgentDockBackupModel, remember: boolean) => Promise<void>;
   usageLimitWait: (limit: AgentDockUsageLimit) => void | Promise<void>;
   media?: MediaApprovalControls | undefined;
-}
-
-export interface AgentDockPendingMessage {
-  key: number;
-  text: string;
-  messageId: string | null;
-  after: string | null;
 }
 
 export interface AgentDockChatVoice {
@@ -131,10 +125,6 @@ export function isDockMessage(message: AgentMessage): boolean {
 
 export function isDockVisualReply(message: AgentMessage): boolean {
   return chatVisualReply(message) !== null;
-}
-
-function isOwn(message: AgentMessage): boolean {
-  return message.author === "you" && !message.senderMember;
 }
 
 function screenPreview(message: AgentMessage) {
@@ -178,15 +168,6 @@ function AgentDockFileRow(props: { names: readonly string[]; onOpen: () => void 
       </Button>
     </div>
   );
-}
-
-export function pendingMessageDelivered(pending: AgentDockPendingMessage, messages: readonly AgentMessage[]): boolean {
-  if (pending.messageId !== null && messages.some((message) => message.id === pending.messageId)) return true;
-  const start = pending.after === null ? 0 : messages.findIndex((message) => message.id === pending.after) + 1;
-  const text = expandAttachmentReferences(pending.text);
-  return messages
-    .slice(start)
-    .some((message) => isOwn(message) && expandAttachmentReferences(message.body.trim()) === text);
 }
 
 export function AgentDockChat(props: {

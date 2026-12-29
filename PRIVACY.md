@@ -423,15 +423,26 @@ is not available.
 Costs are API-equivalent estimates in USD, not subscription charges. Missing usage, unknown prices,
 and incomplete billing inputs remain marked as unavailable or partial.
 
-## Nouride connections in OpenBot X for Windows
+## Local use of Rakitron for Windows
 
-When you add a Nouride server, OpenBot X sends the control token to the server address you enter. It uses HTTPS, or HTTP on the loopback interface only. The token is stored in the local OpenBot X profile with Windows encryption. Disconnect the server to remove its saved connection. Revoke a token on the Nouride server to invalidate it.
+With no saved account session, the desktop can open a local workspace without contacting
+the OpenBot account service. It does not check that service for availability, minimum
+versions or periodic plugin catalog updates during local use. A saved session can cause an
+account check at startup. Sign-in, server membership and invitations use the account service.
+Providers, plugins, websites and release checks can still use the network.
+
+## Nouride connections in Rakitron for Windows
+
+When you add a Nouride server, Rakitron sends the control token to the server address you enter. It uses HTTPS, or HTTP on the loopback interface only. The token is stored in the local OpenBot X profile with Windows encryption. Disconnect the server to remove its saved connection. Revoke a token on the Nouride server to invalidate it.
 
 The desktop requests agents, conversations, messages and live turn information from the selected server. The server receives the messages and files you choose to send. It controls retention and can use its own tools and model providers. Files you download stay where you save them.
 
 When you link agents, the desktop checks the selected Nouride conversation and the local agent's main chat for requests. Requests from an agent need your approval. Sending a task and returning its result are separate actions. The desktop does not copy the two conversation histories, file attachments or saved sign-ins between agents. A link and its pending requests stay in memory until you unlink, sign out or quit. A task that has already started can continue on the destination server.
 
-## X Relay in OpenBot X for Windows
+## X Relay in Rakitron for Windows
+
+The local workspace has its own relay profile. When you sign in, Rakitron uses the relay
+profile for that account. It does not copy the local connections to the account profile.
 
 X Relay runs a gateway on this computer. Its API listens only on 127.0.0.1.
 The dashboard uses an isolated session. Browser sign-in opens the selected provider.

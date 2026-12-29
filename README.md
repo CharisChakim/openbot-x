@@ -8,6 +8,12 @@ This Windows build extends OpenBot’s App Studio with a structured workflow ins
 
 Rakitron retains the legacy OpenBot X executable name, Windows app ID, local profile and update manifest identity for compatibility. The Windows app, installer metadata and new shortcuts use the Rakitron brand. Follow this fork at [CharisChakim/rakitron](https://github.com/CharisChakim/rakitron). The upstream links and documentation below refer to the original OpenBot product, not a Rakitron download or hosted service.
 
+## Local workspace on Windows
+
+Choose a language and select **Skip setup** to open the workspace without an OpenBot account or a provider download. You can connect a model provider later. Open **Profile** to sign in for hosted services.
+
+X Relay runs on this computer. The local workspace and each signed-in account use separate relay profiles. Return to the same profile to use its saved connections.
+
 ## Original OpenBot documentation
 
 <p align="center">
@@ -737,8 +743,21 @@ list of documents, text, data, and source files.
 
 ## Local data and network boundaries
 
-On Windows, build this fork as OpenBot X with `bun run build`, then run
-`bunx electron-builder --config electron-builder.x.yml --dir --win --x64 --publish never`.
+The Windows desktop build requires an authorized checkout of the Nougate revision pinned in
+`scripts/x-relay-runtime/build.mjs` and its offline Bun cache. The default path is
+`../nouride/internals/nougate`. Set `RAKITRON_NOUGATE_SOURCE` for a different checkout. The local
+package contains machine-specific update paths and an internal-use runtime. Keep it private.
+
+To test the hybrid preview, use Rust with the Windows MSVC tools and run these PowerShell commands.
+Omit the second line for Electron-only overlays.
+
+```powershell
+$env:OPENBOT_X_BUILD = "1"
+$env:RAKITRON_NATIVE_OVERLAYS = "1"
+bun run build
+bunx electron-builder --config electron-builder.x.yml --dir --win --x64 --publish never
+```
+
 Open `OpenBot X.exe` from `.openbot-build/openbot-x-windows/win-unpacked/`. This build keeps its own
 data in `%APPDATA%\OpenBot X`, disables OpenBot telemetry, and shows official releases as notices.
 

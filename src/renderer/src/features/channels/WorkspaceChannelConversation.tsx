@@ -35,7 +35,7 @@ import { createChannelSideThreads } from "./channel-side-threads";
 import { channelConversationThreads } from "./channel-threads";
 import { useChannels, useChannelThreadTabs } from "./channels-context";
 
-export function WorkspaceChannelConversation(props: { account: () => CentralAuthUser }) {
+export function WorkspaceChannelConversation(props: { account: () => CentralAuthUser | null }) {
   const channels = useChannels();
   return (
     <Show when={channels.openChannelId()} keyed>
@@ -88,7 +88,7 @@ function useDesktopChannelEnvironment(): Omit<ChannelConversationEnvironment, "c
   };
 }
 
-function DesktopChannel(props: { channelId: string; account: () => CentralAuthUser }) {
+function DesktopChannel(props: { channelId: string; account: () => CentralAuthUser | null }) {
   const channels = useChannels();
   const tabs = useChannelThreadTabs();
   const platform = usePlatform();
@@ -127,7 +127,7 @@ function DesktopChannel(props: { channelId: string; account: () => CentralAuthUs
 
 function DesktopChannelConversation(props: {
   channelId: string;
-  account: () => CentralAuthUser;
+  account: () => CentralAuthUser | null;
   environment: Omit<ChannelConversationEnvironment, "channelId">;
   threads: ConversationThreads | undefined;
 }) {
@@ -208,7 +208,7 @@ function DesktopChannelConversation(props: {
       server={activeServer()}
       responseStyle={responseStyle()}
       presence={teamPresence()}
-      currentUserChatColor={props.account().chatColor}
+      currentUserChatColor={props.account()?.chatColor}
       isOwnSender={environment.isOwnSender}
       browserEnabled={!platform.landingPreview && activeServerSupportsCapability("browser-control")}
       openLinksInBrowser={generalSettings().externalLinkTarget.kind === "openbot"}

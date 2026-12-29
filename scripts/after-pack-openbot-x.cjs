@@ -25,6 +25,8 @@ async function writeBuildSource(directory) {
   const pin = {
     root,
     source,
+    nativeOverlays: process.env.RAKITRON_NATIVE_OVERLAYS === "1",
+    relaySource: resolve(process.env.RAKITRON_NOUGATE_SOURCE || join(root, "../nouride/internals/nougate")),
     git,
     node: findTool("node"),
     bun: findTool("bun"),
@@ -47,11 +49,49 @@ module.exports = async function keepOneChromiumNotice({ appOutDir, electronPlatf
   if (!xEyes) throw new Error("Rebuild the Rakitron renderer with OPENBOT_X_BUILD=1 before packaging.");
   const brandDirectory = join(appOutDir, "resources", "icons", "openbot-x");
   await mkdir(brandDirectory, { recursive: true });
-  await copyFile(join(__dirname, "../build/openbot-x/icon.png"), join(brandDirectory, "icon.png"));
+  const ico = await readFile(join(__dirname, "../build/openbot-x/icon.ico"));
+  const frames = Array.from({ length: ico.readUInt16LE(4) }, (_, index) => 6 + index * 16);
+  const frame = frames.find((offset) => ico[offset] === 0 && ico[offset + 1] === 0);
+  if (frame === undefined) throw new Error("The Rakitron icon needs a 256 px frame.");
+  const start = ico.readUInt32LE(frame + 12);
+  const png = ico.subarray(start, start + ico.readUInt32LE(frame + 8));
+  if (png.readUInt32BE(0) !== 0x89504e47) throw new Error("The Rakitron icon frame must be PNG.");
+  await writeFile(join(brandDirectory, "icon.png"), png);
   const updateDirectory = join(appOutDir, "resources", "openbot-x");
   await mkdir(updateDirectory, { recursive: true });
   await copyFile(join(__dirname, "../build/openbot-x/install-update.ps1"), join(updateDirectory, "install-update.ps1"));
   await writeBuildSource(updateDirectory);
+  if (process.env.RAKITRON_NATIVE_OVERLAYS === "1") {
+    const root = resolve(__dirname, "..");
+    const target = join(root, ".openbot-build", "native-overlays");
+    execFileSync(
+      "cargo",
+      [
+        "build",
+        "--release",
+        "--locked",
+        "--manifest-path",
+        join(root, "native/rakitron-overlays/Cargo.toml"),
+        "--target-dir",
+        target,
+      ],
+      {
+        cwd: root,
+        windowsHide: true,
+        stdio: "inherit",
+      },
+    );
+    await copyFile(join(target, "release", "rakitron-overlays.exe"), join(updateDirectory, "rakitron-overlays.exe"));
+    execFileSync(
+      process.env.OPENBOT_X_NODE || process.execPath,
+      [join(__dirname, "rakitron-native-overlays-smoke.mjs"), appOutDir],
+      {
+        cwd: root,
+        windowsHide: true,
+        stdio: "inherit",
+      },
+    );
+  }
   const relay = join(__dirname, "../.openbot-build/x-relay-runtime");
   execFileSync(process.env.OPENBOT_X_NODE || process.execPath, [join(__dirname, "x-relay-runtime/build.mjs")], {
     windowsHide: true,

@@ -83,7 +83,7 @@ import { FirstChatPrompt } from "./FirstChatPrompt";
 import { readerCanDeleteMessage } from "./message-delete-access";
 import { trackUsageLimitShown, usageLimitAskFrom } from "./usage-limit-ask";
 
-export function WorkspaceConversation(props: { account: () => CentralAuthUser }) {
+export function WorkspaceConversation(props: { account: () => CentralAuthUser | null }) {
   const scopeIsCurrent = createScopeGuard();
   const serverScope = useServerScope();
   const platform = usePlatform();
@@ -428,7 +428,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     if (
       !target ||
       target.action === "resuming" ||
-      target.accountId !== props.account().id ||
+      target.accountId !== (props.account()?.id ?? "local") ||
       target.serverId !== activeServer()?.id
     )
       return;
@@ -645,7 +645,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         server={activeServer()}
         responseStyle={responseStyle()}
         presence={teamPresence()}
-        currentUserChatColor={props.account().chatColor}
+        currentUserChatColor={props.account()?.chatColor}
         isOwnSender={isOwnSender}
         browserEnabled={
           !platform.landingPreview && !platform.chatWindow && activeServerSupportsCapability("browser-control")

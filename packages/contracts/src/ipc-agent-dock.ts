@@ -355,6 +355,7 @@ export interface SetAgentDockXWaylandInput {
 export interface SetAgentDockInteractiveInput {
   interactive: boolean;
   keyboard?: boolean;
+  canSuspend?: boolean;
 }
 
 export interface AgentDockInputRect {
@@ -472,7 +473,8 @@ export function isAgentDockInteractive(value: unknown): value is SetAgentDockInt
   return (
     isDynamicRecord(value) &&
     isBoolean(value.interactive) &&
-    (value.keyboard === undefined || isBoolean(value.keyboard))
+    (value.keyboard === undefined || isBoolean(value.keyboard)) &&
+    (value.canSuspend === undefined || isBoolean(value.canSuspend))
   );
 }
 

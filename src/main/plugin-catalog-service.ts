@@ -65,9 +65,9 @@ export class PluginCatalogService {
     );
   }
 
-  refreshLoop(): Effect.Effect<never> {
+  refreshLoop(enabled: () => boolean): Effect.Effect<never> {
     return Effect.forever(
-      this.load().pipe(
+      Effect.suspend(() => (enabled() ? this.load() : Effect.succeed(null))).pipe(
         Effect.andThen(this.#current()),
         Effect.flatMap((current) => Effect.sleep(current ? CATALOG_REFRESH_INTERVAL : CATALOG_RETRY_INTERVAL)),
       ),

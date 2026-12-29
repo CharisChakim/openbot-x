@@ -22,6 +22,8 @@ import {
   createUniqueId,
   For,
   flush,
+  Loading,
+  lazy,
   onCleanup,
   onSettled,
   Show,
@@ -55,18 +57,11 @@ import {
   type ComposerSelection,
   insertAtSelection,
   insertPastedText,
-} from "../conversation/ComposerEditor";
+} from "../conversation/composer-dom";
 import type { VoicePhase } from "../conversation/VoiceRecordingMorph";
 import { SidebarAgentIndicator, SidebarPinnedAvatar } from "../sidebar/SidebarAgentIndicator";
 import type { SidebarAgentState } from "../sidebar/sidebar-types";
-import {
-  AgentDockChat,
-  type AgentDockChatAnswers,
-  type AgentDockChatModel,
-  type AgentDockChatVoice,
-  type AgentDockPendingMessage,
-  pendingMessageDelivered,
-} from "./AgentDockChat";
+import type { AgentDockChatAnswers, AgentDockChatModel, AgentDockChatVoice } from "./AgentDockChat";
 import { AgentDockShelf, type AgentDockShelfItem, type AgentDockShelfResult } from "./AgentDockShelf";
 import {
   addCenterY,
@@ -100,6 +95,17 @@ import {
   TUCK,
   TUCK_DISTANCE,
 } from "./agent-dock-motion";
+import { type AgentDockPendingMessage, pendingMessageDelivered } from "./agent-dock-pending";
+
+const LazyAgentDockChat = lazy(() => import("./AgentDockChat"), { export: "AgentDockChat" });
+
+function AgentDockChat(props: Parameters<typeof LazyAgentDockChat>[0]) {
+  return (
+    <Loading>
+      <LazyAgentDockChat {...props} />
+    </Loading>
+  );
+}
 
 export type { AgentDockChatAnswers, AgentDockChatModel } from "./AgentDockChat";
 export type { AgentDockShelfResult } from "./AgentDockShelf";
@@ -227,6 +233,7 @@ export interface AgentDockProps {
   onDrag?: ((phase: AgentDockDragPhase) => void) | undefined;
   results?: readonly AgentDockShelfResult[] | undefined;
   onShelfChange?: ((shown: boolean) => void) | undefined;
+  onCanSuspendChange?: ((canSuspend: boolean) => void) | undefined;
   voice?: AgentDockVoice | undefined;
   onShapeChange?: ((parts: readonly AgentDockShapeRect[] | null) => void) | undefined;
 }
@@ -868,6 +875,26 @@ export function AgentDock(props: AgentDockProps) {
   function closeChat(returnFocus = true) {
     const id = state.open;
     if (!id) return;
+    const files = props.files;
+    const attachments = state.attachments[id];
+    if (
+      returnFocus &&
+      props.onCanSuspendChange &&
+      files &&
+      attachments?.length &&
+      !state.drafts[id] &&
+      !imports.has(id) &&
+      !state.sending[id] &&
+      !state.pending[id]?.length &&
+      !state.errors[id] &&
+      (props.voice?.phase ?? "idle") === "idle"
+    ) {
+      const unused = [...attachments];
+      setState((draft) => {
+        draft.attachments[id] = [];
+      });
+      files.discard(unused);
+    }
     finishRecording(id);
     originY.jump(seatY(id));
     if (panelOpen.value > 0.98) closing.jump(1);
@@ -1115,6 +1142,24 @@ export function AgentDock(props: AgentDockProps) {
 
   const imports = new Map<string, Set<Promise<unknown>>>();
   const importing = new Map<string, number>();
+  const [hasImports, setHasImports] = createSignal(false);
+  createEffect(
+    () =>
+      !!props.onCanSuspendChange &&
+      state.open === null &&
+      !dragging() &&
+      draggedSeat() === null &&
+      !hasImports() &&
+      (props.voice?.phase ?? "idle") === "idle" &&
+      !Object.values(state.drafts).some(Boolean) &&
+      !Object.values(state.attachments).some((files) => files.length > 0) &&
+      !Object.values(state.sending).some(Boolean) &&
+      !Object.values(state.pending).some((messages) => messages.length > 0) &&
+      !Object.values(state.errors).some(Boolean),
+    (canSuspend) => {
+      props.onCanSuspendChange?.(canSuspend);
+    },
+  );
   onCleanup(() => {
     for (const attachments of Object.values(state.attachments))
       if (attachments.length) props.files?.discard(attachments);
@@ -1166,6 +1211,7 @@ export function AgentDock(props: AgentDockProps) {
     const running = port.import(files, attachedCount(id));
     const tracked = imports.get(id) ?? new Set();
     imports.set(id, tracked.add(running));
+    setHasImports(true);
     importing.set(id, (importing.get(id) ?? 0) + files.length);
     try {
       const imported = await running;
@@ -1187,6 +1233,8 @@ export function AgentDock(props: AgentDockProps) {
       return fallback();
     } finally {
       tracked.delete(running);
+      if (!tracked.size) imports.delete(id);
+      setHasImports(imports.size > 0);
       importing.set(id, (importing.get(id) ?? 0) - files.length);
     }
   }
@@ -1439,6 +1487,8 @@ export function AgentDock(props: AgentDockProps) {
                             aria-label={t("agent.dock.chatWith", { name: seatName(seat()) })}
                             aria-pressed={state.open === id ? "true" : "false"}
                             data-open={state.open === id ? "" : undefined}
+                            onPointerEnter={() => void LazyAgentDockChat.preload()}
+                            onFocus={() => void LazyAgentDockChat.preload()}
                             onPointerDown={(event: PointerEvent & { currentTarget: HTMLElement }) =>
                               pressSeat(id, event)
                             }
@@ -1666,7 +1716,7 @@ export function AgentDock(props: AgentDockProps) {
                     pending={state.pending[id] ?? []}
                     error={state.errors[id] ?? null}
                     sending={state.sending[id] ?? false}
-                    focusRequest={state.focus}
+                    focusRequest={state.open === id ? state.focus : 0}
                     onDraftChange={(value) =>
                       setState((draft) => {
                         draft.drafts[id] = value;

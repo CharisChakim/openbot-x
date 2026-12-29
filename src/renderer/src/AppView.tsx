@@ -1,3 +1,4 @@
+import { Button, toast } from "@openbot/ui";
 import { AppLoadingScreen } from "@openbot/ui/features/account/AppLoadingScreen";
 import { UpdateRequiredScreen } from "@openbot/ui/features/updates/UpdateRequiredScreen";
 import { useText } from "@openbot/ui/text";
@@ -50,14 +51,37 @@ export function AppAccessGate() {
   const setupProviders = useSetupProviderProps();
   const detection = useProviderDetection();
   const settings = useSettings();
-  const { joinRemoteDuringSetup, openServerDuringSetup } = useServerSelection();
-  const { servers, activeServerId, holdVersionNotices } = useServers();
+  const { joinRemoteDuringSetup, openServerDuringSetup, selectServer } = useServerSelection();
+  const { servers, activeServerId, holdVersionNotices, localWorkspace, signInRequested, setSignInRequested } =
+    useServers();
+  const languageStep = createLanguageStep();
+  const account = auth.visibleSignedInAccount;
+  const workspaceAvailable = () =>
+    !!account() || (localWorkspace() && languageStep.done() && !signInRequested() && !setup.pendingInviteUrl().trim());
+  const setupScope = () => account()?.id ?? "local";
+  const localServer = () =>
+    platform.openBotX() && !platform.landingPreview && !platform.secondaryWindow
+      ? servers().find((server) => server.kind === "local")
+      : undefined;
+  const backToLocal = async () => {
+    const server = localServer();
+    if (server && !server.active) {
+      const selected = await selectServer(server.id, false).catch(() => false);
+      if (!selected) {
+        toast.error(t("server.select.failedTitle"));
+        return;
+      }
+    }
+    if (auth.centralAuth().status === "error" && !localWorkspace()) await auth.retryCentralAccount();
+    setup.setPendingInviteUrl("");
+    setSignInRequested(false);
+  };
   const resume = createMemo(() => {
     const target = setup.firstChat();
     return target?.action === "resuming" &&
       !setup.pendingInviteUrl().trim() &&
       target.serverId === activeServerId() &&
-      target.accountId === auth.visibleSignedInAccount()?.id
+      target.accountId === setupScope()
       ? target
       : undefined;
   });
@@ -104,12 +128,11 @@ export function AppAccessGate() {
     </Loading>
   );
   const workspaceShown = () =>
-    !!auth.visibleSignedInAccount() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
+    workspaceAvailable() && (setup.setupState()?.completed === true || !scope.connection.hasContent);
   const splashReady = () =>
     started() && auth.centralAuth().status !== "loading" && (!workspaceShown() || workspaceReady() || updateRequired());
-  const languageStep = createLanguageStep();
   const languageStepShown = () =>
-    !languageStep.done() && (languageStep.reopened() || auth.centralAuth().status === "signed_out");
+    !languageStep.done() && (languageStep.reopened() || auth.centralAuth().status === "signed_out" || localWorkspace());
   createEffect(
     () => auth.centralAuth().status === "signed_in" && !languageStep.done(),
     (complete) => {
@@ -137,7 +160,7 @@ export function AppAccessGate() {
     },
   );
   createEffect(
-    () => started() && !auth.visibleSignedInAccount(),
+    () => started() && !workspaceAvailable(),
     (signingIn) => {
       if (signingIn) void WorkspaceFirstRun.preload();
     },
@@ -159,7 +182,7 @@ export function AppAccessGate() {
       </Show>
       <Show when={started() && !updateRequired()}>
         <Show
-          when={auth.visibleSignedInAccount()}
+          when={workspaceAvailable()}
           fallback={
             <Loading fallback={<LoadingScreen />}>
               <Show
@@ -169,8 +192,16 @@ export function AppAccessGate() {
                     variant={platform.appInfo()?.variant ?? "production"}
                     state={auth.centralAuth()}
                     onRetry={auth.retryCentralAccount}
-                    onRequestEmailCode={auth.requestEmailCode}
+                    onRequestEmailCode={(email) => {
+                      if (localWorkspace()) setSignInRequested(true);
+                      return auth.requestEmailCode(email);
+                    }}
                     onVerifyEmailCode={auth.verifyEmailCode}
+                    onUseLocalWorkspace={
+                      localWorkspace() || signInRequested() || localServer()?.active === false
+                        ? () => void backToLocal()
+                        : undefined
+                    }
                     inviteField
                     onReset={auth.logoutCentralAccount}
                     onOpenCompanySignIn={auth.openCompanySignIn}
@@ -186,54 +217,66 @@ export function AppAccessGate() {
             </Loading>
           }
         >
-          {(account) => (
-            <Show
-              when={
-                ((setup.setupState()?.completed || openingJoinedServer()) && !resume()) || !scope.connection.hasContent
-              }
-              fallback={
-                <Show when={!setup.setupReadFailed()} fallback={<SetupReadError />}>
-                  <Show
-                    when={setup.pendingInviteUrl().trim()}
-                    fallback={
-                      <Loading fallback={<LoadingScreen />}>
-                        <WorkspaceFirstRun
-                          {...setupProviders}
-                          accountId={account().id}
-                          initialName={account().name ?? ""}
-                          resume={resume()}
-                          state={
-                            setup.setupState() ?? { completed: false, preferredProvider: null, preferredModel: null }
-                          }
-                          telemetryDisabled={platform.appInfo()?.telemetryDisabled}
-                          onAnalyticsChoice={(enabled, chosen) =>
-                            settings.updateGeneralSettings(
-                              { ...settings.generalSettings(), productAnalytics: enabled },
-                              { analyticsChosen: chosen },
-                            )
-                          }
-                          onProviderStepShown={detection.scanOnce}
-                          logoVariant={platform.appInfo()?.variant ?? "production"}
-                          existingServers={accountServers()}
-                          onOpenServer={openServerDuringSetup}
-                          joinScreen={(onBack) => <JoinSetup accountEmail={account().email} onBack={onBack} />}
-                        />
-                      </Loading>
-                    }
-                  >
-                    <JoinSetup accountEmail={account().email} />
-                  </Show>
+          <Show
+            when={
+              ((setup.setupState()?.completed || openingJoinedServer()) && !resume()) || !scope.connection.hasContent
+            }
+            fallback={
+              <Show when={!setup.setupReadFailed()} fallback={<SetupReadError />}>
+                <Show
+                  when={setup.pendingInviteUrl().trim()}
+                  fallback={
+                    <Loading fallback={<LoadingScreen />}>
+                      <WorkspaceFirstRun
+                        {...setupProviders}
+                        accountId={setupScope()}
+                        initialName={account()?.name ?? ""}
+                        resume={resume()}
+                        state={
+                          setup.setupState() ?? { completed: false, preferredProvider: null, preferredModel: null }
+                        }
+                        telemetryDisabled={platform.appInfo()?.telemetryDisabled}
+                        onAnalyticsChoice={(enabled, chosen) =>
+                          settings.updateGeneralSettings(
+                            { ...settings.generalSettings(), productAnalytics: enabled },
+                            { analyticsChosen: chosen },
+                          )
+                        }
+                        onProviderStepShown={detection.scanOnce}
+                        logoVariant={platform.appInfo()?.variant ?? "production"}
+                        existingServers={account() ? accountServers() : []}
+                        onOpenServer={openServerDuringSetup}
+                        joinScreen={(onBack) => (
+                          <Show
+                            when={account()}
+                            fallback={
+                              <>
+                                <Button onClick={() => setSignInRequested(true)}>{t("provider.action.signIn")}</Button>
+                                <Button variant="outline" onClick={onBack}>
+                                  {t("common.back")}
+                                </Button>
+                              </>
+                            }
+                          >
+                            {(user) => <JoinSetup accountEmail={user().email} onBack={onBack} />}
+                          </Show>
+                        )}
+                      />
+                    </Loading>
+                  }
+                >
+                  <Show when={account()}>{(user) => <JoinSetup accountEmail={user().email} />}</Show>
                 </Show>
-              }
-            >
-              <WorkspaceShell
-                account={account}
-                behindSplash={splashMoving}
-                splashShown={splashShown}
-                onStartupReady={() => setWorkspaceReady(true)}
-              />
-            </Show>
-          )}
+              </Show>
+            }
+          >
+            <WorkspaceShell
+              account={account}
+              behindSplash={splashMoving}
+              splashShown={splashShown}
+              onStartupReady={() => setWorkspaceReady(true)}
+            />
+          </Show>
         </Show>
       </Show>
       <WhatsNewOverlay
@@ -241,7 +284,7 @@ export function AppAccessGate() {
           !platform.secondaryWindow &&
           !updateRequired() &&
           !splashShown() &&
-          !!auth.visibleSignedInAccount() &&
+          workspaceAvailable() &&
           (setup.setupState()?.completed === true || !scope.connection.hasContent)
         }
       />

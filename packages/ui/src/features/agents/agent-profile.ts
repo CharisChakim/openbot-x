@@ -1,6 +1,7 @@
 import { NEW_AGENT_PREVIEW } from "@openbot/contracts/agent-welcome";
 import type { ClientAgentSummary } from "@openbot/contracts/ipc";
 import { markdownImageNames, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { PRODUCT_NAME } from "@openbot/i18n/message";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import type { AgentProfile } from "../../data";
 import { currentText } from "../../text";
@@ -9,7 +10,7 @@ export function toAgentProfile(stored: ClientAgentSummary): AgentProfile {
   return {
     id: stored.id,
     ...(stored.setupGuide ? { setupGuide: true } : {}),
-    name: stored.name,
+    name: stored.setupGuide && stored.name === "OpenBot" ? PRODUCT_NAME : stored.name,
     title: stored.title,
     description: stored.description,
     notifications: stored.notifications,

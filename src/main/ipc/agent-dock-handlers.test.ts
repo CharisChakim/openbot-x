@@ -289,6 +289,9 @@ describe("agent dock handlers", () => {
     expect(() => call("publishPresentation", MAIN_ID, { seats: "nope" })).toThrow("presentation is invalid");
     expect(() => call("performAction", DOCK_ID, { type: "unknown" })).toThrow("action is invalid");
     expect(() => call("setInteractive", DOCK_ID, { interactive: "yes" })).toThrow("interaction state is required");
+    expect(() => call("setInteractive", DOCK_ID, { interactive: false, canSuspend: "yes" })).toThrow(
+      "interaction state is required",
+    );
     expect([published, actions, interactive]).toEqual([[], [], []]);
   });
 
@@ -334,7 +337,11 @@ describe("agent dock handlers", () => {
       ...threadActions.map((action) => [DOCK_ID, action]),
       [DOCK_ID, { type: "open-settings" }],
     ]);
-    expect(interactive).toEqual([[DOCK_ID, { interactive: true, keyboard: true }]]);
+    call("setInteractive", DOCK_ID, { interactive: false, canSuspend: true });
+    expect(interactive).toEqual([
+      [DOCK_ID, { interactive: true, keyboard: true }],
+      [DOCK_ID, { interactive: false, canSuspend: true }],
+    ]);
   });
 
   it("refuses an empty message, a link that is too long and too many seats", () => {

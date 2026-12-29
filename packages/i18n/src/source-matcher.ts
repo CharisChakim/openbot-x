@@ -1,3 +1,4 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { TranslatedLocale } from "./locale";
 import { createTranslatorCache, type Message, type MessageCatalog, type PartialTranslation } from "./message";
 import { source as en } from "./messages/en/source";
@@ -125,7 +126,7 @@ export function createSourceLocalizer(
   const cache = new Map<string, string>();
 
   return (text, locale) => {
-    if (locale === "en") return text;
+    if (locale === "en" && (!OPENBOT_X_BUILD || !text.includes("OpenBot"))) return text;
     const cacheKey = `${locale}\u0000${text}`;
     const cached = cache.get(cacheKey);
     if (cached !== undefined) {

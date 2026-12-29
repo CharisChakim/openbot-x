@@ -1109,6 +1109,15 @@ async function registerIpcHandlers({
     windows.getSecondaryWindows().find((window) => window.isFocused()) ?? windowHolder.current;
 
   const nourideOwner = () => (openBotX ? centralAuthPrincipalId(centralAuth.getState()) : null);
+  const xRelayOwner = () => {
+    if (!openBotX || runsAsServer) return null;
+    const state = centralAuth.getState();
+    const local =
+      (state.status === "signed_out" && !state.reason) ||
+      (state.status === "error" && state.issue.code === "auth_api_unavailable");
+    if (local && !localServers?.defaultServerDeleted) return "rakitron:local";
+    return centralAuthPrincipalId(state);
+  };
   const nourideClient = createNourideClient(app.getPath("userData"));
   const getXRelayHost = createXRelayLocalHost(app.getPath("userData"));
   const nourideBridge = createNourideBridge({
@@ -1119,9 +1128,9 @@ async function registerIpcHandlers({
     canUse: (agentId) => host.channelPersonAgentLevel(host.channelActor().id, agentId) === "manage",
   });
   let nourideSession = new AbortController();
-  let linkedOwner = nourideOwner();
+  let linkedOwner = xRelayOwner();
   const clearNourideLinks = () => {
-    const current = nourideOwner();
+    const current = xRelayOwner();
     if (linkedOwner !== current) {
       nourideSession.abort();
       nourideSession = new AbortController();
@@ -1330,7 +1339,7 @@ async function registerIpcHandlers({
     ...xRelayIpcHandlers({
       getHost: getXRelayHost,
       openExternal: (url) => shell.openExternal(url),
-      getOwner: nourideOwner,
+      getOwner: xRelayOwner,
       sessionSignal: () => nourideSession.signal,
       isMain: (sender) => windowHolder.current?.webContents === sender,
       agents: () =>

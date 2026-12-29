@@ -99,6 +99,16 @@ try {
     return state.lastGoodVersion === version && state.consecutiveFailures === 0;
   }, "completed desktop startup");
   report.loadingBar = true;
+  await waitFor(
+    async () => main.evaluate(async () => (await window.openbot.auth.getState()).status === "signed_out"),
+    "local access with the account service offline",
+  );
+  const relayReady = await main.evaluate(async () => {
+    const result = await window.openbot.xRelay.run({ action: "gateway", request: { op: "refresh" } });
+    return !result.error;
+  });
+  assert(relayReady);
+  report.localRelay = true;
   if (!desktop.pid) throw new Error("Missing disposable desktop PID");
   const native = await waitFor(async () => {
     const result = execFileSync(
@@ -131,6 +141,22 @@ try {
   } finally {
     db.close();
   }
+  await main.locator("button.language-wheel-continue").click();
+  await main.getByRole("button", { name: "Skip setup", exact: true }).press("Enter");
+  await waitFor(
+    async () =>
+      main.evaluate(async () => {
+        const api = window.openbot;
+        return (
+          (await api.getSetupState()).completed &&
+          (await api.auth.getState()).status === "signed_out" &&
+          (await api.agent.listAgents("local")).length === 0 &&
+          document.body.innerText.includes("Search")
+        );
+      }),
+    "empty local workspace without a hosted sign-in",
+  );
+  report.localWorkspace = true;
   report.passed = true;
 } finally {
   await browser?.close();

@@ -16,6 +16,7 @@ import { actionToast } from "../../action-toast";
 import { FALLBACK_HOST_STATUS } from "../../app-defaults";
 import { usePlatform } from "../../platform";
 import { createSimpleContext } from "../../simple-context";
+import { useAuth } from "../account/account-context";
 import { sameData } from "../agents/agent-runtime-snapshot";
 import { refreshEndedPlansOnFocus, refreshMissingPlanDates } from "./ServerPlanReminder";
 import {
@@ -50,7 +51,12 @@ function readLocalServerHidden(): boolean {
 const Servers = createSimpleContext({
   name: "Servers",
   init: () => {
-    const { secondaryWindow, openBotX } = usePlatform();
+    const { secondaryWindow, openBotX, landingPreview } = usePlatform();
+    const auth = useAuth();
+    const [signInRequested, setSignInRequested] = createSignal(false);
+    createEffect(auth.signedInAccount, (account) => {
+      if (account) setSignInRequested(false);
+    });
     const [serversLoaded, setServersLoaded] = createSignal(false);
     const [serversLoadFailed, setServersLoadFailed] = createSignal(false);
     const [servers, writeServers] = createSignal<ServerSummary[]>([]);
@@ -107,6 +113,17 @@ const Servers = createSimpleContext({
 
     const activeServer = createMemo(() => servers().find((server) => server.active));
     const activeServerId = createMemo((): string => activeServer()?.id ?? (serversLoaded() ? "" : "local"));
+
+    const localWorkspace = createMemo(() => {
+      const state = auth.centralAuth();
+      return (
+        openBotX() &&
+        !landingPreview &&
+        activeServer()?.kind === "local" &&
+        ((state.status === "signed_out" && !state.reason) ||
+          (state.status === "error" && state.issue.code === "auth_api_unavailable"))
+      );
+    });
 
     function activeServerSupportsCapability(capability: TeamCurrentCapability): boolean {
       const server = activeServer();
@@ -479,6 +496,9 @@ const Servers = createSimpleContext({
       activeServer,
       activeServerId,
       activeServerSupportsCapability,
+      localWorkspace,
+      signInRequested,
+      setSignInRequested,
       hostStatus,
       setHostStatus,
       joinServerOpen,

@@ -25,11 +25,13 @@ import { firstRunAnswersEvent } from "./first-run-analytics";
 import { type FirstRunAnswers, type FirstRunDraft, goalFocuses, isSetupStarted } from "./first-run-profile";
 import { readFirstChat, readSetupDraft, saveFirstChat, saveSetupDraft } from "./first-run-storage";
 import { type FirstChat, useSetup } from "./onboarding-context";
+import { FREE_PROVIDER } from "./onboarding-provider-rows";
 
 interface WorkspaceFirstRunProps
   extends Omit<
     FirstRunFlowProps,
     | "onSave"
+    | "onSkipSetup"
     | "emailAvailable"
     | "crmAvailable"
     | "routinesAvailable"
@@ -63,7 +65,7 @@ export function WorkspaceFirstRun(props: WorkspaceFirstRunProps) {
   const navigation = useNavigation();
   const layout = useLayout();
   const usage = useUsage();
-  const { activeServer, activeServerId, currentServerSelection } = useServers();
+  const { activeServer, activeServerId, currentServerSelection, localWorkspace } = useServers();
   const { selectServer } = useServerSelection();
   const serverId = untrack(activeServerId);
   const mobileConnect = {
@@ -86,6 +88,11 @@ export function WorkspaceFirstRun(props: WorkspaceFirstRunProps) {
   const startedHere = untrack(
     () => isSetupStarted(draft) || (serverId === LOCAL_SERVER_ID && setup.startingLocalFor() === props.accountId),
   );
+
+  async function skipSetup() {
+    setSaveStatus(t("common.saving"));
+    await setup.saveSetup(props.state.preferredProvider ?? FREE_PROVIDER, undefined, { skipped: true });
+  }
 
   async function startNew() {
     if (serverId === LOCAL_SERVER_ID) return;
@@ -211,6 +218,7 @@ export function WorkspaceFirstRun(props: WorkspaceFirstRunProps) {
       startedHere={startedHere}
       onStartNew={startNew}
       mobileConnect={mobileConnect}
+      onSkipSetup={localWorkspace() ? skipSetup : undefined}
       onSave={finish}
     />
   );

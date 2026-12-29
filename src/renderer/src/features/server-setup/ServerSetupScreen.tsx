@@ -1,4 +1,5 @@
 import type { AppVariant, CentralAuthIssue, CentralAuthState } from "@openbot/contracts/ipc";
+import { PRODUCT_NAME } from "@openbot/i18n/message";
 import { Button } from "@openbot/ui";
 import { AccountBrand } from "@openbot/ui/features/account/AccountBrand";
 import { AccountLogin } from "@openbot/ui/features/account/AccountLogin";
@@ -17,7 +18,6 @@ import {
 } from "./server-setup-port";
 
 const APP_URL = "https://openbot.run/app";
-const DEFAULT_SERVER_NAME = "OpenBot";
 const STATUS_POLL_MS = 2_000;
 const ERROR_POLL_MS = 10_000;
 
@@ -94,7 +94,7 @@ export function ServerSetupScreen() {
       const server: ServerView = {
         email: text(answer, "email") ?? "",
         online: text(answer, "server") === "online",
-        name: text(answer, "server_name") ?? DEFAULT_SERVER_NAME,
+        name: text(answer, "server_name") ?? PRODUCT_NAME,
         message: text(answer, "server_message"),
       };
       setState((draft) => {

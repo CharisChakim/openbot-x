@@ -1,5 +1,6 @@
 import { isOpenBotXAppName, OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { AppInfo } from "@openbot/contracts/ipc";
+import { PRODUCT_NAME } from "@openbot/i18n/message";
 import { getHotkeyManager } from "@tanstack/solid-hotkeys";
 import { createSignal, flush, onSettled } from "solid-js";
 import { appPort } from "./app-port";
@@ -31,7 +32,7 @@ const Platform = createSimpleContext({
           })
           .catch(() =>
             setAppInfo({
-              name: "OpenBot",
+              name: PRODUCT_NAME,
               version: "unavailable",
               platform: "darwin",
               variant: "production",

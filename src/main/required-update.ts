@@ -18,6 +18,7 @@ export type RequiredUpdateFetch = (url: URL, init: RequestInit) => Promise<Respo
 
 export interface RequiredUpdateOptions {
   surface: "desktop" | "host";
+  enabled?: () => boolean;
   currentVersion: string;
   resolveApiUrl: (path: string) => string;
   updater: { getStatus(): UpdateStatus; setRequiredVersion(version: string | null): void };
@@ -42,6 +43,8 @@ export class RequiredUpdate {
   }
 
   start(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = null;
     this.#schedule(REQUIRED_UPDATE_INITIAL_DELAY_MS);
   }
 
@@ -93,7 +96,7 @@ export class RequiredUpdate {
   }
 
   #schedule(delayMs: number): void {
-    if (this.#disposed) return;
+    if (this.#disposed || this.#timer || this.#options.enabled?.() === false) return;
     const jitteredMs = Math.round(delayMs * (0.7 + Math.random() * 0.6));
     this.#timer = setTimeout(() => {
       this.#timer = null;

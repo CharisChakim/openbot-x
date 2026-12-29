@@ -135,7 +135,7 @@ const EXTENSION_SIGN_IN_PROMPT_CALLS: ExtensionSignInPromptCalls = {
 
 interface AccountProps {
   followUpSettings?: FollowUpSettingsAction | undefined;
-  account: () => CentralAuthUser;
+  account: () => CentralAuthUser | null;
 }
 
 export function WorkspaceOverlays(props: AccountProps) {
@@ -154,7 +154,7 @@ export function WorkspaceOverlays(props: AccountProps) {
       <AddServer />
       <CreateLocalServer />
       <InstallServer />
-      <HostedUpsell account={props.account} />
+      <Show when={props.account()}>{(account) => <HostedUpsell account={account} />}</Show>
       <PlanReminder />
       <LeaveServer />
       <ServerSettings />
@@ -164,7 +164,7 @@ export function WorkspaceOverlays(props: AccountProps) {
       <RemoteDesktop />
       <ChannelCreateOverlay />
       <OwnerTransfers />
-      <ExtensionSignIns account={props.account} />
+      <Show when={props.account()}>{(account) => <ExtensionSignIns account={account} />}</Show>
       <WrappedRecap />
     </>
   );
@@ -223,7 +223,7 @@ function createAccountReloadKey(subscribe: (reload: () => void) => () => void): 
   return reloadRequest;
 }
 
-function ExtensionSignIns(props: AccountProps) {
+function ExtensionSignIns(props: { account: () => CentralAuthUser }) {
   const platform = usePlatform();
   const reloadRequest = createAccountReloadKey((reload) => appPort().auth.onExtensionSignInRequestsChanged(reload));
   return (
@@ -566,7 +566,7 @@ function AddServer() {
   );
 }
 
-function HostedUpsell(props: AccountProps) {
+function HostedUpsell(props: { account: () => CentralAuthUser }) {
   const { activeServer, hostedServersAvailable, hostedServersLoaded, hostedServerIds, setAddServerOpen } = useServers();
   const { activeTurns, routinesByConversation } = useTurns();
   const platform = usePlatform();
@@ -1272,7 +1272,8 @@ function AppSettings(props: AccountProps) {
   };
   const updates = useUpdates();
   const whatsNew = useWhatsNew();
-  const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel } = useServers();
+  const { servers, activeServer, setAddServerOpen, setServerMuted, setServerNotificationLevel, setSignInRequested } =
+    useServers();
   const { agentStatus, agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const { openServerSettings } = useServerSettings();
@@ -1372,6 +1373,10 @@ function AppSettings(props: AccountProps) {
           onCancelIdleRestart={updates.cancelIdleRestart}
           onRestartNow={updates.restartNow}
           account={props.account()}
+          onSignIn={() => {
+            setAppSettingsOpen(false);
+            setSignInRequested(true);
+          }}
           onUpdateAccountName={auth.updateAccountName}
           onUpdateAccountAvatar={auth.updateAccountAvatar}
           onSetChatColor={auth.setChatColor}

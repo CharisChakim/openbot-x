@@ -14,6 +14,7 @@ import {
 const logger = createOpenBotLogger("process-launcher");
 
 const MAX_FAILED_HOST_STARTS = 3;
+const HOST_IDLE_MS = 15_000;
 
 export interface ProcessLauncherHost {
   send(request: ProcessLauncherRequest): void;
@@ -187,6 +188,7 @@ export class ProcessLauncher {
   #host: ProcessLauncherHost | null = null;
   #ready = false;
   #startDeadline: ReturnType<typeof setTimeout> | undefined;
+  #idleTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #pending = new Set<PendingLaunch>();
   readonly #children = new Map<number, LauncherChild>();
   #nextId = 1;
@@ -198,6 +200,7 @@ export class ProcessLauncher {
   }
 
   readonly launch = (options: ProcessLaunchOptions): LaunchedProcess => {
+    clearTimeout(this.#idleTimer);
     const child = new LauncherChild();
     const host = this.#availableHost();
     if (!host) {
@@ -252,6 +255,7 @@ export class ProcessLauncher {
       this.#failedStarts = 0;
       for (const launch of this.#pending) this.#spawnInHost(host, launch);
       this.#pending.clear();
+      this.#retireWhenIdle();
       return;
     }
     const child = this.#children.get(event.id);
@@ -267,6 +271,7 @@ export class ProcessLauncher {
       case "error":
         if (!event.spawnFailed) return;
         this.#children.delete(event.id);
+        this.#retireWhenIdle();
         child.failed(launchError(event.message, event.code));
         return;
       case "exit":
@@ -274,6 +279,7 @@ export class ProcessLauncher {
         return;
       case "close":
         this.#children.delete(event.id);
+        this.#retireWhenIdle();
         child.closed(event.code, event.signal);
         return;
     }
@@ -298,6 +304,12 @@ export class ProcessLauncher {
     });
   }
 
+  #retireWhenIdle(): void {
+    if (this.#children.size > 0 || this.#pending.size > 0) return;
+    this.#idleTimer = setTimeout(() => this.#stopHost(), HOST_IDLE_MS);
+    this.#idleTimer.unref();
+  }
+
   #lostHost(code: number): void {
     if (!this.#ready) this.#failedStarts += 1;
     if (!this.#disposed) logger.warn("The process launcher stopped.", { code, ready: this.#ready });
@@ -313,6 +325,7 @@ export class ProcessLauncher {
   }
 
   #release(): void {
+    clearTimeout(this.#idleTimer);
     clearTimeout(this.#startDeadline);
     this.#host = null;
     this.#ready = false;

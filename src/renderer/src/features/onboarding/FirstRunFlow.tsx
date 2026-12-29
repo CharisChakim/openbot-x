@@ -12,6 +12,7 @@ import { appLanguageOption } from "@openbot/i18n/languages";
 import { Button, ChevronLeft, ErrorReference } from "@openbot/ui";
 import type { MobileConnectActions } from "@openbot/ui/features/settings/stores/mobile-connect-store";
 import { useText } from "@openbot/ui/text";
+import { errorReference } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createStore, createUniqueId, onFlush, Show, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
@@ -43,6 +44,7 @@ export interface FirstRunFlowProps extends SetupProviderProps {
   crmAvailable: boolean;
   routinesAvailable: boolean;
   saveStatus?: string | undefined;
+  onSkipSetup?: (() => Promise<void>) | undefined;
   onSave: (
     provider: AgentProviderId,
     model: AgentModelId | null,
@@ -149,6 +151,7 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
 
   createEffect(
     () => {
+      if (props.onSkipSetup && state.path !== "free") return false;
       const free = option(FREE_PROVIDER);
       return free?.state === "not-installed" && free.runtimeStatus?.phase === "not-downloaded";
     },
@@ -299,6 +302,22 @@ export function FirstRunFlow(props: FirstRunFlowProps) {
     answers = profile;
     if (!profile && state.chatStep === "plan") props.onAnalyticsChoice(state.analytics, state.analyticsTouched);
     trackStep(profile ? "next" : "skipped");
+    if (!profile && props.onSkipSetup) {
+      clearErrors();
+      setState((current) => {
+        current.saving = true;
+      });
+      void props.onSkipSetup().catch((cause: unknown) => {
+        setSkipFailure({
+          message: errorMessage(cause, t("onboarding.error.finish")),
+          reference: errorReference(cause),
+        });
+        setState((current) => {
+          current.saving = false;
+        });
+      });
+      return;
+    }
     if (!profile && state.path !== "free" && !providers.selectedProviderConnected()) {
       planBeforeSkip =
         state.path === "plan"

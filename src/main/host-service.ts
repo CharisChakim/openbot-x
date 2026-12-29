@@ -62,6 +62,7 @@ import type { IceServer } from "@openbot/contracts/signal-protocol/messages";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { HostRestartState } from "@openbot/contracts/team-protocol/host-update-v1";
 import type { WorkflowSpotEvent, WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
+import { PRODUCT_NAME } from "@openbot/i18n/message";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { toTeamInvite } from "@openbot/team-client/remote-directory";
@@ -237,6 +238,7 @@ interface HostServiceOptions {
   logDirectory?: string;
   removeLegacyRemoteDesktopCredential?: () => Effect.Effect<void, RemoteWorkflowError>;
   getSignedInUser: () => CentralAuthUser;
+  useLocalReadState?: () => boolean;
   redeemCentralTicket: (ticket: string, serverId: string) => Effect.Effect<CentralAuthUser | null, RemoteWorkflowError>;
   sendTeamInviteEmail: (input: {
     email: string;
@@ -1255,7 +1257,7 @@ export class HostService extends EventEmitter<HostEvents> {
   readonly register = Effect.fn("HostService.register")(function* (this: HostService) {
     if (this.#options.defaultServerDeleted || this.#boundAccountId !== this.#signedInAccountId()) return;
     if (!this.#options.store.configured) {
-      yield* this.configure({ serverName: "OpenBot" }, true);
+      yield* this.configure({ serverName: PRODUCT_NAME }, true);
       return;
     }
     const register = this.#options.registerRemoteHost;
@@ -2498,6 +2500,7 @@ export class HostService extends EventEmitter<HostEvents> {
   }
 
   #currentAgentReaderId(): string {
+    if (this.#options.useLocalReadState?.()) return SIGNED_OUT_CHANNEL_MEMBER_ID;
     const accountReaderId = `local-user:${this.#options.getSignedInUser().id}`;
     const memberId = this.#findCurrentMemberId();
     this.#adoptReadsOnce(accountReaderId, memberId);

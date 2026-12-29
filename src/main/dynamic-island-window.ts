@@ -25,6 +25,7 @@ import { setX11InputShape } from "./linux-x11-input-shape";
 import { keepPanelStationary } from "./mac-panel-activation";
 import { letPointerThrough, type PointerForwardingGate } from "./pointer-forwarding-gate";
 import { sendToRenderer } from "./renderer-ipc";
+import { type ParkedOverlay, parkOverlay } from "./windows-native-overlays";
 import type { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 
 const logger = createOpenBotLogger("dynamic-island-window");
@@ -33,6 +34,7 @@ const DYNAMIC_ISLAND_WINDOW_SIZE = { width: 614, height: 380 } as const;
 const DYNAMIC_ISLAND_COMPACT_WINDOW_HEIGHT = 50;
 const DYNAMIC_ISLAND_COMPACT_WINDOW_HOVER_ROOM = 18;
 const DYNAMIC_ISLAND_COLLAPSE_SETTLE_MS = 700;
+const DYNAMIC_ISLAND_IDLE_SETTLE_MS = 1500;
 const NOTHING_DRAWN_X11_SHAPE: Rectangle[] = [{ x: 0, y: 0, width: 1, height: 1 }];
 
 const MACBOOK_NOTCH_REFERENCE = {
@@ -77,6 +79,8 @@ export class DynamicIslandWindowController {
   #presentation = IDLE_DYNAMIC_ISLAND_PRESENTATION;
   readonly #windows = new Map<number, BrowserWindow>();
   readonly #interactiveDisplays = new Set<number>();
+  readonly #parked = new Map<number, ParkedOverlay>();
+  readonly #parkTimers = new Map<number, ReturnType<typeof setTimeout>>();
   readonly #criticalActions = new Map<string, Deferred.Deferred<void, DynamicIslandFailed>>();
   readonly #notchSizes = new Map<number, { width: number; height: number }>();
   readonly #collapseTimers = new Map<number, ReturnType<typeof setTimeout>>();
@@ -165,9 +169,76 @@ export class DynamicIslandWindowController {
   publish(presentation: DynamicIslandPresentation): void {
     if (isDeepStrictEqual(this.#presentation, presentation)) return;
     this.#presentation = presentation;
-    for (const window of this.#windows.values()) {
+    for (const [displayId, window] of this.#windows) {
       sendToRenderer(window, IPC_ENDPOINTS.dynamicIsland.presentation, presentation);
+      this.#schedulePark(displayId, window);
     }
+    if (this.#parked.size) this.#wake();
+  }
+
+  #wake(displayId?: number): void {
+    if (this.#destroyed) return;
+    void Effect.runPromise(this.#windowReconciliation.withPermit(this.#reconcileWindows(displayId))).catch((error) =>
+      logger.error("Unable to restore the Dynamic Island:", toLogValue(error)),
+    );
+  }
+
+  #cancelPark(displayId: number): void {
+    const timer = this.#parkTimers.get(displayId);
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    this.#parkTimers.delete(displayId);
+  }
+
+  #schedulePark(displayId: number, window: BrowserWindow): void {
+    this.#cancelPark(displayId);
+    if (
+      this.#options.windowKind !== "tool" ||
+      this.#presentation.mode !== "idle" ||
+      !this.#preference.idleVisible ||
+      this.#interactiveDisplays.has(displayId) ||
+      this.#collapseTimers.has(displayId)
+    )
+      return;
+    const timer = setTimeout(() => {
+      const current = () =>
+        this.#parkTimers.get(displayId) === timer &&
+        this.#windows.get(displayId) === window &&
+        !window.isDestroyed() &&
+        window.isVisible() &&
+        !window.isFocused();
+      if (!current()) {
+        if (this.#parkTimers.get(displayId) === timer) this.#parkTimers.delete(displayId);
+        return;
+      }
+      let wakeRequested = false;
+      void parkOverlay(window, () => {
+        if (wakeRequested) return;
+        wakeRequested = true;
+        if (this.#parked.has(displayId)) this.#wake(displayId);
+      })
+        .then((surface) => {
+          const valid = current();
+          if (this.#parkTimers.get(displayId) === timer) this.#parkTimers.delete(displayId);
+          if (!surface) return;
+          if (!valid) {
+            surface.dispose();
+            return;
+          }
+          if (wakeRequested) {
+            surface.restore(window);
+            this.#schedulePark(displayId, window);
+            return;
+          }
+          this.#parked.set(displayId, surface);
+          window.destroy();
+        })
+        .catch((error) => {
+          if (this.#parkTimers.get(displayId) === timer) this.#parkTimers.delete(displayId);
+          logger.warn("Unable to park the Dynamic Island:", toLogValue(error));
+        });
+    }, DYNAMIC_ISLAND_IDLE_SETTLE_MS);
+    this.#parkTimers.set(displayId, timer);
   }
 
   setInteractive(rendererId: number, interactive: boolean, keyboard = false): void {
@@ -176,6 +247,7 @@ export class DynamicIslandWindowController {
     );
     if (!entry) return;
     const [displayId, window] = entry;
+    this.#cancelPark(displayId);
     if (interactive) this.#interactiveDisplays.add(displayId);
     else this.#interactiveDisplays.delete(displayId);
     const display = this.#options.getDisplays().find((candidate) => candidate.id === displayId);
@@ -220,6 +292,7 @@ export class DynamicIslandWindowController {
         if (!current) return;
         placeWindow(window, this.#windowBounds(current, this.#islandBounds(current), false));
         if (this.#options.windowKind === "x11") this.#applyShape(displayId, window);
+        this.#schedulePark(displayId, window);
       }, DYNAMIC_ISLAND_COLLAPSE_SETTLE_MS),
     );
   }
@@ -352,6 +425,7 @@ export class DynamicIslandWindowController {
 
   readonly #reconcileWindows = Effect.fn("DynamicIsland.reconcileWindows")(function* (
     this: DynamicIslandWindowController,
+    wakeDisplay?: number,
   ) {
     if (this.#destroyed || this.#options.windowKind === null || !this.#preference.enabled) {
       this.destroyWindows();
@@ -366,6 +440,11 @@ export class DynamicIslandWindowController {
         ? builtInDisplays
         : [this.#options.getPrimaryDisplay()];
     const displayIds = new Set(displays.map((display) => display.id));
+    for (const [displayId, surface] of this.#parked) {
+      if (displayIds.has(displayId)) continue;
+      this.#parked.delete(displayId);
+      surface.dispose();
+    }
     for (const [displayId, window] of this.#windows) {
       if (displayIds.has(displayId) && !window.isDestroyed()) continue;
       this.#windows.delete(displayId);
@@ -374,11 +453,13 @@ export class DynamicIslandWindowController {
       this.#inputRegions.delete(displayId);
       this.#keyboardReturn.delete(displayId);
       this.#cancelCollapse(displayId);
+      this.#cancelPark(displayId);
       if (!window.isDestroyed()) window.destroy();
     }
 
     for (const display of displays) {
       if (this.#destroyed) return;
+      if (wakeDisplay !== undefined && display.id !== wakeDisplay) continue;
       const bounds = this.#islandBounds(display);
       const notchSize = this.#notchSize(display);
       const current = this.#windows.get(display.id);
@@ -399,6 +480,7 @@ export class DynamicIslandWindowController {
         }
         this.#show(current);
         current.webContents.invalidate();
+        this.#schedulePark(display.id, current);
         continue;
       }
       yield* this.#createDisplayWindow(display, bounds).pipe(
@@ -465,6 +547,10 @@ export class DynamicIslandWindowController {
     window.once("ready-to-show", () => {
       if (this.#windows.get(display.id) !== window || window.isDestroyed()) return;
       this.#show(window);
+      const surface = this.#parked.get(display.id);
+      this.#parked.delete(display.id);
+      surface?.restore(window);
+      this.#schedulePark(display.id, window);
     });
     window.on("blur", () => this.setInteractive(window.webContents.id, false));
     window.webContents.on("context-menu", (_event, params) => {
@@ -489,6 +575,7 @@ export class DynamicIslandWindowController {
         this.#inputRegions.delete(display.id);
         this.#keyboardReturn.delete(display.id);
         this.#cancelCollapse(display.id);
+        this.#cancelPark(display.id);
       }
     });
     return Effect.tryPromise({
@@ -522,6 +609,9 @@ export class DynamicIslandWindowController {
   }
 
   private destroyWindows(): void {
+    for (const displayId of this.#parkTimers.keys()) this.#cancelPark(displayId);
+    for (const surface of this.#parked.values()) surface.dispose();
+    this.#parked.clear();
     for (const displayId of [...this.#collapseTimers.keys()]) this.#cancelCollapse(displayId);
     const windows = [...this.#windows.values()];
     this.#windows.clear();

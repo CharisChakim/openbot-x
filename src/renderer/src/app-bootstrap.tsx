@@ -11,7 +11,7 @@ import { SelectionSpeechHost } from "./features/speech/SelectionSpeechHost";
 export function AppBootstrap() {
   const { centralAuth, visibleSignedInAccount } = useAuth();
   const { setupState, pendingInviteUrl, setPendingInviteUrl } = useSetup();
-  const { setJoinServerOpen } = useServers();
+  const { setJoinServerOpen, localWorkspace, signInRequested } = useServers();
   const {
     setPendingAgentTemplateId,
     setPendingPluginSlug,
@@ -94,7 +94,7 @@ export function AppBootstrap() {
   );
 
   return (
-    <Show when={visibleSignedInAccount() && setupState()?.completed}>
+    <Show when={(visibleSignedInAccount() || (localWorkspace() && !signInRequested())) && setupState()?.completed}>
       <SelectionSpeechHost
         onOpenSettings={() => openAppSettingRow("read-aloud", "settings.shortcuts.command.readSelection")}
       />

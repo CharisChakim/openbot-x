@@ -1,6 +1,8 @@
 import { type OpenBotFelt, openBotFelt } from "@norbert_bodziony/bloub/openbot";
 import { OPENBOT_MARK } from "@norbert_bodziony/bloub/openbot/appearance";
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { AvatarImageInput } from "@openbot/contracts/ipc";
+import openBotXMark from "../../assets/felt-card/openbot-x-mark.svg?url";
 
 let portrait: Promise<OpenBotFelt | undefined> | undefined;
 
@@ -21,8 +23,17 @@ export async function firstRunPortrait(): Promise<AvatarImageInput | undefined> 
   if (!context) return;
   context.translate(inset, inset);
   context.imageSmoothingQuality = "high";
-  const felt = await loadOpenBotPortrait();
-  if (felt) {
+  const felt = OPENBOT_X_BUILD ? undefined : await loadOpenBotPortrait();
+  if (OPENBOT_X_BUILD) {
+    const mark = new Image();
+    mark.src = openBotXMark;
+    try {
+      await mark.decode();
+    } catch {
+      return;
+    }
+    context.drawImage(mark, -inset, -inset, canvas.width, canvas.height);
+  } else if (felt) {
     for (const piece of [felt.body, ...felt.eyes]) {
       context.drawImage(piece.image, piece.x, piece.y, piece.size, piece.size);
     }

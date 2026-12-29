@@ -135,9 +135,11 @@ export function AppProviders(props: ParentProps<AppProps>): JSX.Element {
 
 function AccountDraftBoundary(props: ParentProps): JSX.Element {
   const { signedInAccount } = useAuth();
+  const { localWorkspace } = useServers();
   const primary = Symbol();
   const scope = createMemo<string | symbol>((previous) => {
     const account = signedInAccount();
+    if (localWorkspace()) return "::local";
     if (!account) return previous ?? primary;
     return desktopDraftScope(account.id) || primary;
   });

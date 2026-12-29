@@ -57,6 +57,7 @@ export default defineConfig({
     ],
     build: {
       watch: devWatch,
+      ...(openBotX && !benchBuild ? { minify: true } : {}),
       rollupOptions: {
         external: ["jimp", "sharp", "audio-decode", "link-preview-js", "x11"],
         input: {
@@ -99,6 +100,10 @@ export default defineConfig({
     define: profileDefines,
     plugins: [
       ...(openBotX ? [openBotXEyes()] : []),
+      openBotX && {
+        name: "rakitron-window-titles",
+        transformIndexHtml: (html: string) => html.replace(/(<(?:title|noscript)>)OpenBot\b/gu, "$1Rakitron"),
+      },
       solidPlugin({
         performanceTracks: false,
         observe: benchBuild,
@@ -126,6 +131,8 @@ export default defineConfig({
         input: {
           index: resolve("src/renderer/index.html"),
           helper: resolve("src/renderer/helper.html"),
+          dynamicIsland: resolve("src/renderer/dynamic-island.html"),
+          agentDock: resolve("src/renderer/agent-dock.html"),
           browserPip: resolve("src/renderer/browser-pip.html"),
           browserPipControls: resolve("src/renderer/browser-pip-controls.html"),
           browserWindow: resolve("src/renderer/browser-window.html"),

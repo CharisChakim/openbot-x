@@ -1,5 +1,13 @@
+import { OPENBOT_X_BUILD } from "@openbot/contracts/app-language";
 import type { TranslatedLocale } from "./locale";
 import { pluralCategory } from "./plural";
+
+export const PRODUCT_NAME = OPENBOT_X_BUILD ? "Rakitron" : "OpenBot";
+
+export function productText(text: string): string {
+  if (!OPENBOT_X_BUILD || !text.includes("OpenBot")) return text;
+  return text.replace(/(?<![@/\\.\w-])OpenBot\b(?![/\\-]|\.\w| GitHub App)/gu, PRODUCT_NAME);
+}
 
 export interface PluralMessage {
   readonly zero?: string;
@@ -68,6 +76,7 @@ export function createTranslate<Source extends MessageCatalog>(input: {
   source: Source;
   translation?: PartialTranslation<Source> | undefined;
   locale: string;
+  display?: boolean;
 }): Translate<Source> {
   return function translate<Key extends keyof Source & string>(key: Key, ...args: ParamsArgument<Source[Key]>): string {
     const params = args[0];
@@ -77,7 +86,11 @@ export function createTranslate<Source extends MessageCatalog>(input: {
     if (message === undefined) return key;
     const locale = translated === undefined ? "en" : input.locale;
     const text = typeof message === "string" ? message : selectForm(message, countOf(values), locale);
-    return values ? interpolate(text, values) : text;
+    const display =
+      input.display && key !== "billing.credits.earlyStart" && key !== "update.custom.prepareConfirm"
+        ? productText(text)
+        : text;
+    return values ? interpolate(display, values) : display;
   };
 }
 
@@ -91,7 +104,7 @@ export function createTranslatorCache<Source extends MessageCatalog>(
     if (cached) return cached;
     const translation = translationFor(locale);
     if (!translation && locale !== "en") return translatorFor("en");
-    const translate = createTranslate({ source, translation, locale });
+    const translate = createTranslate({ source, translation, locale, display: true });
     translators.set(locale, translate);
     return translate;
   };
