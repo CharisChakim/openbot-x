@@ -191,12 +191,7 @@ import { placeWindowButtons } from "./window-buttons";
 import { configureWindowsGpu, windowsGpuRelaunchArguments } from "./windows-gpu-recovery";
 import { clearWindowsNotifications } from "./windows-notification-history";
 import { restartOutsideWindowsPackage } from "./windows-package-restart";
-import {
-  applyWindowsTaskbarIcon,
-  makeRakitronOpticalIcon,
-  setWindowTaskbarIdentity,
-  type WindowsTaskbarIdentity,
-} from "./windows-taskbar-icon";
+import { applyWindowsTaskbarIcon, setWindowTaskbarIdentity, type WindowsTaskbarIdentity } from "./windows-taskbar-icon";
 import { createXRelayLocalHost } from "./x-relay-local-host";
 
 guardConsoleOutput([process.stdout, process.stderr], () => {
@@ -793,12 +788,10 @@ function showAppIcon(icon: NativeImage): void {
     setDockIcon(icon);
     return;
   }
-  const windowIcon = (image: NativeImage) =>
-    process.platform === "win32" && app.isPackaged && openBotX ? makeRakitronOpticalIcon(image) : image;
   if (!appIconColorImage)
-    app.on("browser-window-created", (_event, window) => window.setIcon(windowIcon(appIconColorImage ?? icon)));
+    app.on("browser-window-created", (_event, window) => window.setIcon(appIconColorImage ?? icon));
   appIconColorImage = icon;
-  for (const window of BrowserWindow.getAllWindows()) window.setIcon(windowIcon(icon));
+  for (const window of BrowserWindow.getAllWindows()) window.setIcon(icon);
   backgroundTray?.setIcon(icon);
 }
 

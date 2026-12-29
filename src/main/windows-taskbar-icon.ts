@@ -55,10 +55,10 @@ function encodeIco(frames: readonly { size: number; png: Buffer }[]): Buffer {
 }
 
 // Rakitron's kite fits optically smaller than a square at taskbar scales.
-export function makeRakitronOpticalIcon(image: NativeImage): NativeImage {
+function makeRakitronOpticalIcon(image: NativeImage): NativeImage {
   const { width, height } = image.getSize();
-  const x = Math.round(width * 0.04);
-  const y = Math.round(height * 0.04);
+  const x = Math.round(width * 0.03);
+  const y = Math.round(height * 0.03);
   return x > 0 && y > 0 && width > 2 * x && height > 2 * y
     ? image.crop({ x, y, width: width - 2 * x, height: height - 2 * y })
     : image;
