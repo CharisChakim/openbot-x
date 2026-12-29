@@ -20,11 +20,26 @@ const source = resolve(process.env.RAKITRON_NOUGATE_SOURCE || join(root, "../nou
 const parent = join(root, ".openbot-build");
 const out = join(parent, "x-relay-runtime");
 const engine = join(import.meta.dirname, "host.mjs");
-const stamp = createHash("sha256")
+const dashboard = join(import.meta.dirname, "dashboard");
+const assets = new Map([
+  ["src/components/layout/EmbeddedShell.tsx", join(dashboard, "Shell.jsx")],
+  ["src/routes/index.tsx", join(dashboard, "Overview.jsx")],
+  ["src/components/metrics/StatTile.tsx", join(dashboard, "StatTile.jsx")],
+  ["src/relay/ProviderMark.jsx", join(dashboard, "ProviderMark.jsx")],
+  ["src/relay/dashboard.css", join(dashboard, "dashboard.css")],
+  ["src/relay/tokens.css", join(root, "packages/brand/src/tokens.css")],
+  ["src/relay/provider-logo-shape.ts", join(root, "packages/brand/src/provider-logo-shape.ts")],
+  ["src/relay/inter.woff2", join(root, "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")],
+  ["public/inter-license.txt", join(root, "node_modules/@fontsource-variable/inter/LICENSE")],
+  ["public/favicon.svg", join(root, "build/openbot-x/icon.svg")],
+]);
+const catalog = join(root, "packages/i18n/src/messages/en/customProvider.ts");
+const fingerprint = createHash("sha256")
   .update(pin)
   .update(readFileSync(engine))
-  .update(readFileSync(import.meta.filename))
-  .digest("hex");
+  .update(readFileSync(import.meta.filename));
+for (const file of [...assets.values(), catalog]) fingerprint.update(readFileSync(file));
+const stamp = fingerprint.digest("hex");
 const run = (file, args, cwd) => execFileSync(file, args, { cwd, windowsHide: true, stdio: "inherit" });
 const bun = process.env.OPENBOT_X_BUN || "bun";
 const git = process.env.OPENBOT_X_GIT || "git";
@@ -64,6 +79,50 @@ if (!existsSync(join(out, "stamp")) || readFileSync(join(out, "stamp"), "utf8") 
       source,
     );
     run("tar.exe", ["-xf", archive], work);
+    mkdirSync(join(frontend, "src/relay"));
+    for (const [relative, file] of assets) copyFileSync(file, join(frontend, relative));
+    const labels = execFileSync(
+      bun,
+      [
+        "-e",
+        'import { messages } from "./packages/i18n/src/messages/en/customProvider.ts"; const prefix="customProvider.xRelay.";process.stdout.write(JSON.stringify(Object.fromEntries(Object.entries(messages).filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k.slice(prefix.length),v]))))',
+      ],
+      { cwd: root, windowsHide: true, encoding: "utf8" },
+    );
+    writeFileSync(join(frontend, "src/relay/labels.json"), labels);
+    const text = JSON.parse(labels);
+    const documentPath = join(frontend, "index.html");
+    const html = readFileSync(documentPath, "utf8")
+      .replace(/<title>[^<]*<\/title>/, "<title>" + text.title + "</title>")
+      .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, "")
+      .replace(/<meta name="theme-color"[^>]*>/, "");
+    writeFileSync(documentPath, html);
+    const customPath = join(frontend, "src/routes/custom-providers.tsx");
+    const custom = readFileSync(customPath, "utf8");
+    assert(custom.includes("Point Nougate at"));
+    writeFileSync(customPath, custom.replace("Point Nougate at", "Point " + text.title + " at"));
+    const keysPath = join(frontend, "src/routes/api-keys.tsx");
+    const keys = readFileSync(keysPath, "utf8");
+    const description =
+      /Issue <code className="font-mono">sk-nou-…<\/code> keys so clients can authenticate against\s+the LLM proxy routes\./;
+    assert(description.test(keys));
+    writeFileSync(
+      keysPath,
+      keys
+        .replace(description, text["dashboard.clientAccess"])
+        .replace(">Gateway API Keys<", ">" + text.gatewayKeys + "<"),
+    );
+    const providerPath = join(frontend, "src/routes/providers/$providerId/index.tsx");
+    const detail = readFileSync(providerPath, "utf8");
+    assert(detail.includes("{detail.displayName} Portal"));
+    writeFileSync(
+      providerPath,
+      'import { ProviderMark } from "@/relay/ProviderMark";\n' +
+        detail
+          .replace("label: 'Model Specs'", "label: " + JSON.stringify(text["dashboard.models"]))
+          .replace("label: 'Provider Config'", "label: " + JSON.stringify(text.settingsTab))
+          .replace("{detail.displayName} Portal", "<ProviderMark provider={detail} />{detail.displayName}"),
+    );
     copyFileSync(engine, join(backend, "src/x-relay-host.mjs"));
     run(bun, ["install", "--frozen-lockfile", "--offline", "--ignore-scripts", "--linker=hoisted"], work);
     run(

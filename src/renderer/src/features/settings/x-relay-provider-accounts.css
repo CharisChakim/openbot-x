@@ -6,6 +6,40 @@
 }
 .x-relay-provider-accounts .x-relay-account-heading {
   flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--openbot-space-3);
+}
+.x-relay-provider-title .x-relay-account-heading {
+  flex-wrap: nowrap;
+}
+.x-relay-provider-accounts .x-relay-identity {
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+  font-size: var(--openbot-text-xs);
+  color: var(--openbot-text-secondary);
+  letter-spacing: var(--openbot-tracking-wide);
+}
+.x-relay-provider-accounts .x-relay-nav nav {
+  grid-template-columns: minmax(0, 1fr);
+}
+.x-relay-provider-accounts .x-relay-nav-button {
+  min-width: 0;
+  gap: var(--openbot-space-3);
+  font-size: var(--openbot-text-sm);
+}
+.x-relay-provider-accounts .x-relay-nav-button .provider-picker-logo {
+  flex: none;
+}
+.x-relay-provider-accounts .x-relay-account-count {
+  margin-inline-start: auto;
+  font-size: var(--openbot-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--openbot-text-secondary);
+}
+.x-relay-provider-accounts .x-relay-nav-button[aria-current="page"] .x-relay-account-count {
+  color: var(--openbot-accent-text);
+}
+.x-relay-provider-accounts .x-relay-account-count[data-empty="true"] {
+  color: var(--openbot-text-muted);
 }
 .x-relay-provider-accounts .x-relay-account-tabs {
   overflow-x: auto;
@@ -23,12 +57,6 @@
 .x-relay-provider-accounts .x-relay-account-name {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.x-relay-provider-accounts .x-relay-account-count {
-  margin-inline-start: auto;
-  font-size: var(--openbot-text-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--openbot-text-secondary);
 }
 .x-relay-provider-accounts .provider-settings-stack {
   min-width: 0;

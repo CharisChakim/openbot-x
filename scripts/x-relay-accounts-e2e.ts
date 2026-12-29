@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import { dockStoryOptions } from "./browser-fixture";
 
 const { storybook, browserExecutable } = dockStoryOptions();
-const out = resolve(import.meta.dirname, "../.openbot-build/x6-standalone/accounts");
+const out = resolve(import.meta.dirname, "../.openbot-build/x6-relay-ui/accounts");
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch(
   browserExecutable ? { executablePath: resolve(browserExecutable) } : { channel: "chrome" },

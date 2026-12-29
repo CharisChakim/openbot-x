@@ -224,11 +224,13 @@ async function runBundled() {
     return result.gateway;
   };
   let address = "";
+  let modelCount = 0;
   await check("bundled runtime and ten built-in providers", async () => {
     const local = await run({ op: "refresh" });
     assert.equal(local.status, "ready");
     assert.match(local.origin, /^http:\/\/127\.0\.0\.1:\d+$/);
     address = local.origin;
+    modelCount = local.providers.reduce((total, provider) => total + provider.modelCount, 0);
     assert.deepEqual(
       local.providers
         .filter((provider) => !provider.isCustom)
@@ -246,7 +248,7 @@ async function runBundled() {
     }
   });
   const pageContent = {
-    overview: "Monitor gateway coverage",
+    overview: String(modelCount),
     providers: "Model prefix:",
     tokens: "Token Usage & Cost",
     "api-keys": "No active keys",
@@ -271,10 +273,27 @@ async function runBundled() {
         (await contents.executeJavaScript("document.body.innerText.includes(" + JSON.stringify(text) + ")")) === true,
     );
   }
+  async function waitForPage(page: (typeof X_RELAY_GATEWAY_PAGES)[number]) {
+    await rendered(pageContent[page]);
+    await waitFor(
+      "active routing strategy",
+      async () =>
+        (await dashboardContents().executeJavaScript('Boolean(document.getElementById("xr-strategy")?.value)')) ===
+        true,
+    );
+    if (page === "tokens") await rendered("No requests recorded yet");
+    if (page === "providers") await rendered("No traffic through this provider in the last 7 days");
+  }
   async function capture(name: string) {
     const contents = dashboardContents();
     await contents.executeJavaScript(
-      "document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))",
+      `(async () => {
+        await document.fonts.ready;
+        await Promise.all([...document.images].filter(image => image.checkVisibility() && image.loading !== "lazy").map(image => image.decode().catch(() => undefined)));
+        await Promise.allSettled(document.getAnimations().filter(animation => animation.effect?.getComputedTiming().endTime < Infinity && animation.playState === "running").map(animation => animation.finished));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return true;
+      })()`,
     );
     const image = await contents.capturePage();
     assert.ok(!image.isEmpty());
@@ -285,14 +304,24 @@ async function runBundled() {
   for (const page of X_RELAY_GATEWAY_PAGES) {
     await check("rendered dashboard route " + page, async () => {
       await run({ op: "dashboard", page });
-      await rendered(pageContent[page]);
+      await waitForPage(page);
       const url = new URL(dashboardContents().getURL());
       if (page === "providers") {
         assert.match(url.pathname, /^\/frontend\/providers\/[a-zA-Z0-9_-]+\/?$/);
       } else {
         assert.equal(url.pathname, "/frontend/" + (page === "overview" ? "" : page));
       }
-      if (page === "overview") await capture("dashboard");
+      await capture(page === "overview" ? "dashboard" : page === "tokens" ? "usage" : page);
+      if (page === "overview") {
+        await check("dashboard Usage link opens the usage report", async () => {
+          const contents = dashboardContents();
+          await contents.executeJavaScript(
+            '[...document.links].find(link => link.pathname === "/frontend/tokens" && link.innerText.trim().toLowerCase() === "usage" && link.checkVisibility()).click()',
+          );
+          await waitForPage("tokens");
+          assert.equal(new URL(contents.getURL()).pathname, "/frontend/tokens");
+        });
+      }
       if (page === "custom-providers") {
         const contents = dashboardContents();
         const before = opened.length;
@@ -314,10 +343,31 @@ async function runBundled() {
         );
         await waitFor("CSV save dialog", async () => exportReady);
         await rendered("Token Usage & Cost");
-        await capture("usage");
       }
     });
   }
+  await check("search providers and open the matching account pool", async () => {
+    await run({ op: "dashboard", page: "overview" });
+    await waitForPage("overview");
+    const contents = dashboardContents();
+    await contents.executeJavaScript(`(() => {
+      const field = document.querySelector('input[type="search"]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field,"codex");
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    })()`);
+    await waitFor(
+      "filtered providers",
+      async () =>
+        (await contents.executeJavaScript(
+          '[...document.links].filter(link=>link.pathname.startsWith("/frontend/providers/") && link.checkVisibility()).length',
+        )) === 1,
+    );
+    await contents.executeJavaScript(
+      '[...document.links].find(link=>link.pathname.replace(/\\/$/,"") === "/frontend/providers/codex").click()',
+    );
+    await rendered("No accounts registered for this provider yet");
+    assert.equal(new URL(contents.getURL()).searchParams.get("tab"), "accounts");
+  });
   await check("bundled Codex provider overview and empty account pool", async () => {
     await run({ op: "dashboard", providerId: "codex" });
     const contents = dashboardContents();
@@ -336,6 +386,30 @@ async function runBundled() {
       true,
     );
     await capture("codex-accounts");
+  });
+  await check("narrow dashboard, usage, and provider views", async () => {
+    const dashboard = BrowserWindow.getAllWindows()[0];
+    assert.ok(dashboard);
+    const { width, height } = dashboard.getContentBounds();
+    dashboard.setContentSize(380, height);
+    try {
+      await run({ op: "dashboard", page: "overview" });
+      await waitForPage("overview");
+      await capture("dashboard-380");
+      await run({ op: "dashboard", page: "tokens" });
+      await waitForPage("tokens");
+      await capture("usage-380");
+      await run({ op: "dashboard", providerId: "codex" });
+      await waitForPage("providers");
+      await capture("codex-overview-380");
+      await dashboardContents().executeJavaScript(
+        '[...document.querySelectorAll("button")].find(button => button.innerText.trim() === "Accounts").click()',
+      );
+      await rendered("No accounts registered for this provider yet");
+      await capture("codex-accounts-380");
+    } finally {
+      dashboard.setContentSize(width, height);
+    }
   });
   await check("logout closes dashboard and restart reuses port", async () => {
     const offline = await run({ op: "logout" });

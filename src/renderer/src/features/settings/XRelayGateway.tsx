@@ -1,7 +1,54 @@
+import { ProviderLogo, type ProviderLogoVariant } from "@openbot/brand";
 import type { XRelayGatewayRequest, XRelayGatewayState, XRelayRequest, XRelayResult } from "@openbot/contracts/ipc";
-import { Button, Dialog, Heading, Input, Label, NativeSelect, Plus, Text } from "@openbot/ui";
+import {
+  ArrowUpRight,
+  Button,
+  ChartNoAxesColumnIncreasing,
+  CopyButton,
+  Dialog,
+  FlaskConical,
+  Heading,
+  Input,
+  KeyRound,
+  Label,
+  LayoutDashboard,
+  NativeSelect,
+  Plug,
+  Plus,
+  Power,
+  RefreshCw,
+  Server,
+  Settings,
+  SquareTerminal,
+  Text,
+  UserRound,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+
+const gatewayLogos = new Map<string, ProviderLogoVariant>([
+  ["codex", "codex"],
+  ["antigravity", "antigravity"],
+  ["claudecode", "claude"],
+  ["copilot", "copilot"],
+  ["cursor", "cursor"],
+  ["grok", "grok"],
+  ["kimi-code", "kimi"],
+  ["deepseek", "deepseek"],
+  ["openrouter", "openrouter"],
+  ["mistral", "mistral"],
+]);
+
+function GatewayMark(props: { provider: XRelayGatewayState["providers"][number] }) {
+  const logo = () => (props.provider.isCustom ? undefined : gatewayLogos.get(props.provider.id));
+  return (
+    <span class="x-relay-mark" aria-hidden="true">
+      <Show when={logo()} fallback={props.provider.displayName.slice(0, 1).toUpperCase()}>
+        {(id) => <ProviderLogo provider={id()} class="provider-picker-logo" />}
+      </Show>
+    </span>
+  );
+}
 
 export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XRelayResult> }) {
   const { t } = useText();
@@ -59,13 +106,13 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
     };
   });
   const menu = [
-    ["overview", "customProvider.xRelay.overview"],
-    ["tokens", "customProvider.xRelay.usageTab"],
-    ["api-keys", "customProvider.xRelay.gatewayKeys"],
-    ["playground", "customProvider.xRelay.playgroundTab"],
-    ["custom-providers", "customProvider.xRelay.gatewayCustom"],
-    ["config", "customProvider.xRelay.settingsTab"],
-    ["logs", "customProvider.xRelay.gatewayLogs"],
+    ["overview", "customProvider.xRelay.overview", LayoutDashboard],
+    ["tokens", "customProvider.xRelay.usageTab", ChartNoAxesColumnIncreasing],
+    ["api-keys", "customProvider.xRelay.gatewayKeys", KeyRound],
+    ["playground", "customProvider.xRelay.playgroundTab", FlaskConical],
+    ["custom-providers", "customProvider.xRelay.gatewayCustom", Plug],
+    ["config", "customProvider.xRelay.settingsTab", Settings],
+    ["logs", "customProvider.xRelay.gatewayLogs", SquareTerminal],
   ] as const;
   const failure = () => (
     <Show when={error()}>
@@ -76,6 +123,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
   );
   const disconnect = () => (
     <Button variant="ghost" size="sm" disabled={busy()} onClick={() => void run({ op: "logout" })}>
+      <Power aria-hidden="true" />
       {t("customProvider.xRelay.gatewayDisconnect")}
     </Button>
   );
@@ -141,41 +189,37 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
                   aria-current={provider.id === current()?.id ? "page" : undefined}
                   onClick={() => void run({ op: "accounts", providerId: provider.id })}
                 >
-                  <span class="x-relay-dot" data-ready={provider.count > 0 ? "true" : undefined} />
-                  <span class="x-relay-account-name">{provider.displayName}</span>
-                  <span class="x-relay-account-count">{provider.count}</span>
+                  <GatewayMark provider={provider} />
+                  <span class="x-relay-account-name" title={provider.displayName}>
+                    {provider.displayName}
+                  </span>
+                  <span class="x-relay-account-count" data-empty={provider.count === 0 ? "true" : undefined}>
+                    {provider.count}
+                  </span>
                 </Button>
               )}
             </For>
           </nav>
           <nav class="x-relay-gateway-links" aria-label={t("customProvider.xRelay.gatewayDashboard")}>
+            <Heading as="h2" size="sm" class="x-relay-identity">
+              {t("customProvider.xRelay.gatewayDashboard")}
+            </Heading>
             <For each={menu}>
-              {(item) => (
+              {([page, label, Icon]) => (
                 <Button
                   variant="ghost"
                   class="x-relay-nav-button"
                   disabled={busy()}
-                  onClick={() => void run({ op: "dashboard", page: item[0] })}
+                  onClick={() => void run({ op: "dashboard", page })}
                 >
-                  {t(item[1])}
+                  <Icon aria-hidden="true" />
+                  {t(label)}
                 </Button>
               )}
             </For>
           </nav>
         </aside>
-        <main class="x-relay-main">
-          <div class="x-relay-page-heading">
-            <div class="x-relay-host">
-              <Text tone="muted">{t("customProvider.field.baseUrl")}</Text>
-              <code>{state()?.origin}</code>
-            </div>
-            <div class="x-relay-actions">
-              <Button variant="outline" size="sm" disabled={busy()} onClick={refresh}>
-                {t("customProvider.xRelay.refresh")}
-              </Button>
-              {disconnect()}
-            </div>
-          </div>
+        <main class="x-relay-main x-relay-gateway-main">
           <Show when={!inFlow()}>{failure()}</Show>
           <Show when={status() === "expired"}>
             <Text role="status">{t("customProvider.xRelay.gatewayExpired")}</Text>
@@ -203,61 +247,68 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
               const manage = () => void run({ op: "dashboard", page: "providers", providerId: provider().id });
               return (
                 <>
-                  <div class="x-relay-page-heading">
+                  <div class="x-relay-page-heading x-relay-provider-title">
                     <div class="x-relay-account-heading">
-                      <Heading as="h2">{provider().displayName}</Heading>
-                      <Show when={!managed()}>
-                        <span class="x-relay-pill">
-                          {t(
-                            provider().flow === "device-code"
-                              ? "customProvider.xRelay.gatewayDeviceLabel"
-                              : "customProvider.xRelay.gatewayOAuth",
-                          )}
-                        </span>
-                      </Show>
-                      <Text tone="muted">
-                        {t("customProvider.xRelay.gatewayModels", { total: provider().modelCount })}
-                      </Text>
+                      <GatewayMark provider={provider()} />
+                      <div class="x-relay-provider-title-text">
+                        <Heading as="h2">{provider().displayName}</Heading>
+                        <div class="x-relay-provider-meta">
+                          <Show when={!managed()}>
+                            <span>
+                              {t(
+                                provider().flow === "device-code"
+                                  ? "customProvider.xRelay.gatewayDeviceLabel"
+                                  : "customProvider.xRelay.gatewayOAuth",
+                              )}
+                            </span>
+                          </Show>
+                          <span>{t("customProvider.xRelay.gatewayModels", { total: provider().modelCount })}</span>
+                        </div>
+                      </div>
                     </div>
-                    <Button variant="outline" size="sm" disabled={busy()} onClick={manage}>
-                      {t("customProvider.xRelay.gatewayManage")}
-                    </Button>
+                    <Show when={!managed()}>
+                      <Button
+                        class="x-relay-add"
+                        disabled={busy() || full()}
+                        onClick={() => void run({ op: "start", providerId: provider().id })}
+                      >
+                        <Show when={!full()}>
+                          <Plus aria-hidden="true" />
+                        </Show>
+                        {t(full() ? "customProvider.xRelay.gatewayLimit" : "customProvider.xRelay.configureKey")}
+                      </Button>
+                    </Show>
                   </div>
-                  <article class="x-relay-card">
+                  <article class="x-relay-pool">
                     <div class="x-relay-page-heading">
                       <Heading as="h3" size="sm">
                         {t("customProvider.xRelay.gatewayPool")}{" "}
                         <span class="x-relay-account-count">
                           {provider().count}
-                          {provider().limit === null ? "" : ` / ${provider().limit}`}
+                          {provider().limit === null ? "" : " / " + provider().limit}
                         </span>
                       </Heading>
-                      <Show
-                        when={!managed()}
-                        fallback={<Text tone="muted">{t("customProvider.xRelay.gatewayCustomLabel")}</Text>}
-                      >
-                        <Button
-                          size="sm"
-                          disabled={busy() || full()}
-                          onClick={() => void run({ op: "start", providerId: provider().id })}
-                        >
-                          <Show when={!full()}>
-                            <Plus aria-hidden="true" />
-                          </Show>
-                          {t(full() ? "customProvider.xRelay.gatewayLimit" : "customProvider.xRelay.configureKey")}
-                        </Button>
-                      </Show>
+                      <Button variant="ghost" size="sm" disabled={busy()} onClick={manage}>
+                        {t("customProvider.xRelay.gatewayManage")}
+                        <ArrowUpRight aria-hidden="true" />
+                      </Button>
                     </div>
+                    <Show when={managed()}>
+                      <Text tone="muted">{t("customProvider.xRelay.gatewayCustomLabel")}</Text>
+                    </Show>
                     <Show
                       when={state()?.accounts.length}
                       fallback={
-                        <div class="x-relay-empty">
-                          <Text>{t("customProvider.xRelay.noKey")}</Text>
-                          <Show when={!managed() && !full()}>
-                            <Text tone="muted">
-                              {t("customProvider.xRelay.gatewayInfo", { provider: provider().displayName })}
-                            </Text>
-                          </Show>
+                        <div class="x-relay-first-account">
+                          <UserRound aria-hidden="true" />
+                          <div>
+                            <strong>{t("customProvider.xRelay.noKey")}</strong>
+                            <Show when={!managed() && !full()}>
+                              <Text tone="muted">
+                                {t("customProvider.xRelay.gatewayInfo", { provider: provider().displayName })}
+                              </Text>
+                            </Show>
+                          </div>
                         </div>
                       }
                     >
@@ -274,15 +325,24 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
                             <For each={state()?.accounts}>
                               {(account, index) => (
                                 <tr>
-                                  <th scope="row">{account.label || `${provider().displayName} ${index() + 1}`}</th>
+                                  <th scope="row">
+                                    <div class="x-relay-person">
+                                      <span aria-hidden="true">
+                                        {(account.label || provider().displayName).slice(0, 1).toUpperCase()}
+                                      </span>
+                                      <span>{account.label || `${provider().displayName} ${index() + 1}`}</span>
+                                    </div>
+                                  </th>
                                   <td data-label={t("customProvider.xRelay.gatewayHealth")}>
-                                    {t(
-                                      account.status === "connected"
-                                        ? "customProvider.xRelay.gatewayConnected"
-                                        : account.status === "cooldown"
-                                          ? "customProvider.xRelay.gatewayCooldown"
-                                          : "customProvider.xRelay.gatewayInactive",
-                                    )}
+                                    <span class="x-relay-health" data-health={account.status}>
+                                      {t(
+                                        account.status === "connected"
+                                          ? "customProvider.xRelay.gatewayConnected"
+                                          : account.status === "cooldown"
+                                            ? "customProvider.xRelay.gatewayCooldown"
+                                            : "customProvider.xRelay.gatewayInactive",
+                                      )}
+                                    </span>
                                   </td>
                                   <td data-label={t("customProvider.xRelay.gatewayActive")}>
                                     {account.lastActive
@@ -301,6 +361,32 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
               );
             }}
           </Show>
+          <section class="x-relay-endpoint">
+            <div class="x-relay-host">
+              <Server aria-hidden="true" />
+              <div>
+                <Heading as="h3" size="sm">
+                  {t("customProvider.xRelay.localOnly")}
+                </Heading>
+                <div class="x-relay-address">
+                  <code title={t("customProvider.field.baseUrl")}>{state()?.origin}</code>
+                  <CopyButton
+                    iconOnly
+                    size="icon-xs"
+                    value={state()?.origin}
+                    onCopyError={() => setError(t("app.clipboard.copyFailed"))}
+                  />
+                </div>
+              </div>
+            </div>
+            <div class="x-relay-actions">
+              <Button variant="ghost" size="sm" disabled={busy()} onClick={refresh}>
+                <RefreshCw aria-hidden="true" />
+                {t("customProvider.xRelay.refresh")}
+              </Button>
+              {disconnect()}
+            </div>
+          </section>
         </main>
         <Dialog.Root
           open={inFlow()}
@@ -310,11 +396,12 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
         >
           <Dialog.Portal>
             <Dialog.Overlay class="custom-provider-backdrop">
-              <Dialog.Content class="x-relay-card x-relay-form x-relay-dialog">
-                <Dialog.Title>
+              <Dialog.Content class="x-relay-card x-relay-form x-relay-dialog x-relay-signin">
+                <Dialog.Title class="x-relay-signin-title">
+                  <Show when={current()}>{(provider) => <GatewayMark provider={provider()} />}</Show>
                   {t("customProvider.xRelay.signIn", { provider: current()?.displayName ?? "" })}
                 </Dialog.Title>
-                <Dialog.Description>
+                <Dialog.Description class="x-relay-signin-detail">
                   {t(oauth() ? "customProvider.xRelay.gatewayRedirect" : "customProvider.xRelay.gatewayDevice", {
                     provider: current()?.displayName ?? "",
                   })}
@@ -322,6 +409,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
                 <Show when={state()?.userCode}>{(code) => <code class="x-relay-device-code">{code()}</code>}</Show>
                 <Button variant="outline" disabled={busy()} onClick={() => void run({ op: "open" })}>
                   {t("customProvider.xRelay.gatewayBrowser")}
+                  <ArrowUpRight aria-hidden="true" />
                 </Button>
                 <Show when={oauth()}>
                   <Label>
@@ -344,6 +432,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
                     {t("common.cancel")}
                   </Button>
                   <Button
+                    class="x-relay-add"
                     disabled={busy() || (oauth() && !callback().trim())}
                     onClick={() =>
                       void run(oauth() ? { op: "complete", callback: callback().trim() } : { op: "verify" })

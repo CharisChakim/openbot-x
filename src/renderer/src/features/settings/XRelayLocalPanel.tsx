@@ -3,14 +3,17 @@ import {
   ArrowLeft,
   Button,
   Checkbox,
+  Code,
   Dialog,
   Heading,
   Input,
   Label,
   NativeSelect,
   Plus,
+  Server,
   Text,
   Textarea,
+  UsersRound,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -34,9 +37,9 @@ export function XRelayLocalPanel(props: RelayProps) {
   const { t } = useText();
   const [source, setSource] = createSignal<"gateway" | "native" | "custom">("gateway");
   const sources = [
-    { id: "gateway", label: "customProvider.xRelay.gatewayName" },
-    { id: "native", label: "customProvider.xRelay.nativeAccounts" },
-    { id: "custom", label: "customProvider.xRelay.customApis" },
+    { id: "gateway", label: "customProvider.xRelay.gatewayName", icon: Server },
+    { id: "native", label: "customProvider.xRelay.nativeAccounts", icon: UsersRound },
+    { id: "custom", label: "customProvider.xRelay.customApis", icon: Code },
   ] as const;
   const invoke = (input: XRelayRequest) => (props.run ?? window.openbot.xRelay.run)(input);
   return (
@@ -65,10 +68,11 @@ export function XRelayLocalPanel(props: RelayProps) {
             {(item) => (
               <Button
                 size="sm"
-                variant={source() === item.id ? "outline" : "ghost"}
+                variant="ghost"
                 aria-pressed={source() === item.id ? "true" : "false"}
                 onClick={() => setSource(item.id)}
               >
+                <item.icon aria-hidden="true" />
                 {t(item.label)}
               </Button>
             )}

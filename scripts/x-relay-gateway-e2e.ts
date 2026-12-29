@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { buildDesktopProbe, electronPath } from "./desktop-probe";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
-const folder = resolve(import.meta.dirname, "../.openbot-build/x6-standalone");
+const folder = resolve(import.meta.dirname, "../.openbot-build/x6-relay-ui");
 mkdirSync(folder, { recursive: true });
 const out = mkdtempSync(join(folder, "gateway-"));
 const profile = join(out, "profile");
