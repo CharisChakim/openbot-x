@@ -50,6 +50,8 @@ function GatewayMark(props: { provider: XRelayGatewayState["providers"][number] 
   );
 }
 
+let gatewayStoppedByUser = false;
+
 export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XRelayResult> }) {
   const { t } = useText();
   const [state, setState] = createSignal<XRelayGatewayState>();
@@ -70,6 +72,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
     setError("");
     if (action.op !== "open") setCallback("");
     starting = action.op === "start";
+    if (action.op === "logout" || action.op === "refresh") gatewayStoppedByUser = action.op === "logout";
     try {
       let result = await request(action);
       if (stopped) return;
@@ -99,7 +102,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
     }
   };
   onSettled(() => {
-    void run({ op: "refresh" });
+    if (!gatewayStoppedByUser) void run({ op: "refresh" });
     return () => {
       stopped = true;
       if (starting || inFlow()) void request({ op: "cancel" }).catch(() => undefined);

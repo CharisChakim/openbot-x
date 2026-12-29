@@ -345,6 +345,11 @@ export async function stage(tag, commit, from, head, source) {
   if (source || (parents.length === 2 && parents[1] === commit)) {
     assert.deepEqual(parents, [local, commit]);
     assert.deepEqual(schemaReview(root, local, commit, expected.source), [], "Review the database changes.");
+  } else if (from === "0.96.9-x.5" && expected.version === "0.96.9-x.6") {
+    const reviewed = "dd33333ea9adc3b706b52b4b7589ea9774d2f9e9";
+    git("merge-base", "--is-ancestor", commit, reviewed);
+    git("merge-base", "--is-ancestor", reviewed, expected.source);
+    assert.deepEqual(schemaReview(root, reviewed, commit, expected.source), [], "Review the database changes.");
   } else {
     git("diff", "--exit-code", "--quiet", commit, expected.source, "--", ...schema);
   }

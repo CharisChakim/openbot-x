@@ -37,13 +37,18 @@ const history = "src/backend/openbot-database-schema-history.json";
 const schema = "src/backend/openbot-database-schema.ts";
 commit(registry, "91");
 commit(history, "91");
-commit(schema, "Original schema");
+const baseline = commit(schema, "Original schema");
 git(original, "switch", "--quiet", "-c", "custom");
 commit(index, indexText("OpenBot X", "previous"));
 commit(studio, "Studio migration 92");
 commit(registry, "91,92");
 commit(history, "91,92");
 const source = commit(file, "OpenBot X");
+git(original, "switch", "--quiet", "-c", "same-base");
+const revision = commit(file, "Rakitron");
+assert.deepEqual(schemaReview(original, source, baseline, revision), []);
+const edited = commit(studio, "Changed Studio migration");
+assert.deepEqual(schemaReview(original, source, baseline, edited), [studio]);
 git(original, "switch", "--quiet", "official");
 commit(index, indexText("OpenBot", "next"));
 const clean = commit("release.txt", "New release");
@@ -106,6 +111,8 @@ assert.equal(git(original, "branch", "--show-current"), "custom");
 assert.equal(git(original, "status", "--porcelain"), "");
 const report = {
   cleanMerge: true,
+  sameBasePreserved: true,
+  editedMigrationBlocked: true,
   sharedFilePreserved: true,
   cachedResolutionIgnored: true,
   conflict: file,

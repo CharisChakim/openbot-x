@@ -45,3 +45,9 @@ For a clean merge, the script installs locked dependencies, commits with the rep
    The script checks that the release commit is in the branch. It runs the regression checks, prepares the native components, builds X and tests the packaged app. It checks all file hashes again before it publishes `ready.json` in `%LOCALAPPDATA%\Programs\OpenBot X Updates`. A previous package stays in a separate folder. The manifest identifies a local build. Its SHA-256 digest checks file integrity and does not certify a publisher.
 
 4. In OpenBot X, select **Update OpenBot X** when the package is ready. The staging script does not install or push a release.
+
+## Rakitron 0.96.9-x.6
+
+For a manual update from 0.96.9-x.5, the staging script checks that the reviewed x.5 commit is an ancestor of the candidate. It rejects changes to the database schema or migrations since that commit. A merge with a new upstream release still needs the full schema review.
+
+Keep x.6 if you revoke access for all agents on an X Relay account. Version x.5 cannot read a saved account with an empty access list. If you already returned to x.5, open the same profile in x.6 to recover access to the settings. Do not delete the account file or grant access to work around this limitation.
