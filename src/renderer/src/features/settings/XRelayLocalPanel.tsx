@@ -32,10 +32,10 @@ type RelayProps = {
 };
 export function XRelayLocalPanel(props: RelayProps) {
   const { t } = useText();
-  const [source, setSource] = createSignal<"native" | "nougate" | "custom">("native");
+  const [source, setSource] = createSignal<"gateway" | "native" | "custom">("gateway");
   const sources = [
+    { id: "gateway", label: "customProvider.xRelay.gatewayName" },
     { id: "native", label: "customProvider.xRelay.nativeAccounts" },
-    { id: "nougate", label: "customProvider.xRelay.gatewayName" },
     { id: "custom", label: "customProvider.xRelay.customApis" },
   ] as const;
   const invoke = (input: XRelayRequest) => (props.run ?? window.openbot.xRelay.run)(input);
@@ -77,7 +77,7 @@ export function XRelayLocalPanel(props: RelayProps) {
       </header>
       <Switch>
         <Match when={source() === "native"}>{props.accounts}</Match>
-        <Match when={source() === "nougate"}>
+        <Match when={source() === "gateway"}>
           <XRelayGateway run={invoke} />
         </Match>
         <Match when={source() === "custom"}>

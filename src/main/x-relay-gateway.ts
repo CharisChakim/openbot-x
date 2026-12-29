@@ -6,9 +6,19 @@ import { BrowserWindow, dialog, net, type Session, session } from "electron";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { readLimitedBody } from "../backend/limited-body";
 import type { XRelayDependencies } from "./ipc/x-relay-handlers";
-import { gatewayAccounts, gatewayCallback, gatewayIssuer, gatewayProviders } from "./x-relay-gateway-data";
+import {
+  gatewayAccounts,
+  gatewayCallback,
+  gatewayIssuer,
+  gatewayProviderPage,
+  gatewayProviders,
+} from "./x-relay-gateway-data";
 
-type GatewayDependencies = Pick<XRelayDependencies, "translate" | "openExternal" | "getOwner" | "sessionSignal">;
+import { startXRelayRuntime, type XRelayRuntime } from "./x-relay-runtime";
+
+type GatewayDependencies = Pick<XRelayDependencies, "translate" | "openExternal" | "getOwner" | "sessionSignal"> & {
+  startRuntime?: typeof startXRelayRuntime;
+};
 type Pending = { issuer: URL; expires: number; device?: string };
 type Connection = {
   owner: string;
@@ -18,51 +28,81 @@ type Connection = {
   pending?: Pending;
   state: XRelayGatewayState;
   abort: AbortController;
-  dispose: () => void;
+  dispose: () => Promise<void>;
 };
 
 function offline(): XRelayGatewayState {
   return { status: "offline", origin: "", providers: [], accounts: [] };
 }
 
-function connect(origin: string, owner: string, signal: AbortSignal): Connection {
+function connect(runtime: XRelayRuntime, owner: string, signal: AbortSignal): Connection {
+  const { origin } = runtime;
   const partition = session.fromPartition(`x-relay-${randomUUID()}`, { cache: false });
   const abort = new AbortController();
+  const trusted = (value: string) =>
+    !abort.signal.aborted && !runtime.signal.aborted && URL.parse(value)?.origin === origin;
   partition.setPermissionRequestHandler((_contents, _permission, done) => done(false));
   partition.setPermissionCheckHandler(() => false);
-  partition.on("will-download", (event) => event.preventDefault());
-  partition.webRequest.onBeforeRequest((request, done) => {
-    const url = URL.parse(request.url);
-    done({
-      cancel: abort.signal.aborted || !url || url.origin !== origin || !["https:", "http:"].includes(url.protocol),
-    });
+  partition.on("will-download", (event, item, contents) => {
+    const url = URL.parse(item.getURL());
+    if (
+      !url ||
+      !trusted(url.href) ||
+      url.pathname !== "/api/metrics/export" ||
+      item.getMimeType() !== "text/csv" ||
+      !/^nougate-usage-(24h|7d|14d|30d|60d|90d)\.csv$/.test(item.getFilename()) ||
+      item.getURLChain().length !== 1 ||
+      contents !== connection.window?.webContents ||
+      URL.parse(contents.getURL())?.pathname !== "/frontend/tokens"
+    ) {
+      event.preventDefault();
+      return;
+    }
+    item.setSaveDialogOptions({ defaultPath: "x-relay-usage.csv" });
+  });
+  partition.webRequest.onBeforeRequest((request, done) => done({ cancel: !trusted(request.url) }));
+  partition.webRequest.onBeforeSendHeaders((request, done) => {
+    if (!trusted(request.url)) return done({ cancel: true });
+    done({ requestHeaders: { ...request.requestHeaders, "X-Rakitron-Session": runtime.secret } });
   });
   const connection: Connection = {
     owner,
     signal,
     partition,
     abort,
-    state: { ...offline(), origin, status: "login" },
+    state: { ...offline(), origin, status: "ready" },
     dispose: () => {
-      signal.removeEventListener("abort", connection.dispose);
-      abort.abort();
-      if (connection.window && !connection.window.isDestroyed()) connection.window.destroy();
-      connection.pending = undefined;
-      connection.state = offline();
-      void partition.closeAllConnections().catch(() => undefined);
-      void partition.clearData().catch(() => undefined);
+      if (!abort.signal.aborted) {
+        signal.removeEventListener("abort", cleanup);
+        runtime.signal.removeEventListener("abort", cleanup);
+        abort.abort();
+        if (connection.window && !connection.window.isDestroyed()) connection.window.destroy();
+        connection.pending = undefined;
+        connection.state = offline();
+        void partition.closeAllConnections().catch(() => undefined);
+        void partition.clearData().catch(() => undefined);
+      }
+      return runtime.stop();
     },
   };
-  signal.addEventListener("abort", connection.dispose, { once: true });
+  function cleanup() {
+    void connection.dispose();
+  }
+  signal.addEventListener("abort", cleanup, { once: true });
+  runtime.signal.addEventListener("abort", cleanup, { once: true });
   return connection;
 }
 
-async function showDashboard(c: Connection, request: Extract<XRelayGatewayRequest, { op: "dashboard" }>) {
-  const url = new URL("/dashboard/llm-gateway", c.state.origin);
+async function showDashboard(
+  c: Connection,
+  request: Extract<XRelayGatewayRequest, { op: "dashboard" }>,
+  open: (issuer: URL) => Promise<void>,
+) {
+  const url = new URL("/frontend/", c.state.origin);
   if (request.providerId) {
     if (!c.state.providers.some((p) => p.id === request.providerId)) throw new Error();
-    url.searchParams.set("page", `/providers/${request.providerId}`);
-  } else if (request.page && request.page !== "overview") url.searchParams.set("page", `/${request.page}`);
+    url.pathname += "providers/" + request.providerId;
+  } else if (request.page && request.page !== "overview") url.pathname += request.page;
   if (!c.window || c.window.isDestroyed()) {
     const win = new BrowserWindow({
       width: 1120,
@@ -78,7 +118,17 @@ async function showDashboard(c: Connection, request: Extract<XRelayGatewayReques
       },
     });
     c.window = win;
-    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.setWindowOpenHandler(({ url: target }) => {
+      const page = URL.parse(win.webContents.getURL());
+      const id = page?.pathname.match(/^\/frontend\/providers\/([\w-]+)\/?$/)?.[1];
+      if (page?.origin !== c.state.origin) return { action: "deny" };
+      if (gatewayProviderPage(page.pathname, target)) {
+        void open(new URL(target)).catch(() => undefined);
+      } else if (id && c.state.providers.some((p) => p.id === id && !p.isCustom)) {
+        void openDashboardIssuer(c, id, target, open).catch(() => undefined);
+      }
+      return { action: "deny" };
+    });
     const blockNavigation = (event: { url: string; preventDefault: () => void }) => {
       if (URL.parse(event.url)?.origin !== c.state.origin) event.preventDefault();
     };
@@ -105,7 +155,7 @@ async function call<T>(
   decode: (input: unknown) => T,
   body?: { code?: string; state?: string },
 ): Promise<T> {
-  const response = await c.partition.fetch(`${c.state.origin}/llm-gateway/api/providers${path}`, {
+  const response = await c.partition.fetch(`${c.state.origin}/api/providers${path}`, {
     credentials: "include",
     redirect: "error",
     cache: "no-store",
@@ -120,7 +170,7 @@ async function call<T>(
   });
   if (response.status === 401) {
     c.pending = undefined;
-    c.state = { ...offline(), origin: c.state.origin, status: c.state.status === "login" ? "login" : "expired" };
+    c.state = { ...offline(), origin: c.state.origin, status: "expired" };
     throw new LoginRequired();
   }
   if (!response.ok) throw new Error();
@@ -147,7 +197,7 @@ function gatewayRedirect(c: Connection) {
     const signal = AbortSignal.any([c.abort.signal, AbortSignal.timeout(15000)]);
     signal.throwIfAborted();
     const request = net.request({
-      url: `${c.state.origin}/llm-gateway/oauth/start`,
+      url: `${c.state.origin}/oauth/start`,
       session: c.partition,
       useSessionCookies: true,
       redirect: "manual",
@@ -166,6 +216,13 @@ function gatewayRedirect(c: Connection) {
     });
     request.end();
   });
+}
+
+async function openDashboardIssuer(c: Connection, id: string, target: string, open: (issuer: URL) => Promise<void>) {
+  const destination =
+    id === "antigravity" && target === c.state.origin + "/oauth/start" ? await gatewayRedirect(c) : target;
+  const issuer = gatewayIssuer(id, destination);
+  if (!c.abort.signal.aborted) await open(issuer);
 }
 
 async function start(c: Connection, id: string) {
@@ -187,7 +244,11 @@ async function start(c: Connection, id: string) {
     const issuer = gatewayIssuer(id, data.verification_uri_complete || data.verification_uri);
     const device = requiredString(data, "device_code");
     if (!device || device.length > 4096) throw new Error();
-    if (typeof data.user_code === "string" && /^[a-zA-Z0-9 -]{1,64}$/.test(data.user_code) && data.user_code !== device)
+    if (
+      typeof data.user_code === "string" &&
+      /^[a-zA-Z0-9 -]{1,64}$/.test(data.user_code) &&
+      (data.user_code !== device || id === "minimax-code")
+    )
       c.state.userCode = data.user_code;
     c.pending = { issuer, device, expires };
     c.state.status = "device";
@@ -205,12 +266,13 @@ async function start(c: Connection, id: string) {
 export function createXRelayGateway(d: GatewayDependencies) {
   let current: Connection | undefined;
   let active: symbol | undefined;
-  const confirm = async (origin: string, external: boolean) =>
+  let cancelPending = false;
+  const confirm = async (origin: string) =>
     (
       await dialog.showMessageBox({
         type: "question",
         title: d.translate("customProvider.xRelay.title"),
-        message: d.translate(external ? "customProvider.xRelay.gatewayOpen" : "customProvider.xRelay.gatewayConfirm"),
+        message: d.translate("customProvider.xRelay.gatewayOpen"),
         detail: origin,
         buttons: [d.translate("common.cancel"), d.translate("common.continue")],
         defaultId: 0,
@@ -222,25 +284,39 @@ export function createXRelayGateway(d: GatewayDependencies) {
     const valid = () =>
       active === operation && !signal.aborted && d.getOwner() === owner && d.sessionSignal() === signal;
     const failed = () => ({ error: d.translate("customProvider.xRelay.gatewayFailed") });
+    if (signal.aborted || d.getOwner() !== owner || d.sessionSignal() !== signal) return failed();
     if (current && (current.owner !== owner || current.signal !== signal || current.abort.signal.aborted)) {
-      current.dispose();
+      const previous = current;
       current = undefined;
+      await previous.dispose();
     }
-    if (request.op === "logout" || (request.op === "cancel" && active)) {
+    if (request.op === "logout") {
       active = undefined;
-      current?.dispose();
+      const previous = current;
       current = undefined;
+      await previous?.dispose();
       return { gateway: offline() };
     }
-    if (active || signal.aborted) return failed();
+    if (request.op === "cancel") {
+      if (current?.pending) clearFlow(current, "ready");
+      if (active) cancelPending = true;
+      return { gateway: current?.state ?? offline() };
+    }
+    if (active) return failed();
     active = operation;
+    cancelPending = false;
     try {
-      if (request.op === "login") {
-        if (!(await confirm(request.origin, false)) || !valid())
-          return { error: d.translate("customProvider.xRelay.denied") };
-        if (current?.state.origin !== request.origin) {
-          current?.dispose();
-          current = connect(request.origin, owner, signal);
+      if (!current && request.op === "refresh") {
+        const runtime = await (d.startRuntime ?? startXRelayRuntime)(owner, signal);
+        if (!valid() || runtime.signal.aborted) {
+          await runtime.stop();
+          return failed();
+        }
+        try {
+          current = connect(runtime, owner, signal);
+        } catch {
+          await runtime.stop();
+          return failed();
         }
       }
       const c = current;
@@ -248,13 +324,19 @@ export function createXRelayGateway(d: GatewayDependencies) {
       await runCauseEffect(
         Effect.tryPromise({
           try: async () => {
-            if (request.op === "login" || request.op === "dashboard") {
-              await showDashboard(c, request.op === "login" ? { op: "dashboard" } : request);
+            if (request.op === "dashboard") {
+              await showDashboard(c, request, async (issuer) => {
+                if (
+                  (await confirm(issuer.origin)) &&
+                  !c.abort.signal.aborted &&
+                  current === c &&
+                  d.getOwner() === owner &&
+                  d.sessionSignal() === signal
+                )
+                  await d.openExternal(issuer.href);
+              });
             } else if (request.op === "refresh") {
               await refresh(c);
-            } else if (request.op === "cancel") {
-              if (c.pending) clearFlow(c, "ready");
-              else if (c.state.status === "login") c.dispose();
             } else if (request.op === "accounts") {
               if (!c.state.providers.some((p) => p.id === request.providerId)) throw new Error();
               const accounts = await call(c, `/${request.providerId}/accounts`, gatewayAccounts);
@@ -262,13 +344,14 @@ export function createXRelayGateway(d: GatewayDependencies) {
               c.state = { ...c.state, accounts, providerId: request.providerId };
             } else if (request.op === "start") {
               await start(c, request.providerId);
+              if (cancelPending) clearFlow(c, "ready");
             } else {
               const pending = c.pending;
               const id = c.state.providerId;
               if (!pending || !id) throw new Error();
               if (Date.now() >= pending.expires) return clearFlow(c, "expired");
               if (request.op === "open") {
-                if ((await confirm(pending.issuer.origin, true)) && valid() && current === c && c.pending === pending)
+                if ((await confirm(pending.issuer.origin)) && valid() && current === c && c.pending === pending)
                   await d.openExternal(pending.issuer.href);
                 return;
               }

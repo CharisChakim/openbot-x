@@ -24,7 +24,7 @@ vi.mock("electron", () => ({
         setPermissionRequestHandler: vi.fn(),
         setPermissionCheckHandler: vi.fn(),
         on: vi.fn(),
-        webRequest: { onBeforeRequest: vi.fn() },
+        webRequest: { onBeforeRequest: vi.fn(), onBeforeSendHeaders: vi.fn() },
       };
     },
   },
@@ -70,13 +70,15 @@ test("gateway rejects other issuers and mismatched OAuth redirects and states", 
 test("gateway isolates sign-in, keeps device credentials private and tears down on owner change", async () => {
   const owner = new AbortController();
   const openExternal = vi.fn(async () => undefined);
+  const origin = "http://127.0.0.1:35466";
+  const stop = vi.fn(async () => undefined);
   const run = createXRelayGateway({
+    startRuntime: async () => ({ origin, secret: "private", stop, signal: new AbortController().signal }),
     translate: translateFor("en"),
     openExternal,
     getOwner: () => "owner",
     sessionSignal: () => owner.signal,
   });
-  const origin = "https://example.org";
   const provider = {
     id: "copilot",
     displayName: "Copilot",
@@ -87,12 +89,11 @@ test("gateway isolates sign-in, keeps device credentials private and tears down 
     modelCount: 2,
     config: "private",
   };
-  expect(await run({ op: "refresh" }, "owner", owner.signal)).toMatchObject({ gateway: { status: "offline" } });
+  expect(await run({ op: "refresh" }, "different", owner.signal)).toHaveProperty("error");
   expect(electron.fetch).not.toHaveBeenCalled();
-  electron.confirm.mockResolvedValueOnce({ response: 0 });
-  await run({ op: "login", origin }, "owner", owner.signal);
-  expect(electron.partition).not.toHaveBeenCalled();
-  await run({ op: "login", origin }, "owner", owner.signal);
+  electron.fetch.mockResolvedValueOnce(Response.json([provider]));
+  expect(await run({ op: "refresh" }, "owner", owner.signal)).toMatchObject({ gateway: { status: "ready", origin } });
+  await run({ op: "dashboard" }, "owner", owner.signal);
   expect(electron.partition).toHaveBeenCalledWith(expect.stringMatching(/^x-relay-/));
   expect(electron.preferences).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -100,9 +101,8 @@ test("gateway isolates sign-in, keeps device credentials private and tears down 
     }),
   );
   expect(electron.preferences.mock.calls[0]?.[0].webPreferences).not.toHaveProperty("preload");
-  expect(electron.load).toHaveBeenCalledWith(origin + "/dashboard/llm-gateway");
+  expect(electron.load).toHaveBeenCalledWith(origin + "/frontend/");
   electron.fetch
-    .mockResolvedValueOnce(Response.json([provider]))
     .mockResolvedValueOnce(
       Response.json({
         step: "device_flow",
@@ -112,7 +112,6 @@ test("gateway isolates sign-in, keeps device credentials private and tears down 
       }),
     )
     .mockResolvedValueOnce(Response.json({ status: "pending" }));
-  await run({ op: "refresh" }, "owner", owner.signal);
   const started = await run({ op: "start", providerId: "copilot" }, "owner", owner.signal);
   expect(started).toMatchObject({ gateway: { status: "device", userCode: "ABCD" } });
   expect(JSON.stringify(started)).not.toContain("private");
@@ -122,7 +121,7 @@ test("gateway isolates sign-in, keeps device credentials private and tears down 
   expect(openExternal).toHaveBeenCalledWith("https://github.com/login/device");
   expect(await run({ op: "verify" }, "owner", owner.signal)).toMatchObject({ gateway: { status: "pending" } });
   expect(electron.fetch).toHaveBeenLastCalledWith(
-    origin + "/llm-gateway/api/providers/copilot/device-status?device_code=private",
+    origin + "/api/providers/copilot/device-status?device_code=private",
     expect.objectContaining({ redirect: "error", credentials: "include" }),
   );
   await run({ op: "cancel" }, "owner", owner.signal);
@@ -131,4 +130,5 @@ test("gateway isolates sign-in, keeps device credentials private and tears down 
   owner.abort();
   expect(electron.destroy).toHaveBeenCalled();
   expect(electron.clear).toHaveBeenCalled();
+  expect(stop).toHaveBeenCalled();
 });

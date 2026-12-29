@@ -45,19 +45,11 @@ test("provider sign-in cannot select a callback, grant agents, or exchange a cod
   });
 });
 
-test("gateway login accepts only dashboard origins and provider paths are fixed", () => {
+test("the renderer cannot choose the local engine address or inject paths", () => {
   const parse = (request: unknown) => parseXRelayRequest({ action: "gateway", request });
   for (const origin of [
     "https://example.org/dashboard/llm-gateway",
-    "http://127.0.0.1:3000/dashboard/",
-    "http://[::1]:2222",
-  ]) {
-    expect(parse({ op: "login", origin })).toEqual({
-      action: "gateway",
-      request: { op: "login", origin: new URL(origin).origin },
-    });
-  }
-  for (const origin of [
+    "http://127.0.0.1:3000",
     "http://example.org",
     "https://user@example.org",
     "https://example.org/?token=abc",

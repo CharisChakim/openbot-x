@@ -104,9 +104,8 @@ function createGatewayFixture() {
   let gateway: XRelayGatewayState = { origin: "", status: "offline", providers: [], accounts: [] };
   return (input: XRelayGatewayRequest): XRelayResult => {
     const selected = providers.find((p) => p.id === gateway.providerId);
-    if (input.op === "login")
-      gateway = { origin: new URL(input.origin).origin, status: "login", providers: [], accounts: [] };
-    if (input.op === "refresh" && gateway.status === "login") gateway = { ...gateway, status: "ready", providers };
+    if (input.op === "refresh")
+      gateway = { origin: "http://127.0.0.1:18256", status: "ready", providers, accounts: [] };
     if (input.op === "accounts") {
       gateway.providerId = input.providerId;
       gateway.accounts = Array.from(

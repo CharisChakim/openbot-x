@@ -1,18 +1,10 @@
-import type {
-  NourideServer,
-  XRelayGatewayRequest,
-  XRelayGatewayState,
-  XRelayRequest,
-  XRelayResult,
-} from "@openbot/contracts/ipc";
+import type { XRelayGatewayRequest, XRelayGatewayState, XRelayRequest, XRelayResult } from "@openbot/contracts/ipc";
 import { Button, Dialog, Heading, Input, Label, NativeSelect, Plus, Text } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 
 export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XRelayResult> }) {
   const { t } = useText();
-  const [address, setAddress] = createSignal("");
-  const [saved, setSaved] = createSignal<NourideServer[]>([]);
   const [state, setState] = createSignal<XRelayGatewayState>();
   const [callback, setCallback] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -29,13 +21,19 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
     if (busy()) return;
     setBusy(true);
     setError("");
-    setCallback("");
+    if (action.op !== "open") setCallback("");
     starting = action.op === "start";
     try {
       let result = await request(action);
       if (stopped) return;
       if ("gateway" in result && result.gateway.status === "ready" && !result.gateway.providerId) {
-        const first = result.gateway.providers.find((provider) => !provider.isCustom) ?? result.gateway.providers[0];
+        const providers = result.gateway.providers;
+        const first =
+          providers.find((provider) => provider.id === "codex" && !provider.isCustom) ??
+          providers.find(
+            (provider) => !provider.isCustom && (provider.flow === "oauth-redirect" || provider.flow === "device-code"),
+          ) ??
+          providers[0];
         if (first) {
           setState(result.gateway);
           result = await request({ op: "accounts", providerId: first.id });
@@ -44,7 +42,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
       if (stopped) return;
       if ("gateway" in result) {
         setState(result.gateway);
-        if (result.gateway.origin) setAddress(result.gateway.origin);
+        if (result.gateway.status === "error") setError(t("customProvider.xRelay.gatewayFailed"));
       } else setError("error" in result ? result.error : t("customProvider.xRelay.gatewayFailed"));
     } catch {
       if (!stopped) setError(t("customProvider.xRelay.gatewayFailed"));
@@ -55,17 +53,10 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
   };
   onSettled(() => {
     void run({ op: "refresh" });
-    if (window.openbot?.nouride?.run)
-      void window.openbot.nouride
-        .run({ action: "list" })
-        .then((result) => {
-          if (!stopped) setSaved(result.servers ?? []);
-        })
-        .catch(() => undefined);
-  });
-  onCleanup(() => {
-    stopped = true;
-    if (starting || inFlow()) void request({ op: "cancel" }).catch(() => undefined);
+    return () => {
+      stopped = true;
+      if (starting || inFlow()) void request({ op: "cancel" }).catch(() => undefined);
+    };
   });
   const menu = [
     ["overview", "customProvider.xRelay.overview"],
@@ -94,57 +85,12 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
       when={connected()}
       fallback={
         <div class="x-relay-gateway-setup">
-          <Heading as="h2">{t("customProvider.xRelay.gatewayLead")}</Heading>
-          <Text tone="muted">{t("customProvider.xRelay.gatewayInfo")}</Text>
-          <Show when={saved().length > 0 && status() !== "login"}>
-            <div class="x-relay-actions">
-              <For each={saved()}>
-                {(server) => (
-                  <Button variant="outline" disabled={busy()} onClick={() => setAddress(server.url)}>
-                    {server.name}
-                  </Button>
-                )}
-              </For>
-            </div>
-          </Show>
-          <Label>
-            {t("customProvider.xRelay.gatewayHost")}
-            <Input
-              type="url"
-              autocomplete="off"
-              disabled={busy() || status() === "login"}
-              value={address()}
-              onInput={(e) => setAddress(e.currentTarget.value)}
-            />
-          </Label>
-          {failure()}
-          <Show when={status() === "expired"}>
-            <Text role="status">{t("customProvider.xRelay.gatewayExpired")}</Text>
-          </Show>
-          <Show
-            when={status() === "login"}
-            fallback={
-              <div class="x-relay-actions">
-                <Button
-                  disabled={busy() || !address().trim()}
-                  onClick={() => void run({ op: "login", origin: address().trim() })}
-                >
-                  {t("customProvider.xRelay.gatewayLogin")}
-                </Button>
-                <Show when={state()?.origin}>{disconnect()}</Show>
-              </div>
-            }
-          >
-            <Text role="status">{t("customProvider.xRelay.gatewayWaiting")}</Text>
-            <div class="x-relay-actions">
-              <Button disabled={busy()} onClick={refresh}>
-                {t("customProvider.xRelay.gatewayRetry")}
-              </Button>
-              <Button variant="outline" disabled={busy()} onClick={() => void run({ op: "dashboard" })}>
-                {t("customProvider.xRelay.gatewayDashboard")}
-              </Button>
-              {disconnect()}
-            </div>
+          <Show when={!busy()} fallback={<Text role="status">{t("customProvider.xRelay.gatewayStarting")}</Text>}>
+            <Heading as="h2">{t("customProvider.xRelay.gatewayLead")}</Heading>
+            {failure()}
+            <Button disabled={busy()} onClick={refresh}>
+              {t(error() ? "common.retry" : "customProvider.xRelay.gatewayRetry")}
+            </Button>
           </Show>
         </div>
       }
@@ -183,7 +129,7 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
             </NativeSelect>
           </div>
           <Heading as="h2" size="sm" class="x-relay-identity">
-            {t("customProvider.xRelay.gatewayName")}
+            {t("customProvider.xRelay.savedProviders")}
           </Heading>
           <nav aria-label={t("customProvider.xRelay.savedProviders")}>
             <For each={state()?.providers}>
@@ -219,9 +165,10 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
         </aside>
         <main class="x-relay-main">
           <div class="x-relay-page-heading">
-            <Text tone="muted" class="x-relay-host">
-              {state()?.origin}
-            </Text>
+            <div class="x-relay-host">
+              <Text tone="muted">{t("customProvider.field.baseUrl")}</Text>
+              <code>{state()?.origin}</code>
+            </div>
             <div class="x-relay-actions">
               <Button variant="outline" size="sm" disabled={busy()} onClick={refresh}>
                 {t("customProvider.xRelay.refresh")}
@@ -235,7 +182,16 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
           </Show>
           <Show
             when={current()}
-            fallback={<Text role="status">{t(busy() ? "common.loading" : "customProvider.xRelay.gatewayEmpty")}</Text>}
+            fallback={
+              <Show when={!busy()} fallback={<Text role="status">{t("common.loading")}</Text>}>
+                <div class="x-relay-empty">
+                  <Text role="status">{t("customProvider.xRelay.gatewayEmpty")}</Text>
+                  <Button variant="outline" size="sm" onClick={refresh}>
+                    {t("common.retry")}
+                  </Button>
+                </div>
+              </Show>
+            }
           >
             {(provider) => {
               const managed = () =>
@@ -294,7 +250,16 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
                     </div>
                     <Show
                       when={state()?.accounts.length}
-                      fallback={<div class="x-relay-empty">{t("customProvider.xRelay.noKey")}</div>}
+                      fallback={
+                        <div class="x-relay-empty">
+                          <Text>{t("customProvider.xRelay.noKey")}</Text>
+                          <Show when={!managed() && !full()}>
+                            <Text tone="muted">
+                              {t("customProvider.xRelay.gatewayInfo", { provider: provider().displayName })}
+                            </Text>
+                          </Show>
+                        </div>
+                      }
                     >
                       <div class="x-relay-table-wrap">
                         <table class="x-relay-table x-relay-gateway-table">
@@ -350,7 +315,9 @@ export function XRelayGateway(props: { run: (input: XRelayRequest) => Promise<XR
                   {t("customProvider.xRelay.signIn", { provider: current()?.displayName ?? "" })}
                 </Dialog.Title>
                 <Dialog.Description>
-                  {t(oauth() ? "customProvider.xRelay.gatewayRedirect" : "customProvider.xRelay.gatewayDevice")}
+                  {t(oauth() ? "customProvider.xRelay.gatewayRedirect" : "customProvider.xRelay.gatewayDevice", {
+                    provider: current()?.displayName ?? "",
+                  })}
                 </Dialog.Description>
                 <Show when={state()?.userCode}>{(code) => <code class="x-relay-device-code">{code()}</code>}</Show>
                 <Button variant="outline" disabled={busy()} onClick={() => void run({ op: "open" })}>

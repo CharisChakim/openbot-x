@@ -27,9 +27,12 @@ function counts(record: DynamicRecord): XRelayCount {
   };
 }
 function decodeGateway(g: DynamicRecord): XRelayGatewayState {
+  const origin = requiredString(g, "origin");
+  if (origin !== "" && (!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(origin) || !URL.canParse(origin)))
+    throw new Error("Invalid local gateway origin.");
   return {
     status: decodeOneOf(g.status, X_RELAY_GATEWAY_STATUSES, "gateway status"),
-    origin: requiredString(g, "origin"),
+    origin,
     ...(g.providerId === undefined ? {} : { providerId: requiredString(g, "providerId") }),
     ...(g.userCode === undefined ? {} : { userCode: requiredString(g, "userCode") }),
     providers: decodeList(g.providers, "providers", (p) => ({

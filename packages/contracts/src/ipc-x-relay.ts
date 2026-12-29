@@ -12,18 +12,8 @@ export const X_RELAY_GATEWAY_PAGES = [
   "logs",
 ] as const;
 export const X_RELAY_GATEWAY_FLOWS = ["oauth-redirect", "device-code", "api-key", "oauth-token"] as const;
-export const X_RELAY_GATEWAY_STATUSES = [
-  "offline",
-  "login",
-  "ready",
-  "device",
-  "oauth",
-  "pending",
-  "expired",
-  "error",
-] as const;
+export const X_RELAY_GATEWAY_STATUSES = ["offline", "ready", "device", "oauth", "pending", "expired", "error"] as const;
 export type XRelayGatewayRequest =
-  | { op: "login"; origin: string }
   | { op: "refresh" | "logout" | "cancel" | "open" | "verify" }
   | { op: "dashboard"; page?: (typeof X_RELAY_GATEWAY_PAGES)[number]; providerId?: string }
   | { op: "accounts" | "start"; providerId: string }

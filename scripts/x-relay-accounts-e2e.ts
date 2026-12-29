@@ -5,7 +5,7 @@ import { chromium } from "playwright-core";
 import { dockStoryOptions } from "./browser-fixture";
 
 const { storybook, browserExecutable } = dockStoryOptions();
-const out = resolve(import.meta.dirname, "../.openbot-build/x6-account-and-diagrams/accounts");
+const out = resolve(import.meta.dirname, "../.openbot-build/x6-standalone/accounts");
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch(
   browserExecutable ? { executablePath: resolve(browserExecutable) } : { channel: "chrome" },
@@ -33,6 +33,13 @@ try {
     waitUntil: "domcontentloaded",
   });
   await click("X Relay");
+  const loopback = "http://127.0.0.1:18256";
+  await visible(loopback);
+  await visible("ada+1@example.com");
+  assert.equal(await page.getByRole("textbox").count(), 0);
+  await capture("gateway-start");
+  checks.push("The bundled gateway starts on loopback and loads Codex without a server address or login.");
+  await click("Provider accounts");
   await visible("ada@example.com");
   await click(/Add another ChatGPT account/i);
   await visible("ada+2@example.com");
@@ -49,10 +56,8 @@ try {
   await click("Connect GitHub Copilot");
   await visible("ada@example.com");
   checks.push("Connect Claude and Copilot through the local sign-in actions.");
-  await click("Nougate");
-  await page.getByLabel("Nouride dashboard URL").fill("https://gateway.example.test/dashboard/llm-gateway");
-  await click("Sign in to Nouride");
-  await click("Check connection");
+  await click("Gateway");
+  await visible(loopback);
   await visible("ada+1@example.com");
   await click("Add account");
   await click("Open sign-in page");
@@ -62,7 +67,7 @@ try {
   await callback.fill("demo-callback");
   await click("Connect");
   await visible("ada+2@example.com");
-  await capture("nougate-pool");
+  await capture("gateway-pool");
   checks.push("OAuth sign-in adds a second gateway account.");
   await click(/^GitHub Copilot\b/);
   await click("Add account");
@@ -87,11 +92,26 @@ try {
   checks.push("The narrow selector follows the current provider and can switch account pools.");
   await page.setViewportSize({ width: 1376, height: 810 });
   checks.push("Cancel and restart device activation, verify pending and successful approval, enforce account limit.");
-  await click("End session");
-  await visible("Connect to Nougate");
+  await click("Stop gateway");
+  await visible("Local gateway stopped");
+  await page.getByText(loopback, { exact: true }).waitFor({ state: "hidden" });
+  await capture("gateway-stopped");
+  await click("Start gateway");
+  await visible(loopback);
+  await visible("ada+2@example.com");
+  checks.push("Stopping and restarting the gateway retains the provider accounts.");
   await click("Custom APIs");
   await visible("Usage by provider");
-  checks.push("End the isolated session and access the existing custom API settings.");
+  await page.setViewportSize({ width: 380, height: 720 });
+  const source = page.getByRole("combobox", { name: "Manage accounts", exact: true });
+  await source.selectOption("native");
+  await visible("ada@example.com");
+  await source.selectOption("gateway");
+  await visible(loopback);
+  await visible("ada+2@example.com");
+  await page.setViewportSize({ width: 721, height: 720 });
+  await capture("gateway-721");
+  checks.push("Switch between the gateway, provider accounts and custom APIs at wide and narrow widths.");
   assert.deepEqual(errors, []);
   assert.deepEqual(blocked, []);
   passed = true;

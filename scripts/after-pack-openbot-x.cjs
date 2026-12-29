@@ -1,6 +1,6 @@
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
-const { copyFile, lstat, mkdir, readdir, readFile, unlink, writeFile } = require("node:fs/promises");
+const { copyFile, cp, lstat, mkdir, readdir, readFile, unlink, writeFile } = require("node:fs/promises");
 const { join, resolve } = require("node:path");
 
 async function writeBuildSource(directory) {
@@ -52,6 +52,16 @@ module.exports = async function keepOneChromiumNotice({ appOutDir, electronPlatf
   await mkdir(updateDirectory, { recursive: true });
   await copyFile(join(__dirname, "../build/openbot-x/install-update.ps1"), join(updateDirectory, "install-update.ps1"));
   await writeBuildSource(updateDirectory);
+  const relay = join(__dirname, "../.openbot-build/x-relay-runtime");
+  execFileSync(process.env.OPENBOT_X_NODE || process.execPath, [join(__dirname, "x-relay-runtime/build.mjs")], {
+    windowsHide: true,
+    stdio: "inherit",
+  });
+  const packedRelay = join(updateDirectory, "relay");
+  await mkdir(packedRelay, { recursive: true });
+  for (const file of ["frontend", "x-relay.exe", "NOTICE", "source.txt"]) {
+    await cp(join(relay, file), join(packedRelay, file), { recursive: true });
+  }
   const notice = "LICENSES.chromium.html";
   const kept = join(appOutDir, "resources", "licenses", notice);
   const duplicate = join(appOutDir, notice);

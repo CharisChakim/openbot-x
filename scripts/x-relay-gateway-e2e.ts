@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { buildDesktopProbe, electronPath } from "./desktop-probe";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
-const folder = resolve(import.meta.dirname, "../.openbot-build/x6-account-and-diagrams");
+const folder = resolve(import.meta.dirname, "../.openbot-build/x6-standalone");
 mkdirSync(folder, { recursive: true });
 const out = mkdtempSync(join(folder, "gateway-"));
 const profile = join(out, "profile");
@@ -19,6 +19,7 @@ const child = spawnSync(
   [
     bundle,
     "--user-data-dir=" + profile,
+    "--relay-root=" + resolve(import.meta.dirname, ".."),
     "--disable-background-networking",
     "--no-proxy-server",
     "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
@@ -26,7 +27,7 @@ const child = spawnSync(
   {
     env: withoutElectronRuntimeFlags(process.env),
     stdio: "inherit",
-    timeout: 60000,
+    timeout: 120000,
   },
 );
 if (child.error) throw child.error;

@@ -22,15 +22,36 @@ export function gatewayProviders(value: unknown): XRelayGatewayProvider[] {
 export function gatewayAccounts(value: unknown): XRelayGatewayState["accounts"] {
   return decodeList(value, "accounts", (a) => {
     const label = typeof a.label === "string" ? a.label : typeof a.email === "string" ? a.email : "";
+    const invalid =
+      a.invalidatedAt || a.disabled || (isDynamicRecord(a.capabilities) && a.capabilities.invalid === true);
     const cooling =
       isDynamicRecord(a.cooldowns) &&
       Object.values(a.cooldowns).some((until) => typeof until === "number" && until > Date.now());
     return {
       label: redactSecrets(label).slice(0, 160),
-      status: a.invalidatedAt || a.disabled ? "expired" : cooling ? "cooldown" : "connected",
+      status: invalid ? "expired" : cooling ? "cooldown" : "connected",
       ...(typeof a.lastUsed === "number" && a.lastUsed > 0 ? { lastActive: decodeCount(a.lastUsed, "lastUsed") } : {}),
     };
   });
+}
+
+const keyPages = new Set([
+  "https://platform.openai.com/api-keys",
+  "https://platform.claude.com/settings/keys",
+  "https://aistudio.google.com/apikey",
+  "https://platform.deepseek.com/api_keys",
+  "https://console.x.ai/",
+  "https://z.ai/manage-apikey/apikey-list",
+  "https://opencode.ai/console",
+  "https://commandcode.ai/settings/keys",
+]);
+
+export function gatewayProviderPage(pathname: string, target: string) {
+  return (
+    (pathname === "/frontend/custom-providers" && keyPages.has(target)) ||
+    (pathname === "/frontend/providers/antigravity" &&
+      target === "https://cloud.google.com/gemini/docs/codeassist/request-license")
+  );
 }
 
 const issuers = new Map<string, readonly string[]>([

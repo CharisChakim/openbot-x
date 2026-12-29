@@ -56,7 +56,7 @@ test("malformed route/capacity and token counts rejected", () => {
 test("gateway results contain only public fields and known states", () => {
   const gateway = {
     status: "device",
-    origin: "https://example.org",
+    origin: "http://127.0.0.1:35001",
     providerId: "kiro",
     userCode: "ABCD",
     providers: [
@@ -75,6 +75,7 @@ test("gateway results contain only public fields and known states", () => {
     device_code: "private",
     redirectUrl: "private",
   };
+  expect(() => decodeXRelayResult({ gateway: { ...gateway, origin: "https://example.org" } })).toThrow();
   const result = decodeXRelayResult({ gateway });
   expect(JSON.stringify(result)).not.toContain("private");
   expect(result).toMatchObject({ gateway: { status: "device", userCode: "ABCD", accounts: [{ label: "Team" }] } });
